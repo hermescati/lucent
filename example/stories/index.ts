@@ -60,6 +60,12 @@ const screens: Entry[] = [
     group: 'views',
   },
   {
+    name: 'Sheets',
+    summary: 'Stack screens presented as sheets: detents, grabber, dimming and swipe to dismiss',
+    href: '/components/sheets',
+    group: 'navigation',
+  },
+  {
     name: 'Tab Bar',
     summary: 'NativeTabs: the floating glass bar this app runs in',
     href: '/components/tab-bar',
