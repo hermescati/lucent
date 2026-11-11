@@ -2,9 +2,9 @@ import { FieldGroup, List, ListItem } from 'expo-lucent';
 import { Stack } from 'expo-lucent/navigation';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 
-import type { SheetParams } from '@/components/sheets';
+import { sheetHref, type SheetParams } from '@/components/sheets';
 import { usePalette } from '@/components/ui';
 
 const workspaces = ['Main', 'Agency', 'Sandbox'];
@@ -24,12 +24,25 @@ export default function SheetScreen() {
       </Stack.Toolbar>
     </>
   );
+  // Under the sheet's bar, as a list sits: its insets follow the bar.
   if (params.content === 'short')
     return (
-      <View style={styles.short}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.short}>
         {header}
         <Text style={[styles.line, { color: palette.text }]}>A sheet with one line in it.</Text>
-      </View>
+      </ScrollView>
+    );
+  // A field, to bring the keyboard up under the sheet.
+  if (params.content === 'field')
+    return (
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.short}>
+        {header}
+        <TextInput
+          placeholder="Campaign name"
+          placeholderTextColor={palette.secondary}
+          style={[styles.field, { color: palette.text, borderColor: palette.separator }]}
+        />
+      </ScrollView>
     );
   if (params.content === 'long')
     return (
@@ -65,6 +78,9 @@ export default function SheetScreen() {
           </ListItem>
         </FieldGroup.Section>
         <FieldGroup.Section>
+          <ListItem button onPress={() => router.push(sheetHref(params as SheetParams))}>
+            Open Another Sheet
+          </ListItem>
           <ListItem button destructive onPress={() => setWorkspace(workspaces[0])}>
             Reset Filters
           </ListItem>
@@ -77,4 +93,5 @@ export default function SheetScreen() {
 const styles = StyleSheet.create({
   short: { padding: 20 },
   line: { fontSize: 17 },
+  field: { fontSize: 17, height: 44, borderBottomWidth: StyleSheet.hairlineWidth },
 });

@@ -12,6 +12,8 @@ export const sheetSettings = {
       { key: 'large', label: 'Large', detents: [1] },
       { key: 'medium', label: 'Medium', detents: [0.5] },
       { key: 'clickflare', label: '0.65, large', detents: [0.65, 1] },
+      { key: 'low', label: '0.3, large', detents: [0.3, 1] },
+      { key: 'high', label: '0.8, large', detents: [0.8, 1] },
       { key: 'fit', label: 'Fit to contents', detents: 'fitToContents' as const },
     ],
   },
@@ -79,6 +81,7 @@ export const sheetSettings = {
       { key: 'form', label: 'Form' },
       { key: 'long', label: 'Long list' },
       { key: 'short', label: 'One line' },
+      { key: 'field', label: 'Text field' },
     ],
   },
 } as const;
