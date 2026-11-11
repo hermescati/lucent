@@ -919,6 +919,39 @@ export const BarItems = ({ children, color, bottom = false, routeKey, away = fal
   // With no flexible spacer to spread them, the bottom toolbar's capsules sit together in its middle, as iOS's do.
   const flexible = groups.some((group) => !Array.isArray(group) && group.spacer === undefined);
   const rowStyle = [styles.side, bottom && styles.bottom, bottom && !flexible && styles.centered];
+  // Two flexible spacers with items either side of both: iOS puts the middle items on the toolbar's middle, not halfway
+  // between their neighbours (iOS 27.2, Mail's Edit toolbar: Move on the screen's middle, nearer the narrower Trash
+  // than the wider Mark All). Each spacer's layout shows how far its side's items reach; the spacer beside the narrower
+  // side gives up as much room as the other side reaches further (a margin: `flexBasis` there didn't lay it out again),
+  // and the rest of the room splits evenly.
+  const flexIndex = groups.flatMap((group, index) =>
+    !Array.isArray(group) && group.spacer === undefined ? [index] : [],
+  );
+  const middled =
+    bottom &&
+    flexIndex.length === 2 &&
+    groups.slice(0, flexIndex[0]).some(Array.isArray) &&
+    groups.slice(flexIndex[0] + 1, flexIndex[1]).some(Array.isArray) &&
+    groups.slice(flexIndex[1] + 1).some(Array.isArray);
+  const spread = useRef<{ width: number; spacers: Record<string, { x: number; width: number }> }>({
+    width: 0,
+    spacers: {},
+  });
+  const [lead, setLead] = useState<{ key: string; by: number } | null>(null);
+  const balance = () => {
+    const { width, spacers } = spread.current;
+    const laid = flexIndex
+      .map((index) => (groups[index] as { key: string }).key)
+      .flatMap((key) => (spacers[key] ? [{ key, ...spacers[key] }] : []));
+    if (width <= 0 || laid.length !== 2) return;
+    const [left, right] = laid.sort((a, b) => a.x - b.x);
+    // How much further the left side's items reach in from the edge than the right side's: up to each spacer, so the
+    // spacers' own widths don't count.
+    const reach = left.x - (width - right.x - right.width);
+    const next = Math.abs(reach) < 0.5 ? null : { key: reach > 0 ? right.key : left.key, by: Math.abs(reach) };
+    setLead((was) => (next?.key === was?.key && Math.abs((next?.by ?? 0) - (was?.by ?? 0)) < 0.5 ? was : next));
+  };
+
   // A capsule of its own that comes after the row first shows has split off; one there from the start just shows.
   const [born] = useState(() => Date.now());
   // A capsule of its own whose icon has gone back to its neighbour's stays while it melts in.
@@ -958,8 +991,26 @@ export const BarItems = ({ children, color, bottom = false, routeKey, away = fal
       // Only the bottom toolbar has spacers. A flexible one spreads the groups apart; a fixed one adds its width to
       // the usual gap between them, as iOS does, so it gives back one of the two gaps the row puts around it.
       const spacer =
-        group.spacer === undefined ? styles.flexible : { width: group.spacer, marginHorizontal: -bar.groupGap / 2 };
-      return <View key={group.key} style={spacer} />;
+        group.spacer === undefined
+          ? middled
+            ? [styles.flexible, lead?.key === group.key ? { marginStart: lead.by } : null]
+            : styles.flexible
+          : { width: group.spacer, marginHorizontal: -bar.groupGap / 2 };
+      return (
+        <View
+          key={group.key}
+          style={spacer}
+          onLayout={
+            middled && group.spacer === undefined
+              ? (event) => {
+                  const { x, width } = event.nativeEvent.layout;
+                  spread.current.spacers[group.key] = { x, width };
+                  balance();
+                }
+              : undefined
+          }
+        />
+      );
     }
     // A fixed space kept on it isn't an item: an icon with only a closed gap and a ghost beside it is alone, round.
     const showing = group.filter((item) => item.kind !== 'gap' && !(item.kind === 'button' && item.hidden));
@@ -1082,7 +1133,19 @@ export const BarItems = ({ children, color, bottom = false, routeKey, away = fal
       ...into.filter((own) => own.own === 'start').map((own) => render(own, true)),
     ];
   });
-  const content = [back, ...grouped];
+  // The row's width, for centring its middle items, from a view over it that takes no part in its layout.
+  const measureRow = middled ? (
+    <View
+      key="row-width"
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+      onLayout={(event) => {
+        spread.current.width = event.nativeEvent.layout.width;
+        balance();
+      }}
+    />
+  ) : null;
+  const content = [measureRow, back, ...grouped];
   const row = bridged ? (
     <BarGlassRow style={rowStyle} height={metrics.height} hidden={away}>
       {content}
