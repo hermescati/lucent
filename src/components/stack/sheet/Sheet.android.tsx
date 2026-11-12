@@ -24,6 +24,7 @@ import { holdSheetRoute, releaseSheetRoute, useSheetStack } from '../../../core/
 import { useLucentTheme } from '../../../theme/LucentProvider';
 import { createLucentContext } from '../../../theme/context';
 import { glassOpacity as level } from '../../../theme/tokens';
+import { BarFillContext } from '../header/BarCapsule.android';
 import { pageBackground } from '../page.android';
 import { sheet, sheetColors, sheetMotion } from '../tokens';
 
@@ -128,7 +129,7 @@ const project = (velocity: number) => {
 export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFrameProps) => {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { scheme, glassOpacity } = useLucentTheme();
+  const { scheme, glassOpacity, color } = useLucentTheme();
   const colors = sheetColors[scheme];
   // Toward Tinted, the glass grows more opaque; toward Clear, it stays.
   const tinted = Math.min(1, Math.max(0, (glassOpacity - level.default) / (1 - level.default)));
@@ -213,6 +214,15 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     },
   );
 
+  const tapped = useRef(false);
+  const leave = useCallback(
+    (action: unknown) => {
+      releaseSheetRoute(routeKey);
+      navigation.dispatch(action as never);
+    },
+    [routeKey, navigation],
+  );
+
   // Back, Done or a tap on the dimming: the stack's router holds the screen's removal while the sheet slides away,
   // then the sheet repeats it.
   useEffect(
@@ -231,14 +241,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
             : withSpring(height, sheetSpring, done),
         );
       }),
-    [routeKey, height, y],
-  );
-  const leave = useCallback(
-    (action: unknown) => {
-      releaseSheetRoute(routeKey);
-      navigation.dispatch(action as never);
-    },
-    [routeKey, navigation],
+    [routeKey, height, y, leave],
   );
   // Dragged away, it's off screen already: the screen goes at once.
   const gone = useCallback(() => {
@@ -246,7 +249,6 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     releaseSheetRoute(routeKey);
     navigation.goBack();
   }, [routeKey, navigation]);
-  const tapped = useRef(false);
   const dismiss = useCallback(() => {
     tapped.current = true;
     navigation.goBack();
@@ -410,7 +412,10 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
             <View style={{ width: width - restInset * 2, height: contentHeight }}>
               <SafeAreaInsetsContext value={sheetInsets}>
                 <SheetBarTopContext value={sheet.barTop}>
-                  <SheetScrollContext value={sheetScroll}>{children}</SheetScrollContext>
+                  {/* Drawn solid, the bar's buttons on a sheet take One UI's raised fill, the sheet's own being the bars'. */}
+                  <BarFillContext value={color.barFallbackPill}>
+                    <SheetScrollContext value={sheetScroll}>{children}</SheetScrollContext>
+                  </BarFillContext>
                 </SheetBarTopContext>
               </SafeAreaInsetsContext>
             </View>
