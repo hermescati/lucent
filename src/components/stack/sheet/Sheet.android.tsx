@@ -6,6 +6,7 @@ import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller
 import Animated, {
   cancelAnimation,
   Easing,
+  ReduceMotion,
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -23,6 +24,7 @@ import { SheetScrollContext } from '../../../core/sheetScroll';
 import { holdSheetRoute, releaseSheetRoute, useSheetStack } from '../../../core/sheets';
 import { useLucentTheme } from '../../../theme/LucentProvider';
 import { createLucentContext } from '../../../theme/context';
+import { useHighTextContrast } from '../../../theme/solid';
 import { glassOpacity as level } from '../../../theme/tokens';
 import { BarFillContext } from '../header/BarCapsule.android';
 import { pageBackground } from '../page.android';
@@ -99,7 +101,11 @@ interface SheetNavigation {
   dispatch: (action: never) => void;
 }
 
+// iOS 27.2 moves a sheet the same with Reduce Motion on, so Android's Remove animations leaves it moving too.
+const motion = { reduceMotion: ReduceMotion.Never } as const;
+
 const sheetSpring = {
+  ...motion,
   mass: 1,
   stiffness: sheetMotion.omega * sheetMotion.omega,
   damping: 2 * sheetMotion.omega,
@@ -107,6 +113,7 @@ const sheetSpring = {
 } as const;
 
 const presentSpring = {
+  ...motion,
   mass: 1,
   stiffness: sheetMotion.presentOmega * sheetMotion.presentOmega,
   damping: 2 * sheetMotion.presentOmega,
@@ -136,6 +143,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const insets = useSafeAreaInsets();
   const { scheme, glassOpacity, color } = useLucentTheme();
   const colors = sheetColors[scheme];
+  const highContrast = useHighTextContrast();
   // Toward Tinted, the glass grows more opaque; toward Clear, it stays.
   const tinted = Math.min(1, Math.max(0, (glassOpacity - level.default) / (1 - level.default)));
   const tint = `rgba(${colors.tint.default.map((value, i) => value + (colors.tint.tinted[i] - value) * tinted).join(', ')})`;
@@ -215,7 +223,9 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     () => materialSwitch >= 0 && y.get() < materialSwitch,
     (now, before) => {
       if (now === before) return;
-      opaque.set(withTiming(now ? 1 : 0, { duration: sheetMotion.material, easing: Easing.out(Easing.quad) }));
+      opaque.set(
+        withTiming(now ? 1 : 0, { ...motion, duration: sheetMotion.material, easing: Easing.out(Easing.quad) }),
+      );
     },
   );
 
@@ -242,7 +252,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
         // A tap on the dimming throws it away; Done or Back lets it go on the spring.
         y.set(
           tapped.current
-            ? withTiming(height, { duration: sheetMotion.tapAway, easing: Easing.out(Easing.exp) }, done)
+            ? withTiming(height, { ...motion, duration: sheetMotion.tapAway, easing: Easing.out(Easing.exp) }, done)
             : withSpring(height, sheetSpring, done),
         );
       }),
@@ -443,7 +453,11 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
           {options.sheetGrabberVisible ? (
             <Animated.View
               pointerEvents="none"
-              style={[styles.grabber, { backgroundColor: colors.grabber }, grabberStyle]}
+              style={[
+                styles.grabber,
+                { backgroundColor: highContrast ? colors.grabberContrast : colors.grabber },
+                grabberStyle,
+              ]}
             />
           ) : null}
         </AnimatedNativeGlassView>

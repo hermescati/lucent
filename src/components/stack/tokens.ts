@@ -590,16 +590,19 @@ export const sheetMotion = {
  * A sheet's colours: its grabber (UIKit's tertiary label), its fill where it's opaque (at the large detent), and its
  * glass's tint over the blurred page, at the default glass and at Tinted (iOS 27's Liquid Glass setting; Clear leaves
  * the sheet as it is). Simulator, over the dimmed page: 226 → 237 light, 49 → 40 dark; over white and black (dark): 118
- * and 33.
+ * and 33. With high-contrast text, the grabber takes the tertiary label's Increase Contrast strength (iPhone 18 Pro Max:
+ * 102 on 240 light, 160 on 29 dark).
  */
 export const sheetColors = {
   light: {
     grabber: 'rgba(60, 60, 67, 0.3)',
+    grabberContrast: 'rgba(60, 60, 67, 0.77)',
     opaque: '#FFFFFF',
     tint: { default: [253, 253, 253, 0.54], tinted: [253, 253, 253, 0.73] },
   },
   dark: {
     grabber: 'rgba(235, 235, 245, 0.3)',
+    grabberContrast: 'rgba(235, 235, 245, 0.64)',
     opaque: '#1C1C1E',
     tint: { default: [96, 96, 96, 0.36], tinted: [53, 53, 53, 0.7] },
   },
