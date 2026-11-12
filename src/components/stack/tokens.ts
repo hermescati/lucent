@@ -550,7 +550,7 @@ export const sheet = {
   inset: 8,
   // Its top corners; its bottom ones, floating, follow the display's.
   radius: 38,
-  grabber: { width: 60, height: 4, top: 6 },
+  grabber: { width: 60, height: 4, top: 6, target: { width: 96, height: 24 } },
   // The navigation bar's row, this far below the sheet's top (its buttons' middle 38pt down).
   barTop: 16,
   // Android hands a drag down that starts this close under the status bar to the notification shade (Android 17

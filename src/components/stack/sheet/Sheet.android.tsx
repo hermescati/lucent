@@ -15,7 +15,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { scheduleOnRN } from 'react-native-worklets';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { displayCornerRadius } from '../../../core/display/corner.android';
 import { AnimatedNativeGlassView, NativeGlassView } from '../../../core/glass/NativeGlass';
@@ -125,7 +125,8 @@ const clamp01 = (value: number) => {
   return Math.min(1, Math.max(0, value));
 };
 
-const dimActions = [{ name: 'activate' }];
+// TalkBack's double tap, on the dimming and the grabber.
+const activate = [{ name: 'activate' }];
 
 // Where a gesture let go at `velocity` (dp/s) would come to rest, as UIKit projects a scroll's deceleration.
 const project = (velocity: number) => {
@@ -279,6 +280,26 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const holdStill = usePanGesture({});
   const dimGesture = useCompetingGestures(tapAway, holdStill);
 
+  // A tap on the grabber steps the sheet to its next detent, back to its first from its largest, as iOS 27.2's does
+  // (medium and large: one tap expands it, the next brings it back).
+  const stepDetent = () => {
+    'worklet';
+    let at = 0;
+    for (let i = 1; i < tops.length; i++) if (Math.abs(rest.get() - tops[i]) < Math.abs(rest.get() - tops[at])) at = i;
+    const next = at < tops.length - 1 ? at + 1 : 0;
+    rest.set(tops[next]);
+    pinned.set(expands && next < tops.length - 1);
+    y.set(withSpring(tops[next], sheetSpring));
+    scheduleOnRN(setSettled, next);
+  };
+  const grabberTap = useTapGesture({
+    enabled: tops.length > 1,
+    onDeactivate: (event) => {
+      if (!event.canceled) stepDetent();
+    },
+  });
+  const grabberAction = useCallback(() => scheduleOnUI(stepDetent), [stepDetent]);
+
   // Where a finger takes the sheet, short of its largest detent and, unless it can't be dismissed, past its smallest.
   const follow = (next: number) => {
     'worklet';
@@ -403,7 +424,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
               accessible
               accessibilityLabel="Dismiss"
               accessibilityRole="button"
-              accessibilityActions={dimActions}
+              accessibilityActions={activate}
               onAccessibilityAction={dismissible ? dismiss : undefined}
               style={StyleSheet.absoluteFill}
             />
@@ -451,14 +472,21 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
             </View>
           </Animated.View>
           {options.sheetGrabberVisible ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.grabber,
-                { backgroundColor: highContrast ? colors.grabberContrast : colors.grabber },
-                grabberStyle,
-              ]}
-            />
+            <GestureDetector gesture={grabberTap}>
+              {/* iOS's grabber is a button reading the detent: "Half screen", or "Expanded" at the largest. */}
+              <Animated.View
+                accessible
+                accessibilityLabel="Sheet Grabber"
+                accessibilityRole="button"
+                accessibilityValue={{ text: settled === tops.length - 1 ? 'Expanded' : 'Half screen' }}
+                accessibilityActions={tops.length > 1 ? activate : undefined}
+                onAccessibilityAction={grabberAction}
+                style={[styles.grabberTarget, grabberStyle]}>
+                <View
+                  style={[styles.grabber, { backgroundColor: highContrast ? colors.grabberContrast : colors.grabber }]}
+                />
+              </Animated.View>
+            </GestureDetector>
           ) : null}
         </AnimatedNativeGlassView>
       </GestureDetector>
@@ -470,10 +498,17 @@ const styles = StyleSheet.create({
   sheet: { position: 'absolute' },
   clip: { flex: 1, overflow: 'hidden' },
   dim: { backgroundColor: '#000000' },
-  grabber: {
+  // The grabber's touch target, 96 by 24 around it as iOS's (iPhone 18 Pro Max accessibility frame).
+  grabberTarget: {
     position: 'absolute',
-    top: sheet.grabber.top,
+    top: 0,
     alignSelf: 'center',
+    width: sheet.grabber.target.width,
+    height: sheet.grabber.target.height,
+    alignItems: 'center',
+  },
+  grabber: {
+    marginTop: sheet.grabber.top,
     width: sheet.grabber.width,
     height: sheet.grabber.height,
     borderRadius: sheet.grabber.height / 2,
