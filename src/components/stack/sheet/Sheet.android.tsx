@@ -135,6 +135,7 @@ export const SheetFrame = ({ options, onDismiss, children }: SheetFrameProps) =>
         lift
         liftLayer={1}
         blurRadius={sheet.blurRadius}
+        saturation={sheet.saturation[scheme]}
         haze={0}
         // A plain frosted panel: its tint over the blurred page, without the bars' tone curve or the level's lean.
         toneOn={0}

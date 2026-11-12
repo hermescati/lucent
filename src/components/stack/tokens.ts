@@ -556,22 +556,25 @@ export const sheet = {
   dim: { light: 0.2, dark: 0.48 },
   // Frosted through, as a menu is.
   blurRadius: 20,
+  // iOS's dark sheet keeps more of a photo's colour under it than its grey would (simulator, over a photo).
+  saturation: { light: 1, dark: 1.3 },
 } as const;
 
 /**
  * A sheet's colours: its grabber (UIKit's tertiary label), its fill where it's opaque (at the large detent), and its
  * glass's tint over the blurred page, at the default glass and at Tinted (iOS 27's Liquid Glass setting; Clear leaves
- * the sheet as it is). Simulator, over the dimmed page: 226 → 237 light, 49 → 40 dark.
+ * the sheet as it is). Simulator, over the dimmed page: 226 → 237 light, 49 → 40 dark; over white and black (dark): 118
+ * and 33.
  */
 export const sheetColors = {
   light: {
     grabber: 'rgba(60, 60, 67, 0.3)',
     opaque: '#FFFFFF',
-    tint: { default: [252, 252, 255, 0.54], tinted: [252, 252, 255, 0.73] },
+    tint: { default: [253, 253, 253, 0.54], tinted: [253, 253, 253, 0.73] },
   },
   dark: {
     grabber: 'rgba(235, 235, 245, 0.3)',
     opaque: '#1C1C1E',
-    tint: { default: [100, 100, 104, 0.4], tinted: [53, 53, 55, 0.7] },
+    tint: { default: [96, 96, 96, 0.36], tinted: [53, 53, 53, 0.7] },
   },
 } as const;
