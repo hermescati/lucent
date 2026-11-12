@@ -214,14 +214,26 @@ class GlassBackdropView(context: Context, appContext: AppContext) :
     }
     canvas.drawRenderNode(content)
     if (upTo == null) return
+    // Glass on a raised layer drawn elsewhere sees what's drawn between this backdrop and the layer (the tab bar),
+    // under the layer's own glass.
+    val below = if (layerOf(upTo) > 0) GlassRegistry.layer(group) else null
+    var belowDrawn = below == null
     for (view in order) {
       if (view === upTo) break
+      if (!belowDrawn && layerOf(view) > 0) {
+        below?.drawBelow(canvas, this)
+        belowDrawn = true
+      }
       // Glass over other glass is left out of what later glass sees, except a layer's own: the glass on a sheet sees
       // the sheet, and the dimming under it.
       if (!(view.flat || layerOf(view) > 0) || !RectF.intersects(upTo.hostBounds, view.hostBounds)) continue
       view.clipNode?.takeIf { it.hasDisplayList() }?.let { canvas.drawRenderNode(it) }
     }
+    if (!belowDrawn) below?.drawBelow(canvas, this)
   }
+
+  internal val hasLayers: Boolean
+    get() = layers.values.any { it > 0 }
 
   internal fun overlapsEarlier(target: GlassBackdrops): Boolean {
     for (view in order) {

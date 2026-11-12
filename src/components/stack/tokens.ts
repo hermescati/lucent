@@ -572,6 +572,6 @@ export const sheetColors = {
   dark: {
     grabber: 'rgba(235, 235, 245, 0.3)',
     opaque: '#1C1C1E',
-    tint: { default: [60, 60, 62, 0.8], tinted: [40, 40, 42, 0.95] },
+    tint: { default: [100, 100, 104, 0.4], tinted: [53, 53, 55, 0.7] },
   },
 } as const;
