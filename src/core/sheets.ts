@@ -1,8 +1,14 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { SharedValue } from 'react-native-reanimated';
 
-// Lucent's sheets up over the app. iOS presents a sheet over the tab bar, so while one is up the tab bar, drawn after
-// the screens, leaves its touches to the sheet.
-let shown = 0;
+/** A sheet up over the app: how far it floats, 0 flush at its large detent to 1 at the next one down. */
+export interface SheetEntry {
+  float: SharedValue<number>;
+}
+
+// Lucent's sheets up over the app, the first presented first. iOS presents a sheet over the tab bar, so while one is up
+// the tab bar, drawn after the screens, leaves its touches to the sheet; a sheet over another sets the one below back.
+let stack: SheetEntry[] = [];
 const listeners = new Set<() => void>();
 
 const subscribe = (listener: () => void) => {
@@ -10,19 +16,23 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-const change = (by: number) => {
-  shown += by;
-  listeners.forEach((listener) => listener());
-};
+const changed = () => listeners.forEach((listener) => listener());
 
-/** Counts a sheet as up while `active`. */
-export const useSheetShown = (active: boolean) => {
+/** Counts a sheet as up while mounted; where it is among the sheets up, and the one over it, if any. */
+export const useSheetStack = (float: SharedValue<number>) => {
+  const [entry] = useState<SheetEntry>(() => ({ float }));
   useEffect(() => {
-    if (!active) return;
-    change(1);
-    return () => change(-1);
-  }, [active]);
+    stack = [...stack, entry];
+    changed();
+    return () => {
+      stack = stack.filter((other) => other !== entry);
+      changed();
+    };
+  }, [entry]);
+  const all = useSyncExternalStore(subscribe, () => stack);
+  const depth = Math.max(0, all.indexOf(entry));
+  return { depth, above: all[depth + 1] as SheetEntry | undefined };
 };
 
 /** Whether a sheet is up. */
-export const useSheetUp = () => useSyncExternalStore(subscribe, () => shown > 0);
+export const useSheetUp = () => useSyncExternalStore(subscribe, () => stack.length > 0);

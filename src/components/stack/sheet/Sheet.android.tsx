@@ -1,17 +1,31 @@
 import type { NativeStackNavigationOptions } from 'expo-router/native-stack';
-import { useContext, useMemo, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedProps,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { displayCornerRadius } from '../../../core/display/corner.android';
-import { NativeGlassView } from '../../../core/glass/NativeGlass';
+import { AnimatedNativeGlassView, NativeGlassView } from '../../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../../core/glass/material';
-import { useSheetShown } from '../../../core/sheets';
+import { SheetScrollContext } from '../../../core/sheetScroll';
+import { useSheetStack } from '../../../core/sheets';
 import { useLucentTheme } from '../../../theme/LucentProvider';
 import { createLucentContext } from '../../../theme/context';
 import { glassOpacity as level } from '../../../theme/tokens';
 import { pageBackground } from '../page.android';
-import { sheet, sheetColors } from '../tokens';
+import { sheet, sheetColors, sheetMotion } from '../tokens';
 
 type Options = NativeStackNavigationOptions;
 
@@ -70,16 +84,44 @@ export const detentTop = (fraction: number, height: number, statusBar: number) =
 
 interface SheetFrameProps {
   options: Options;
-  onDismiss: () => void;
+  // The stack's navigation for this screen: the sheet slides away before it's popped.
+  navigation: SheetNavigation;
   children: ReactNode;
 }
+
+interface SheetNavigation {
+  goBack: () => void;
+  dispatch: (action: never) => void;
+  addListener: (
+    event: 'beforeRemove',
+    listener: (event: { preventDefault: () => void; data: { action: unknown } }) => void,
+  ) => () => void;
+}
+
+const sheetSpring = {
+  mass: 1,
+  stiffness: sheetMotion.omega * sheetMotion.omega,
+  damping: 2 * sheetMotion.omega,
+  overshootClamping: true,
+} as const;
+
+const clamp01 = (value: number) => {
+  'worklet';
+  return Math.min(1, Math.max(0, value));
+};
+
+// Where a gesture let go at `velocity` (dp/s) would come to rest, as UIKit projects a scroll's deceleration.
+const project = (velocity: number) => {
+  'worklet';
+  return ((velocity / 1000) * sheetMotion.deceleration) / (1 - sheetMotion.deceleration);
+};
 
 /**
  * A screen presented as a sheet: the page under it dimmed, and the sheet at its detent, its content inside. The dimming
  * and the sheet are lifted glass on a layer of their own, so they draw over the tab bar, as iOS presents a sheet over
- * everything.
+ * everything. One value, the sheet's top, moves it all: the sheet, the dimming, the inset it floats at and its corners.
  */
-export const SheetFrame = ({ options, onDismiss, children }: SheetFrameProps) => {
+export const SheetFrame = ({ options, navigation, children }: SheetFrameProps) => {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { scheme, glassOpacity } = useLucentTheme();
@@ -88,81 +130,277 @@ export const SheetFrame = ({ options, onDismiss, children }: SheetFrameProps) =>
   const tinted = Math.min(1, Math.max(0, (glassOpacity - level.default) / (1 - level.default)));
   const tint = `rgba(${colors.tint.default.map((value, i) => value + (colors.tint.tinted[i] - value) * tinted).join(', ')})`;
   const material = useGlassMaterial('regular');
-  useSheetShown(true);
+  // Among the sheets up: a sheet over another opens 10pt lower at its large detent, and sets the one below back.
+  const floatAmount = useSharedValue(1);
+  const { depth, above } = useSheetStack(floatAmount);
+  // keyboard-controller's height is negative while the keyboard is up: the sheet rides up on it, whole.
+  const { height: keyboard } = useReanimatedKeyboardAnimation();
 
   const detents = detentsOf(options);
-  const index = initialOf(options, detents.length);
-  const fraction = detents[index];
-  const large = fraction >= 1;
-  const top = detentTop(fraction, height, insets.top);
-  const inset = large ? 0 : sheet.inset;
+  const largeTop = insets.top + depth * sheet.stacked.drop;
+  // Fitting its content, the sheet's one detent is the content's height, up to large; it opens once that's measured
+  // (or, where nothing reports it, after a moment, at large).
+  const fits = options.sheetAllowedDetents === 'fitToContents';
+  const [fitHeight, setFitHeight] = useState<number | null>(null);
+  useEffect(() => {
+    if (!fits) return;
+    const fallback = setTimeout(() => setFitHeight((now) => now ?? 0), sheetMotion.fitWait);
+    return () => clearTimeout(fallback);
+  }, [fits]);
+  const ready = !fits || fitHeight !== null;
+  const fitTop = fitHeight ? Math.max(largeTop, height - sheet.inset - fitHeight) : largeTop;
+  // Each detent's top, the smallest (lowest) first.
+  const tops = fits
+    ? [fitTop]
+    : detents.map((fraction) => (fraction >= 1 ? largeTop : detentTop(fraction, height, insets.top)));
+  const highest = tops[tops.length - 1];
+  const lowest = tops[0];
+  const hasLarge = fits ? fitTop <= largeTop + 0.5 : detents[detents.length - 1] >= 1;
+  // Between the large detent and the one below it, the sheet comes away from the edges; with no large detent it floats.
+  const floatFrom = hasLarge ? highest : -1;
+  const floatTo = hasLarge ? (tops.length > 1 ? tops[tops.length - 2] : height) : -1;
+  const dismissible = options.gestureEnabled !== false;
   const radius =
     options.sheetCornerRadius != null && options.sheetCornerRadius >= 0 ? options.sheetCornerRadius : sheet.radius;
-  // Floating, its bottom corners follow the display's, this much further in.
-  const bottomRadius = large ? 0 : Math.max(0, displayCornerRadius() - sheet.inset);
-  const dimmed = index > undimmedOf(options, detents.length);
-  // The app's page background fills the sheet; without one, it's glass, and opaque at the large detent.
+  const displayRadius = useMemo(() => Math.max(0, displayCornerRadius() - sheet.inset), []);
+  const undimmed = undimmedOf(options, detents.length);
+  // The page darkens from nothing, off screen or at the largest undimmed detent, to full at the next detent up.
+  const dimFrom = undimmed < 0 ? height : tops[undimmed];
+  const dimTo = undimmed < 0 ? lowest : (tops[undimmed + 1] ?? -1);
+  const dimAlpha = sheet.dim[scheme];
+  // The app's page background fills the sheet; without one, it's glass, opaque at the large detent.
   const own = (options as Record<string, unknown>)[pageBackground] as ColorValue | undefined;
-  const fill = own ?? (large ? colors.opaque : undefined);
+  const materialSwitch = own === undefined && hasLarge ? (highest + floatTo) / 2 : -1;
 
-  // The sheet's content lays out from its own top: no status bar, and the home indicator only under a large sheet.
-  const sheetInsets = useMemo(
-    () => ({ top: 0, left: 0, right: 0, bottom: large ? insets.bottom : 0 }),
-    [large, insets.bottom],
+  const initial = initialOf(options, detents.length);
+  const [settled, setSettled] = useState(initial);
+  const y = useSharedValue(height);
+  const opaque = useSharedValue(0);
+  const last = useSharedValue(0);
+  // The detent it rests at, off screen till it's in.
+  const rest = useSharedValue(height);
+  const closing = useRef(false);
+  // A scroll view inside: how far it has scrolled, whether it can, and whether it's held at its top.
+  const expands = options.sheetExpandsWhenScrolledToEdge !== false && tops.length > 1;
+  const scrollY = useSharedValue(0);
+  const scrollable = useSharedValue(false);
+  const pinned = useSharedValue(expands && initial < tops.length - 1);
+  const moved = useSharedValue(false);
+
+  // In from below, to its first detent, once it knows where that is; a fitted sheet follows its content's height after.
+  const target = tops[settled];
+  useEffect(() => {
+    // A drag that settles sets its own spring, carrying the finger's speed.
+    if (!ready || closing.current || Math.abs(rest.get() - target) < 0.5) return;
+    rest.set(target);
+    y.set(withSpring(target, sheetSpring));
+  }, [ready, target, y, rest]);
+
+  // Glass to opaque past the middle between the large detent and the next, on a clock of its own, as iOS does.
+  useAnimatedReaction(
+    () => materialSwitch >= 0 && y.get() < materialSwitch,
+    (now, before) => {
+      if (now === before) return;
+      opaque.set(withTiming(now ? 1 : 0, { duration: sheetMotion.material, easing: Easing.out(Easing.quad) }));
+    },
   );
-  const frame = { left: inset, right: inset, top, bottom: inset };
-  const corners = {
-    borderTopLeftRadius: radius,
-    borderTopRightRadius: radius,
-    borderBottomLeftRadius: bottomRadius,
-    borderBottomRightRadius: bottomRadius,
+
+  // Back, Done or a tap on the dimming: the sheet slides away, then the screen goes.
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (event) => {
+        if (closing.current) return;
+        event.preventDefault();
+        closing.current = true;
+        const action = event.data.action;
+        y.set(
+          withSpring(height, sheetSpring, (finished) => {
+            if (finished) scheduleOnRN(navigation.dispatch, action as never);
+          }),
+        );
+      }),
+    [navigation, height, y],
+  );
+  const dismiss = useCallback(() => {
+    closing.current = true;
+    navigation.goBack();
+  }, [navigation]);
+
+  // Where a finger takes the sheet, short of its largest detent and, unless it can't be dismissed, past its smallest.
+  const follow = (next: number) => {
+    'worklet';
+    if (next < highest) return highest;
+    if (next > lowest && !dismissible) {
+      const over = next - lowest;
+      return lowest + (over * height * 0.55) / (height + 0.55 * over);
+    }
+    return next;
   };
+
+  const pan = usePanGesture({
+    activeOffsetY: [-sheetMotion.slop, sheetMotion.slop],
+    onBegin: () => {
+      cancelAnimation(y);
+      last.set(0);
+      moved.set(false);
+    },
+    onUpdate: (event) => {
+      const dy = event.translationY - last.get();
+      last.set(event.translationY);
+      const now = y.get();
+      // With a scroll view that can scroll, the content takes the drag where it can: up once the sheet is at its
+      // detent (or its largest, when it expands), down while it isn't at its top. The sheet takes the rest.
+      let sheetMoves = true;
+      if (scrollable.get()) {
+        sheetMoves =
+          dy < 0 ? now > rest.get() + 0.5 || (expands && now > highest + 0.5) : moved.get() || scrollY.get() <= 0.5;
+      }
+      if (!sheetMoves) return;
+      moved.set(true);
+      pinned.set(true);
+      y.set(follow(now + dy));
+    },
+    onDeactivate: (event) => {
+      if (!moved.get()) {
+        pinned.set(expands && rest.get() > highest + 0.5);
+        return;
+      }
+      const now = y.get();
+      const aim = now + project(event.velocityY);
+      let target = 0;
+      let best = Number.MAX_VALUE;
+      for (let i = 0; i < tops.length; i++) {
+        const off = Math.abs(aim - tops[i]);
+        if (off < best) {
+          best = off;
+          target = i;
+        }
+      }
+      if (dismissible && Math.abs(aim - height) < best) {
+        y.set(
+          withSpring(height, { ...sheetSpring, velocity: event.velocityY }, (finished) => {
+            if (finished) scheduleOnRN(dismiss);
+          }),
+        );
+        return;
+      }
+      rest.set(tops[target]);
+      pinned.set(expands && target < tops.length - 1);
+      y.set(withSpring(tops[target], { ...sheetSpring, velocity: event.velocityY }));
+      scheduleOnRN(setSettled, target);
+    },
+  });
+  const sheetScroll = useMemo(
+    () => ({ pan, scrollY, scrollable, pinned, reportHeight: fits ? setFitHeight : undefined }),
+    [pan, scrollY, scrollable, pinned, fits],
+  );
+
+  // How far it floats, 0 flush at the large detent to 1 at the next one down.
+  const floating = (top: number) => {
+    'worklet';
+    return floatFrom < 0 ? 1 : clamp01((top - floatFrom) / (floatTo - floatFrom));
+  };
+  useAnimatedReaction(
+    () => floating(y.get() + keyboard.get()),
+    (now) => floatAmount.set(now),
+  );
+  const sheetStyle = useAnimatedStyle(() => {
+    const lift = keyboard.get();
+    const top = y.get() + lift;
+    const floats = sheet.inset * floating(top);
+    // A sheet over this one, rising to its large detent, sets this one back to a card.
+    const back = above ? sheet.stacked.inset * (1 - above.float.get()) : 0;
+    const inset = Math.max(floats, back);
+    // Short of the smallest detent, it keeps that height and slides down; above it, it reaches down to its bottom inset.
+    const bottom = Math.max(height - floats + lift, top + (height - sheet.inset - lowest));
+    return { left: inset, right: inset, top, height: bottom - top };
+  });
+  const cornersStyle = useAnimatedStyle(() => {
+    const bottomRadius = displayRadius * floating(y.get() + keyboard.get());
+    return { borderBottomLeftRadius: bottomRadius, borderBottomRightRadius: bottomRadius };
+  });
+  const glassProps = useAnimatedProps(() => ({ radiusBottom: displayRadius * floating(y.get() + keyboard.get()) }));
+  const dimStyle = useAnimatedStyle(() => ({
+    opacity: dimTo < 0 ? 0 : dimAlpha * clamp01((dimFrom - y.get()) / (dimFrom - dimTo)),
+  }));
+  const fillStyle = useAnimatedStyle(() => ({ opacity: opaque.get() }));
+  // Set back behind another sheet, it hides its grabber, as iOS does.
+  const grabberStyle = useAnimatedStyle(() => ({ opacity: above ? above.float.get() : 1 }));
+
+  // The content lays out at the detent it rests at, from the sheet's top: no status bar, and the home indicator only
+  // under a large sheet.
+  const restTop = tops[settled];
+  const restInset = restTop === floatFrom ? 0 : sheet.inset;
+  const contentHeight = height - restInset - restTop;
+  const sheetInsets = useMemo(
+    () => ({ top: 0, left: 0, right: 0, bottom: restInset === 0 ? insets.bottom : 0 }),
+    [restInset, insets.bottom],
+  );
+  const topCorners = { borderTopLeftRadius: radius, borderTopRightRadius: radius };
+  const dimmed = settled > undimmed;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {/* Glass drawing nothing of its own, on the sheet's layer: the dimming goes over the tab bar's glass too. */}
       <NativeGlassView lift liftLayer={1} presence={0} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        <Animated.View style={[StyleSheet.absoluteFill, styles.dim, dimStyle]} pointerEvents="none" />
         {dimmed ? (
           <Pressable
             accessibilityLabel="Dismiss"
-            onPress={options.gestureEnabled === false ? undefined : onDismiss}
-            style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0, 0, 0, ${sheet.dim[scheme]})` }]}
+            onPress={dismissible ? dismiss : undefined}
+            style={StyleSheet.absoluteFill}
           />
         ) : null}
       </NativeGlassView>
-      <NativeGlassView
-        {...material}
-        lift
-        liftLayer={1}
-        blurRadius={sheet.blurRadius}
-        saturation={sheet.saturation[scheme]}
-        haze={0}
-        // A plain frosted panel: its tint over the blurred page, without the bars' tone curve or the level's lean.
-        toneOn={0}
-        tonePre={false}
-        levelClear={0}
-        levelFrostClear={0}
-        levelLean={0}
-        tint={tint}
-        cornerRadius={radius}
-        radiusBottom={bottomRadius}
-        style={[styles.sheet, frame, corners, { width: width - inset * 2 }]}>
-        <View style={[styles.content, corners, { backgroundColor: fill }]}>
-          <SafeAreaInsetsContext value={sheetInsets}>
-            <SheetBarTopContext value={sheet.barTop}>{children}</SheetBarTopContext>
-          </SafeAreaInsetsContext>
-        </View>
-        {options.sheetGrabberVisible ? (
-          <View pointerEvents="none" style={[styles.grabber, { backgroundColor: colors.grabber }]} />
-        ) : null}
-      </NativeGlassView>
+      <GestureDetector gesture={pan}>
+        <AnimatedNativeGlassView
+          {...material}
+          lift
+          liftLayer={1}
+          blurRadius={sheet.blurRadius}
+          saturation={sheet.saturation[scheme]}
+          haze={0}
+          // A plain frosted panel: its tint over the blurred page, without the bars' tone curve or the level's lean.
+          toneOn={0}
+          tonePre={false}
+          levelClear={0}
+          levelFrostClear={0}
+          levelLean={0}
+          tint={tint}
+          cornerRadius={radius}
+          animatedProps={glassProps}
+          style={[styles.sheet, topCorners, sheetStyle, cornersStyle]}>
+          <Animated.View style={[styles.clip, topCorners, cornersStyle, own ? { backgroundColor: own } : null]}>
+            {own === undefined ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[StyleSheet.absoluteFill, { backgroundColor: colors.opaque }, fillStyle]}
+              />
+            ) : null}
+            <View style={{ width: width - restInset * 2, height: contentHeight }}>
+              <SafeAreaInsetsContext value={sheetInsets}>
+                <SheetBarTopContext value={sheet.barTop}>
+                  <SheetScrollContext value={sheetScroll}>{children}</SheetScrollContext>
+                </SheetBarTopContext>
+              </SafeAreaInsetsContext>
+            </View>
+          </Animated.View>
+          {options.sheetGrabberVisible ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.grabber, { backgroundColor: colors.grabber }, grabberStyle]}
+            />
+          ) : null}
+        </AnimatedNativeGlassView>
+      </GestureDetector>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   sheet: { position: 'absolute' },
-  content: { flex: 1, overflow: 'hidden' },
+  clip: { flex: 1, overflow: 'hidden' },
+  dim: { backgroundColor: '#000000' },
   grabber: {
     position: 'absolute',
     top: sheet.grabber.top,

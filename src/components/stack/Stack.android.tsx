@@ -418,7 +418,7 @@ const ScreenLayout = ({ args, layout }: { args: LayoutArgs; layout: StackProps['
       {/* Bar menus open over the bars, so their glass draws last. */}
       <Animated.View style={[styles.page, enterStyle]}>
         {arriving ? <AnimatedScreenEnter armed style={styles.enter} onEnter={onEnter} /> : null}
-        <SheetHost options={options} onDismiss={() => navigation.goBack()}>
+        <SheetHost options={options} navigation={navigation as ComponentProps<typeof SheetFrame>['navigation']}>
           <MenuHost>
             {/* What a screen lifts over its bars (a list's dragged row) draws over them, under the bars' menus. */}
             <ScreenOverlayHost>
@@ -486,15 +486,15 @@ const ScreenLayout = ({ args, layout }: { args: LayoutArgs; layout: StackProps['
 // A screen presented as a sheet goes in one; any other as it is.
 const SheetHost = ({
   options,
-  onDismiss,
+  navigation,
   children,
 }: {
   options: Options;
-  onDismiss: () => void;
+  navigation: ComponentProps<typeof SheetFrame>['navigation'];
   children: ReactNode;
 }) =>
   isSheet(options) ? (
-    <SheetFrame options={options} onDismiss={onDismiss}>
+    <SheetFrame options={options} navigation={navigation}>
       {children}
     </SheetFrame>
   ) : (

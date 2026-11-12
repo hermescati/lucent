@@ -45,6 +45,7 @@ import {
   useToolbarInset,
 } from '../../core/header/scroll';
 import { ListScrollViewContext } from '../../core/scroll';
+import { SheetScrollContext } from '../../core/sheetScroll';
 import { Spinner } from '../../core/spinner';
 import { useTabBarReach } from '../../core/tabs/TabBarReach';
 import { useLucentTheme } from '../../theme/LucentProvider';
@@ -340,7 +341,9 @@ export const ListScroll = ({
       moving.set(false);
     },
   });
-  const native = useNativeGesture({});
+  // In a sheet, the list scrolls alongside the sheet's drag, which takes over at the list's top.
+  const sheetScroll = useContext(SheetScrollContext);
+  const native = useNativeGesture(sheetScroll ? { simultaneousWith: sheetScroll.pan } : {});
   // Down from the top, the content follows the finger one to one for a way, then with iOS's rubber band, harder the
   // further it goes. The refresh starts as the spinner's last spoke is drawn, finger still down.
   const pan = usePanGesture({

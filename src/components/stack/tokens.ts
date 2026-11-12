@@ -552,12 +552,29 @@ export const sheet = {
   grabber: { width: 60, height: 4, top: 6 },
   // The navigation bar's row, this far below the sheet's top (its buttons' middle 38pt down).
   barTop: 16,
+  // A sheet over another: its large detent this much lower, and the one below set back to a card this far in.
+  stacked: { drop: 10, inset: 16 },
   // How much the page under the sheet darkens.
   dim: { light: 0.2, dark: 0.48 },
   // Frosted through, as a menu is.
   blurRadius: 20,
   // iOS's dark sheet keeps more of a photo's colour under it than its grey would (simulator, over a photo).
   saturation: { light: 1, dark: 1.3 },
+} as const;
+
+/** A sheet's motion (iOS 27.2 simulator recordings). */
+export const sheetMotion = {
+  // Presenting, settling on a detent and going away: a spring without overshoot, 63% of the way at 100ms, 94% at 200ms.
+  omega: 21,
+  // Where a release is headed, as UIKit projects deceleration: a slow release halfway between two detents goes back,
+  // a flick down from large past medium dismisses.
+  deceleration: 0.99,
+  // Glass to opaque past the middle between the large detent and the next, over this long.
+  material: 220,
+  // How far a finger moves before the sheet follows it.
+  slop: 8,
+  // How long a sheet that fits its content waits for its height before it opens at large.
+  fitWait: 150,
 } as const;
 
 /**
