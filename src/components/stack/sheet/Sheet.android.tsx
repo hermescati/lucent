@@ -78,10 +78,13 @@ const undimmedOf = (options: Options, count: number) => {
 
 /**
  * A sheet's top, in dp from the screen's top, at a detent: iOS 27 measures a detent up from `base` above the floating
- * sheet's bottom edge, on the screen less the status bar and `reserve`; the large one reaches the status bar.
+ * sheet's bottom edge, on the screen less the status bar and `reserve`; the large one reaches the status bar, here
+ * `shadeReach` short of it, clear of the drag Android keeps for the notification shade.
  */
 export const detentTop = (fraction: number, height: number, statusBar: number) =>
-  fraction >= 1 ? statusBar : height - sheet.inset - sheet.base - fraction * (height - statusBar - sheet.reserve);
+  fraction >= 1
+    ? statusBar + sheet.shadeReach
+    : height - sheet.inset - sheet.base - fraction * (height - statusBar - sheet.reserve);
 
 interface SheetFrameProps {
   options: Options;
@@ -144,7 +147,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const { height: keyboard } = useReanimatedKeyboardAnimation();
 
   const detents = detentsOf(options);
-  const largeTop = insets.top + depth * sheet.stacked.drop;
+  const largeTop = detentTop(1, height, insets.top) + depth * sheet.stacked.drop;
   // Fitting its content, the sheet's one detent is the content's height, up to large; it opens once that's measured
   // (or, where nothing reports it, after a moment, at large).
   const fits = options.sheetAllowedDetents === 'fitToContents';

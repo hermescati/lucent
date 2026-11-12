@@ -540,7 +540,8 @@ export const swipeMotion = {
 
 /**
  * A sheet, as iOS 27 draws a form sheet (iOS 27.2 simulator, iPhone 18 Pro and 16e). A detent's height is a fraction of
- * the screen less the status bar and `reserve`, plus `base`; the large detent reaches up to the status bar.
+ * the screen less the status bar and `reserve`, plus `base`; the large detent reaches up to the status bar (on Android,
+ * to `shadeReach` below it).
  */
 export const sheet = {
   reserve: 65,
@@ -552,6 +553,10 @@ export const sheet = {
   grabber: { width: 60, height: 4, top: 6 },
   // The navigation bar's row, this far below the sheet's top (its buttons' middle 38pt down).
   barTop: 16,
+  // Android hands a drag down that starts this close under the status bar to the notification shade (Android 17
+  // emulator, measured: cancelled to 64dp, kept from 66dp under a 52dp status bar). The large sheet's top sits below
+  // it, where iOS's meets the status bar, so its grabber can always be dragged.
+  shadeReach: 14,
   // A sheet over another: its large detent this much lower, and the one below set back to a card this far in.
   stacked: { drop: 10, inset: 16 },
   // How much the page under the sheet darkens.
