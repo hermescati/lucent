@@ -1,7 +1,7 @@
 import type { NativeStackNavigationOptions } from 'expo-router/native-stack';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
+import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, {
   cancelAnimation,
@@ -114,6 +114,8 @@ const clamp01 = (value: number) => {
   'worklet';
   return Math.min(1, Math.max(0, value));
 };
+
+const dimActions = [{ name: 'activate' }];
 
 // Where a gesture let go at `velocity` (dp/s) would come to rest, as UIKit projects a scroll's deceleration.
 const project = (velocity: number) => {
@@ -254,6 +256,16 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     navigation.goBack();
   }, [navigation]);
 
+  // The dimming takes a tap, and swallows a drag as iOS's does: the sheet stays and the page under it doesn't scroll.
+  // A Pressable wouldn't: gesture handler sees past a view without a gesture of its own, to the page's scroll view.
+  const tapAway = useTapGesture({
+    onDeactivate: (event) => {
+      if (!event.canceled && dismissible) scheduleOnRN(dismiss);
+    },
+  });
+  const holdStill = usePanGesture({});
+  const dimGesture = useCompetingGestures(tapAway, holdStill);
+
   // Where a finger takes the sheet, short of its largest detent and, unless it can't be dismissed, past its smallest.
   const follow = (next: number) => {
     'worklet';
@@ -373,11 +385,16 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
       <NativeGlassView lift liftLayer={1} presence={0} style={StyleSheet.absoluteFill} pointerEvents="box-none">
         <Animated.View style={[StyleSheet.absoluteFill, styles.dim, dimStyle]} pointerEvents="none" />
         {dimmed ? (
-          <Pressable
-            accessibilityLabel="Dismiss"
-            onPress={dismissible ? dismiss : undefined}
-            style={StyleSheet.absoluteFill}
-          />
+          <GestureDetector gesture={dimGesture}>
+            <View
+              accessible
+              accessibilityLabel="Dismiss"
+              accessibilityRole="button"
+              accessibilityActions={dimActions}
+              onAccessibilityAction={dismissible ? dismiss : undefined}
+              style={StyleSheet.absoluteFill}
+            />
+          </GestureDetector>
         ) : null}
       </NativeGlassView>
       <GestureDetector gesture={pan}>
