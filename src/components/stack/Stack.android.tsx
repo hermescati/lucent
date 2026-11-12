@@ -70,6 +70,7 @@ import { HeaderScrollProvider } from '../../core/header/scroll.android';
 import { useHasKeyboardProvider } from '../../core/keyboard';
 import { ScreenOverlayHost } from '../../core/overlay';
 import { ListScrollViewContext } from '../../core/scroll';
+import { holdSheets } from '../../core/sheets';
 import { useInsideTabs, useTabBarReach } from '../../core/tabs/TabBarReach';
 import { useLucentTheme } from '../../theme/LucentProvider';
 import { createLucentContext } from '../../theme/context';
@@ -418,7 +419,10 @@ const ScreenLayout = ({ args, layout }: { args: LayoutArgs; layout: StackProps['
       {/* Bar menus open over the bars, so their glass draws last. */}
       <Animated.View style={[styles.page, enterStyle]}>
         {arriving ? <AnimatedScreenEnter armed style={styles.enter} onEnter={onEnter} /> : null}
-        <SheetHost options={options} navigation={navigation as ComponentProps<typeof SheetFrame>['navigation']}>
+        <SheetHost
+          options={options}
+          navigation={navigation as ComponentProps<typeof SheetFrame>['navigation']}
+          routeKey={key}>
           <MenuHost>
             {/* What a screen lifts over its bars (a list's dragged row) draws over them, under the bars' menus. */}
             <ScreenOverlayHost>
@@ -487,19 +491,31 @@ const ScreenLayout = ({ args, layout }: { args: LayoutArgs; layout: StackProps['
 const SheetHost = ({
   options,
   navigation,
+  routeKey,
   children,
 }: {
   options: Options;
   navigation: ComponentProps<typeof SheetFrame>['navigation'];
+  routeKey: string;
   children: ReactNode;
 }) =>
   isSheet(options) ? (
-    <SheetFrame options={options} navigation={navigation}>
+    <SheetFrame options={options} navigation={navigation} routeKey={routeKey}>
       {children}
     </SheetFrame>
   ) : (
     children
   );
+
+// The stack's router holds its sheets until they've slid away, around any router the app gives it.
+type RouterOverride = (original: never) => object;
+const sheetRouter = (props: StackProps) => {
+  const own = (props as { UNSTABLE_router?: RouterOverride }).UNSTABLE_router;
+  return (original: never) => {
+    const base = own ? { ...(original as object), ...own(original) } : (original as object);
+    return holdSheets(base as { getStateForAction: (state: never, action: never, options: never) => unknown });
+  };
+};
 
 // Whether a stack this one is nested in has a screen to go back to, up to the tabs: iOS's swipe back goes there from a
 // nested stack's first screen.
@@ -573,6 +589,7 @@ const StackRoot = ({ children, screenOptions, screenLayout, ...props }: StackPro
         <SwipeBackProvider>
           <ExpoStack
             {...props}
+            {...({ UNSTABLE_router: sheetRouter(props) } as object)}
             {...({ unstable_nativeProps: nativeProps } as object)}
             screenOptions={withDefaults(screenOptions, scheme)}
             screenLayout={(args) => <ScreenLayout args={args} layout={screenLayout} />}>

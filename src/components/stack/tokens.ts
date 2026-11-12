@@ -564,8 +564,12 @@ export const sheet = {
 
 /** A sheet's motion (iOS 27.2 simulator recordings). */
 export const sheetMotion = {
-  // Presenting, settling on a detent and going away: a spring without overshoot, 63% of the way at 100ms, 94% at 200ms.
-  omega: 21,
+  // Settling on a detent and going away (Done, Back): a spring without overshoot, fitted to recorded dismissals.
+  omega: 19,
+  // Presenting: the same spring, a little softer (fitted to recorded presents).
+  presentOmega: 17,
+  // A tap on the dimming throws the sheet down: fast at once and slowing, gone in about 150ms (a decay of about 42ms).
+  tapAway: 290,
   // Where a release is headed, as UIKit projects deceleration: a slow release halfway between two detents goes back,
   // a flick down from large past medium dismisses.
   deceleration: 0.99,

@@ -20,7 +20,7 @@ import { displayCornerRadius } from '../../../core/display/corner.android';
 import { AnimatedNativeGlassView, NativeGlassView } from '../../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../../core/glass/material';
 import { SheetScrollContext } from '../../../core/sheetScroll';
-import { useSheetStack } from '../../../core/sheets';
+import { holdSheetRoute, releaseSheetRoute, useSheetStack } from '../../../core/sheets';
 import { useLucentTheme } from '../../../theme/LucentProvider';
 import { createLucentContext } from '../../../theme/context';
 import { glassOpacity as level } from '../../../theme/tokens';
@@ -84,24 +84,28 @@ export const detentTop = (fraction: number, height: number, statusBar: number) =
 
 interface SheetFrameProps {
   options: Options;
-  // The stack's navigation for this screen: the sheet slides away before it's popped.
+  // The stack's navigation for this screen, and its route: the sheet slides away before it's popped.
   navigation: SheetNavigation;
+  routeKey: string;
   children: ReactNode;
 }
 
 interface SheetNavigation {
   goBack: () => void;
   dispatch: (action: never) => void;
-  addListener: (
-    event: 'beforeRemove',
-    listener: (event: { preventDefault: () => void; data: { action: unknown } }) => void,
-  ) => () => void;
 }
 
 const sheetSpring = {
   mass: 1,
   stiffness: sheetMotion.omega * sheetMotion.omega,
   damping: 2 * sheetMotion.omega,
+  overshootClamping: true,
+} as const;
+
+const presentSpring = {
+  mass: 1,
+  stiffness: sheetMotion.presentOmega * sheetMotion.presentOmega,
+  damping: 2 * sheetMotion.presentOmega,
   overshootClamping: true,
 } as const;
 
@@ -121,7 +125,7 @@ const project = (velocity: number) => {
  * and the sheet are lifted glass on a layer of their own, so they draw over the tab bar, as iOS presents a sheet over
  * everything. One value, the sheet's top, moves it all: the sheet, the dimming, the inset it floats at and its corners.
  */
-export const SheetFrame = ({ options, navigation, children }: SheetFrameProps) => {
+export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFrameProps) => {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { scheme, glassOpacity } = useLucentTheme();
@@ -188,13 +192,17 @@ export const SheetFrame = ({ options, navigation, children }: SheetFrameProps) =
   const moved = useSharedValue(false);
 
   // In from below, to its first detent, once it knows where that is; a fitted sheet follows its content's height after.
+  // It sets off once it's on screen, below it: started before, its first frames would pass unseen.
+  const [laidOut, setLaidOut] = useState(false);
   const target = tops[settled];
   useEffect(() => {
     // A drag that settles sets its own spring, carrying the finger's speed.
-    if (!ready || closing.current || Math.abs(rest.get() - target) < 0.5) return;
+    if (!ready || !laidOut || closing.current || Math.abs(rest.get() - target) < 0.5) return;
+    // In from off screen on the present's spring; to a new height (a fitted sheet's content changed) on the settle's.
+    const presenting = rest.get() >= height;
     rest.set(target);
-    y.set(withSpring(target, sheetSpring));
-  }, [ready, target, y, rest]);
+    y.set(withSpring(target, presenting ? presentSpring : sheetSpring));
+  }, [ready, laidOut, target, y, rest]);
 
   // Glass to opaque past the middle between the large detent and the next, on a clock of its own, as iOS does.
   useAnimatedReaction(
@@ -205,24 +213,42 @@ export const SheetFrame = ({ options, navigation, children }: SheetFrameProps) =
     },
   );
 
-  // Back, Done or a tap on the dimming: the sheet slides away, then the screen goes.
+  // Back, Done or a tap on the dimming: the stack's router holds the screen's removal while the sheet slides away,
+  // then the sheet repeats it.
   useEffect(
     () =>
-      navigation.addListener('beforeRemove', (event) => {
+      holdSheetRoute(routeKey, (action) => {
         if (closing.current) return;
-        event.preventDefault();
         closing.current = true;
-        const action = event.data.action;
+        const done = (finished?: boolean) => {
+          'worklet';
+          if (finished) scheduleOnRN(leave, action);
+        };
+        // A tap on the dimming throws it away; Done or Back lets it go on the spring.
         y.set(
-          withSpring(height, sheetSpring, (finished) => {
-            if (finished) scheduleOnRN(navigation.dispatch, action as never);
-          }),
+          tapped.current
+            ? withTiming(height, { duration: sheetMotion.tapAway, easing: Easing.out(Easing.exp) }, done)
+            : withSpring(height, sheetSpring, done),
         );
       }),
-    [navigation, height, y],
+    [routeKey, height, y],
   );
-  const dismiss = useCallback(() => {
+  const leave = useCallback(
+    (action: unknown) => {
+      releaseSheetRoute(routeKey);
+      navigation.dispatch(action as never);
+    },
+    [routeKey, navigation],
+  );
+  // Dragged away, it's off screen already: the screen goes at once.
+  const gone = useCallback(() => {
     closing.current = true;
+    releaseSheetRoute(routeKey);
+    navigation.goBack();
+  }, [routeKey, navigation]);
+  const tapped = useRef(false);
+  const dismiss = useCallback(() => {
+    tapped.current = true;
     navigation.goBack();
   }, [navigation]);
 
@@ -279,7 +305,7 @@ export const SheetFrame = ({ options, navigation, children }: SheetFrameProps) =
       if (dismissible && Math.abs(aim - height) < best) {
         y.set(
           withSpring(height, { ...sheetSpring, velocity: event.velocityY }, (finished) => {
-            if (finished) scheduleOnRN(dismiss);
+            if (finished) scheduleOnRN(gone);
           }),
         );
         return;
@@ -369,6 +395,10 @@ export const SheetFrame = ({ options, navigation, children }: SheetFrameProps) =
           tint={tint}
           cornerRadius={radius}
           animatedProps={glassProps}
+          // Two frames on, past the frames that mounting the screen takes, so its start isn't lost.
+          onLayout={
+            laidOut ? undefined : () => requestAnimationFrame(() => requestAnimationFrame(() => setLaidOut(true)))
+          }
           style={[styles.sheet, topCorners, sheetStyle, cornersStyle]}>
           <Animated.View style={[styles.clip, topCorners, cornersStyle, own ? { backgroundColor: own } : null]}>
             {own === undefined ? (

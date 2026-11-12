@@ -36,3 +36,52 @@ export const useSheetStack = (float: SharedValue<number>) => {
 
 /** Whether a sheet is up. */
 export const useSheetUp = () => useSyncExternalStore(subscribe, () => stack.length > 0);
+
+// Sheets still on screen, by route: the stack's router holds back an action that would remove one until it has slid
+// away, as UIKit keeps a sheet until its dismissal ends. The sheet repeats the action once it's gone.
+const closers = new Map<string, (action: unknown) => void>();
+const released = new Set<string>();
+
+/** Registers the sheet on `routeKey`: `close` slides it away, releases it and dispatches the action it was given. */
+export const holdSheetRoute = (routeKey: string, close: (action: unknown) => void) => {
+  closers.set(routeKey, close);
+  released.delete(routeKey);
+  return () => {
+    if (closers.get(routeKey) === close) closers.delete(routeKey);
+    released.delete(routeKey);
+  };
+};
+
+/** Lets the sheet on `routeKey` go with the next action that removes it. */
+export const releaseSheetRoute = (routeKey: string) => released.add(routeKey);
+
+interface RouteState {
+  routes: readonly { key: string }[];
+}
+
+type GetStateForAction = (state: never, action: never, options: never) => unknown;
+
+/**
+ * The stack's router with its sheets held: an action that removes the one sheet on top of it (Back, `router.back()`,
+ * Done) leaves the state as it is and has the sheet slide away first, which then repeats the action.
+ */
+export const holdSheets = <R extends { getStateForAction: GetStateForAction }>(original: R) => ({
+  getStateForAction: ((state: RouteState, action: unknown, options: unknown) => {
+    const next = (original.getStateForAction as (s: unknown, a: unknown, o: unknown) => unknown)(
+      state,
+      action,
+      options,
+    );
+    // expo-router's routers hand back `{ state, … }`; a plain router, the state itself.
+    const wrapped = Boolean(next) && typeof next === 'object' && 'state' in (next as object);
+    const nextState = (wrapped ? (next as { state: unknown }).state : next) as RouteState | undefined;
+    if (!nextState || nextState === state || typeof nextState !== 'object' || !('routes' in nextState)) return next;
+    const kept = new Set(nextState.routes.map((route) => route.key));
+    const removed = state.routes.filter((route) => !kept.has(route.key) && closers.has(route.key));
+    // Several at once (back to the first screen) go without their slides.
+    if (removed.length !== 1 || released.has(removed[0].key)) return next;
+    closers.get(removed[0].key)?.(action);
+    // Handled here, unchanged, so it goes no further up.
+    return wrapped ? { state } : state;
+  }) as unknown as R['getStateForAction'],
+});
