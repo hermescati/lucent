@@ -199,6 +199,9 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   // The detent it rests at, off screen till it's in.
   const rest = useSharedValue(height);
   const closing = useRef(false);
+  // Going away on Back, Done or a tap: the slide plays out untouched, as UIKit's dismissal does; caught, the screen's
+  // removal would stay held with the sheet still up.
+  const leaving = useSharedValue(false);
   // A scroll view inside: how far it has scrolled, whether it can, and whether it's held at its top.
   const expands = options.sheetExpandsWhenScrolledToEdge !== false && tops.length > 1;
   const scrollY = useSharedValue(0);
@@ -246,6 +249,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
       holdSheetRoute(routeKey, (action) => {
         if (closing.current) return;
         closing.current = true;
+        leaving.set(true);
         const done = (finished?: boolean) => {
           'worklet';
           if (finished) scheduleOnRN(leave, action);
@@ -257,7 +261,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
             : withSpring(height, sheetSpring, done),
         );
       }),
-    [routeKey, height, y, leave],
+    [routeKey, height, y, leave, leaving],
   );
   // Dragged away, it's off screen already: the screen goes at once.
   const gone = useCallback(() => {
@@ -284,6 +288,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   // (medium and large: one tap expands it, the next brings it back).
   const stepDetent = () => {
     'worklet';
+    if (leaving.get()) return;
     let at = 0;
     for (let i = 1; i < tops.length; i++) if (Math.abs(rest.get() - tops[i]) < Math.abs(rest.get() - tops[at])) at = i;
     const next = at < tops.length - 1 ? at + 1 : 0;
@@ -314,11 +319,13 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const pan = usePanGesture({
     activeOffsetY: [-sheetMotion.slop, sheetMotion.slop],
     onBegin: () => {
+      if (leaving.get()) return;
       cancelAnimation(y);
       last.set(0);
       moved.set(false);
     },
     onUpdate: (event) => {
+      if (leaving.get()) return;
       const dy = event.translationY - last.get();
       last.set(event.translationY);
       const now = y.get();
@@ -335,6 +342,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
       y.set(follow(now + dy));
     },
     onDeactivate: (event) => {
+      if (leaving.get()) return;
       if (!moved.get()) {
         pinned.set(expands && rest.get() > highest + 0.5);
         return;
