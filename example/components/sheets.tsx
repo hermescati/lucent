@@ -84,6 +84,13 @@ export const sheetSettings = {
       { key: 'field', label: 'Text field' },
     ],
   },
+  background: {
+    label: 'Background',
+    values: [
+      { key: 'app', label: "The app's" },
+      { key: 'none', label: 'None' },
+    ],
+  },
 } as const;
 
 export type SheetSettingKey = keyof typeof sheetSettings;
@@ -117,6 +124,8 @@ export const sheetOptions = (params: Partial<SheetParams>) => {
     gestureEnabled: valueOf('gesture', params).key === 'on',
     headerShown: valueOf('header', params).key === 'on',
     headerLargeTitle: false,
+    // Without a background of its own, the sheet shows its material.
+    ...(valueOf('background', params).key === 'none' ? { contentStyle: { backgroundColor: 'transparent' } } : {}),
   };
 };
 

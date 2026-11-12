@@ -537,3 +537,41 @@ export const swipeMotion = {
   tap: pushMotion.tap,
   shadow: pushMotion.shadow,
 } as const;
+
+/**
+ * A sheet, as iOS 27 draws a form sheet (iOS 27.2 simulator, iPhone 18 Pro and 16e). A detent's height is a fraction of
+ * the screen less the status bar and `reserve`, plus `base`; the large detent reaches up to the status bar.
+ */
+export const sheet = {
+  reserve: 65,
+  base: 32.5,
+  // A sheet short of large floats this far in from the sides and the bottom; the large one is flush with both.
+  inset: 8,
+  // Its top corners; its bottom ones, floating, follow the display's.
+  radius: 38,
+  grabber: { width: 60, height: 4, top: 6 },
+  // The navigation bar's row, this far below the sheet's top (its buttons' middle 38pt down).
+  barTop: 16,
+  // How much the page under the sheet darkens.
+  dim: { light: 0.2, dark: 0.48 },
+  // Frosted through, as a menu is.
+  blurRadius: 20,
+} as const;
+
+/**
+ * A sheet's colours: its grabber (UIKit's tertiary label), its fill where it's opaque (at the large detent), and its
+ * glass's tint over the blurred page, at the default glass and at Tinted (iOS 27's Liquid Glass setting; Clear leaves
+ * the sheet as it is). Simulator, over the dimmed page: 226 → 237 light, 49 → 40 dark.
+ */
+export const sheetColors = {
+  light: {
+    grabber: 'rgba(60, 60, 67, 0.3)',
+    opaque: '#FFFFFF',
+    tint: { default: [252, 252, 255, 0.54], tinted: [252, 252, 255, 0.73] },
+  },
+  dark: {
+    grabber: 'rgba(235, 235, 245, 0.3)',
+    opaque: '#1C1C1E',
+    tint: { default: [60, 60, 62, 0.8], tinted: [40, 40, 42, 0.95] },
+  },
+} as const;

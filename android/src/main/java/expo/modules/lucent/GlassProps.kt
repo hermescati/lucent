@@ -182,6 +182,14 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
       field = value
       updateHost()
     }
+  // Lifted glass draws in layers, each over the ones below it whatever the tree's order: a sheet's (1) over the tab bar
+  // that's laid out after it. Glass inside lifted glass takes the outer's layer if it's higher.
+  var liftLayer = 0
+    set(value) {
+      if (field == value) return
+      field = value
+      layerChanged()
+    }
   var outset = 0f
   var presence = 1f
   var effectTint: Color = TRANSPARENT
@@ -215,6 +223,8 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
 
   /** Re-finds the backdrop this glass lifts into (GlassBackdrops). */
   protected abstract fun updateHost()
+
+  protected open fun layerChanged() = Unit
 
   /** Starts or stops sampling the backdrop brightness (GlassView). */
   protected abstract fun scheduleSample()

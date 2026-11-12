@@ -159,6 +159,8 @@ export interface NativeGlassViewProps extends ViewProps {
   plain?: boolean;
   alphaPass?: boolean;
   lift?: boolean;
+  // Lifted glass draws in layers, each over the lower ones whatever the tree's order (a sheet's over the tab bar).
+  liftLayer?: number;
   outset?: number;
   presence?: number;
   glassTint?: ColorValue;
@@ -190,6 +192,13 @@ export const AnimatedNativeGlassView = Animated.createAnimatedComponent(NativeGl
 export const NativeGlassBackdrop = requireNativeView<NativeGlassBackdropProps>('Lucent', 'LucentGlassBackdropView');
 
 export const AnimatedNativeGlassBackdrop = Animated.createAnimatedComponent(NativeGlassBackdrop);
+
+interface NativeGlassLayerProps extends ViewProps {
+  group?: string;
+}
+
+/** Where a backdrop's raised layers (a sheet) draw: laid over what's drawn after the backdrop, such as the tab bar. */
+export const NativeGlassLayer = requireNativeView<NativeGlassLayerProps>('Lucent', 'LucentGlassLayerView');
 
 export const NativeGlassBlur = requireNativeView<NativeGlassBlurProps>('Lucent', 'LucentGlassBlurView');
 

@@ -7,14 +7,17 @@ import { useBarTop } from './barTop.android';
 import { useLargeBlock } from './barType.android';
 import { useHeaderSearchBlock } from './searchBlock.android';
 import { setHeader, useHeader } from './store.android';
-import { bar } from '../tokens';
+import { isSheet } from '../sheet/Sheet.android';
+import { bar, sheet } from '../tokens';
 
 /**
  * What native-stack renders as the header: an empty box the bar's height, which it measures for `useHeaderHeight` and,
  * for an opaque bar, places the content under. The bar is drawn by `HeaderOverlay`.
  */
 export const HeaderSpacer = (props: NativeStackHeaderProps) => {
-  const top = useBarTop();
+  const barTop = useBarTop();
+  // Native-stack draws this outside the sheet, so a sheet's bar top is given here.
+  const top = isSheet(props.options) ? sheet.barTop : barTop;
   const key = props.route.key;
   useLayoutEffect(() => {
     setHeader(key, props);

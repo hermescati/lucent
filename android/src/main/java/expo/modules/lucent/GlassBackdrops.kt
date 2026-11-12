@@ -43,6 +43,10 @@ abstract class GlassBackdrops(context: Context, appContext: AppContext) : GlassP
     invalidate()
   }
 
+  override fun layerChanged() {
+    host?.layersChanged()
+  }
+
   protected val lifted: Boolean
     get() = host != null
 

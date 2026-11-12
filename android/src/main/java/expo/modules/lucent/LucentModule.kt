@@ -79,6 +79,11 @@ class LucentModule : Module() {
       Prop("armed") { view: ScreenEnterView, value: Boolean? -> view.armed = value ?: false }
     }
 
+    View(GlassLayerView::class) {
+      Name("LucentGlassLayerView")
+      Prop("group") { view: GlassLayerView, value: String? -> view.group = value ?: GlassRegistry.DEFAULT_GROUP }
+    }
+
     View(GlassBlurView::class) {
       Name("LucentGlassBlurView")
 
@@ -257,6 +262,7 @@ class LucentModule : Module() {
       Prop("plain") { view: GlassView, value: Boolean? -> view.plain = value ?: false }
       Prop("alphaPass") { view: GlassView, value: Boolean? -> view.alphaPass = value ?: false }
       Prop("lift") { view: GlassView, value: Boolean? -> view.lift = value ?: false }
+      Prop("liftLayer") { view: GlassView, value: Int? -> view.liftLayer = value ?: 0 }
       Prop("outset") { view: GlassView, value: Float? -> view.outset = value ?: 0f }
       Prop("presence") { view: GlassView, value: Float? ->
         view.presence = value ?: 1f

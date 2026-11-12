@@ -16,6 +16,7 @@ import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.views.ExpoView
 import com.facebook.react.uimanager.PointerEvents
 import com.facebook.react.uimanager.ReactPointerEventsView
+import kotlin.math.max
 
 class GlassBackdropView(context: Context, appContext: AppContext) :
   ExpoView(context, appContext), GlassSupport.Listener, ReactPointerEventsView {
@@ -31,6 +32,8 @@ class GlassBackdropView(context: Context, appContext: AppContext) :
 
   private val lifted = LinkedHashSet<GlassBackdrops>()
   private val order = ArrayList<GlassBackdrops>()
+  // Each lifted glass's layer, its own or the highest of the lifted glass it's inside.
+  private val layers = HashMap<GlassBackdrops, Int>()
   private var orderDirty = false
   // Lifted glass the last look through the tree missed, and for how many frames: a stack moving a screen as another is
   // pushed draws it for a frame without it being one of its children, and its glass would go with it for that frame.
@@ -95,7 +98,7 @@ class GlassBackdropView(context: Context, appContext: AppContext) :
       out.drawRenderNode(recorder)
       for (i in 0 until upTo) {
         val view = order[i]
-        if (view.aboveTone) continue
+        if (view.aboveTone || raisedElsewhere(view, GlassRegistry.layer(group))) continue
         view.clipNode?.takeIf { it.hasDisplayList() }?.let { out.drawRenderNode(it) }
       }
     } finally {
@@ -147,10 +150,22 @@ class GlassBackdropView(context: Context, appContext: AppContext) :
     }
   }
 
-  private fun collect(view: View) {
-    if (view is GlassBackdrops && view in lifted) order.add(view)
+  internal fun layersChanged() {
+    orderDirty = true
+    invalidate()
+  }
+
+  internal fun layerOf(view: GlassBackdrops) = layers[view] ?: 0
+
+  private fun collect(view: View, layer: Int) {
+    var inner = layer
+    if (view is GlassBackdrops && view in lifted) {
+      inner = max(layer, view.liftLayer)
+      layers[view] = inner
+      order.add(view)
+    }
     if (view is ViewGroup) {
-      for (i in 0 until view.childCount) collect(view.getChildAt(i))
+      for (i in 0 until view.childCount) collect(view.getChildAt(i), inner)
     }
   }
 
@@ -158,7 +173,10 @@ class GlassBackdropView(context: Context, appContext: AppContext) :
     if (!orderDirty) return
     val previous = ArrayList(order)
     order.clear()
-    for (i in 0 until childCount) collect(getChildAt(i))
+    layers.clear()
+    for (i in 0 until childCount) collect(getChildAt(i), 0)
+    // In layers, the tree's order within each (the sort is stable).
+    if (layers.values.any { it != 0 }) order.sortBy { layers[it] ?: 0 }
     orderDirty = false
     // Glass still lifted but not found keeps its place and its last drawing for a few frames, and the tree is looked
     // through again on the next: gone for longer, it's let go.
@@ -198,7 +216,9 @@ class GlassBackdropView(context: Context, appContext: AppContext) :
     if (upTo == null) return
     for (view in order) {
       if (view === upTo) break
-      if (!view.flat || !RectF.intersects(upTo.hostBounds, view.hostBounds)) continue
+      // Glass over other glass is left out of what later glass sees, except a layer's own: the glass on a sheet sees
+      // the sheet, and the dimming under it.
+      if (!(view.flat || layerOf(view) > 0) || !RectF.intersects(upTo.hostBounds, view.hostBounds)) continue
       view.clipNode?.takeIf { it.hasDisplayList() }?.let { canvas.drawRenderNode(it) }
     }
   }
@@ -209,6 +229,17 @@ class GlassBackdropView(context: Context, appContext: AppContext) :
       if (RectF.intersects(target.hostBounds, view.hostBounds)) return true
     }
     return false
+  }
+
+  // Raised layers draw in a layer view laid over what's drawn after this backdrop, when there is one.
+  private fun raisedElsewhere(view: GlassBackdrops, layerView: GlassLayerView?) = layerView != null && layerOf(view) > 0
+
+  /** Draws the raised layers' glass, for the layer view, in this backdrop's coordinates. */
+  internal fun drawLayers(canvas: Canvas) {
+    for (view in order) {
+      if (layerOf(view) == 0) continue
+      view.clipNode?.takeIf { it.hasDisplayList() }?.let { canvas.drawRenderNode(it) }
+    }
   }
 
   internal val visibleNode: RenderNode?
@@ -250,6 +281,7 @@ class GlassBackdropView(context: Context, appContext: AppContext) :
       if (view !in held) view.recordLifted(this, toHost)
     }
     if (toned && toneCount < 0) recordTone(recorder, order.size)
+    val layerView = GlassRegistry.layer(group)
     composite.setPosition(0, 0, width, height)
     composite.setClipToBounds(false)
     val out = composite.beginRecording(width, height)
@@ -259,16 +291,21 @@ class GlassBackdropView(context: Context, appContext: AppContext) :
         out.drawRenderNode(layer)
         for ((index, view) in order.withIndex()) {
           if (index < toneCount && !view.aboveTone) continue
+          if (raisedElsewhere(view, layerView)) continue
           view.clipNode?.takeIf { it.hasDisplayList() }?.let { out.drawRenderNode(it) }
         }
       } else {
         out.drawRenderNode(recorder)
-        for (view in order) view.clipNode?.takeIf { it.hasDisplayList() }?.let { out.drawRenderNode(it) }
+        for (view in order) {
+          if (raisedElsewhere(view, layerView)) continue
+          view.clipNode?.takeIf { it.hasDisplayList() }?.let { out.drawRenderNode(it) }
+        }
       }
     } finally {
       composite.endRecording()
     }
     if (!offscreen) canvas.drawRenderNode(composite)
+    layerView?.invalidate()
   }
 }
 

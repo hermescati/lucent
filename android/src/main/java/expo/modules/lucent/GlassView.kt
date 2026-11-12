@@ -442,7 +442,7 @@ class GlassView(context: Context, appContext: AppContext) : GlassPlain(context, 
         }
         for (i in parent.indexOfChild(view) + 1 until parent.childCount) {
           val above = screenOf(parent.getChildAt(i))
-          if (above.visibility != View.VISIBLE || above.alpha <= 0f) continue
+          if (above.visibility != View.VISIBLE || above.alpha <= 0f || seeThroughScreen(above)) continue
           ancestorMatrix.reset()
           above.transformMatrixToGlobal(ancestorMatrix)
           ancestorMatrix.postConcat(hostInverse)

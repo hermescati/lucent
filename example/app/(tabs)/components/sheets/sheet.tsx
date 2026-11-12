@@ -2,7 +2,8 @@ import { FieldGroup, List, ListItem } from 'expo-lucent';
 import { Stack } from 'expo-lucent/navigation';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { Platform, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 
 import { sheetHref, type SheetParams } from '@/components/sheets';
 import { usePalette } from '@/components/ui';
@@ -16,6 +17,9 @@ export default function SheetScreen() {
   const params = useLocalSearchParams<SheetParams>();
   const palette = usePalette();
   const [workspace, setWorkspace] = useState(workspaces[0]);
+  // Android has no automatic inset under the bar: the content starts below it.
+  const headerHeight = useHeaderHeight();
+  const under = Platform.OS === 'android' ? { paddingTop: headerHeight + styles.short.padding } : null;
   const header = (
     <>
       <Stack.Screen options={{ title: 'Filters' }} />
@@ -27,7 +31,7 @@ export default function SheetScreen() {
   // Under the sheet's bar, as a list sits: its insets follow the bar.
   if (params.content === 'short')
     return (
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.short}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.short, under]}>
         {header}
         <Text style={[styles.line, { color: palette.text }]}>A sheet with one line in it.</Text>
       </ScrollView>
@@ -35,7 +39,7 @@ export default function SheetScreen() {
   // A field, to bring the keyboard up under the sheet.
   if (params.content === 'field')
     return (
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.short}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.short, under]}>
         {header}
         <TextInput
           placeholder="Campaign name"
