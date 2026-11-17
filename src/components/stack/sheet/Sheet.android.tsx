@@ -1,6 +1,6 @@
 import type { NativeStackNavigationOptions } from 'expo-router/native-stack';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Keyboard, StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
+import { I18nManager, Keyboard, StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, {
@@ -41,6 +41,8 @@ type Options = NativeStackNavigationOptions;
 // The presentations iOS shows as a sheet on an iPhone. Lucent draws them itself, over a transparent modal.
 const sheetPresentations = new Set(['formSheet', 'pageSheet']);
 export const sheetKey = 'lucentSheet';
+
+const rightToLeft = I18nManager.isRTL;
 
 /** A sheet's options as the stack takes them: a transparent modal with no motion of its own, which Lucent draws in. */
 export const asSheet = (options: Options): Options => {
@@ -479,7 +481,17 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const contentStyle = useAnimatedStyle(() => {
     const lift = rides ? keyboard.get() : 0;
     const { height: tall, scale } = frame(y.get() + lift, lift, above ? above.float.get() : 1);
-    return { height: tall / scale, transform: [{ scale }] };
+    // Shrunk toward the edge it's placed from: the top left, or the top right in a right-to-left layout, where React
+    // Native places it from the right (its `left` swapped) and the screen-wide content overhangs the sheet's left.
+    const shrink = 1 - scale;
+    return {
+      height: tall / scale,
+      transform: [
+        { translateX: ((rightToLeft ? 1 : -1) * width * shrink) / 2 },
+        { translateY: (-(tall / scale) * shrink) / 2 },
+        { scale },
+      ],
+    };
   });
   // The bottom corners keep to the screen's, less the inset, all the way from large down (iOS 27.2, iPhone 18 Pro Max:
   // 68 flush, 61 at medium's 8 in), so pulling away from the edges, the sheet stays rounded as the screen is.
@@ -619,7 +631,7 @@ const styles = StyleSheet.create({
   sheet: { position: 'absolute' },
   clip: { flex: 1, overflow: 'hidden' },
   body: { flex: 1, overflow: 'hidden' },
-  content: { position: 'absolute', top: 0, left: 0, transformOrigin: 'left top' },
+  content: { position: 'absolute', top: 0, left: 0 },
   dim: { backgroundColor: '#000000' },
   // The grabber's touch target, 100 by 24 around it as iOS's (iPhone 18 Pro Max accessibility frame, scaled with the content).
   grabberLayer: { position: 'absolute', top: 0, left: 0, right: 0, height: sheet.grabber.target.height },
