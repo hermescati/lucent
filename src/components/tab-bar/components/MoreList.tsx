@@ -105,6 +105,7 @@ export const MoreList = () => {
   return (
     <Animated.View style={[StyleSheet.absoluteFill, listStyle]} onLayout={more.listShown}>
       <ScrollView
+        showsVerticalScrollIndicator={false}
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}
         contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + layout.tabBarHeight }}>
         <View style={[styles.separator, { backgroundColor: colors.separator }]} />

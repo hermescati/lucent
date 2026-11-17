@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { StyleSheet, type ScrollViewProps } from 'react-native';
+import { Platform, StyleSheet, type ScrollViewProps } from 'react-native';
 import Animated, {
   scrollTo,
   useAnimatedRef,
@@ -94,6 +94,8 @@ export const HeaderScrollView = ({
       contentInsetAdjustmentBehavior="automatic"
       scrollEventThrottle={scrollEventThrottle}
       contentOffset={start > 0 ? { x: 0, y: start } : undefined}
+      // No scroll bar on Android; an app can still ask for one.
+      showsVerticalScrollIndicator={Platform.OS !== 'android'}
       {...props}
       style={[props.style, liftStyle]}
       onScroll={handler}

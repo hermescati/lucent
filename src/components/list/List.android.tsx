@@ -76,7 +76,10 @@ const IndexLetter = ({
   );
 };
 
-/** The scroll view the screen gives lists (`ListScrollViewContext`), with Lucent's background and no overscroll glow. */
+/**
+ * The scroll view the screen gives lists (`ListScrollViewContext`), with Lucent's background, no overscroll glow and no
+ * scroll bar.
+ */
 export const ListScroll = ({
   background,
   onRefresh,
@@ -401,6 +404,7 @@ export const ListScroll = ({
       style: [styles.fill, { backgroundColor: background }, style],
       contentContainerStyle: styles.content,
       overScrollMode: 'never',
+      showsVerticalScrollIndicator: false,
       onScroll: onScroll as unknown as ScrollViewProps['onScroll'],
       scrollEventThrottle: 16,
       onLayout: (event: LayoutChangeEvent) => setHeight(event.nativeEvent.layout.height),
