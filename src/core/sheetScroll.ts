@@ -13,6 +13,10 @@ export interface SheetScroll {
   scrollY: SharedValue<number>;
   scrollable: SharedValue<boolean>;
   pinned: SharedValue<boolean>;
+  // Whether a finger is on the sheet: a scroll without one is a mouse wheel's.
+  touched: SharedValue<boolean>;
+  // A wheel turned on the held content: the sheet expands, as iOS's does.
+  wheel: () => void;
   // A sheet that fits its content takes the content's height from it.
   reportHeight?: (height: number) => void;
 }

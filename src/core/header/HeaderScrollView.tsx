@@ -59,6 +59,7 @@ export const HeaderScrollView = ({
     onScroll: (event) => {
       if (!sheetScroll) return;
       if (sheetScroll.pinned.get() && event.contentOffset.y > 0) {
+        if (!sheetScroll.touched.get()) sheetScroll.wheel();
         scrollTo(scrollRef, 0, 0, false);
         sheetScroll.scrollY.set(0);
         return;

@@ -208,6 +208,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const scrollable = useSharedValue(false);
   const pinned = useSharedValue(expands && initial < tops.length - 1);
   const moved = useSharedValue(false);
+  const touched = useSharedValue(false);
 
   // In from below, to its first detent, once it knows where that is; a fitted sheet follows its content's height after.
   // It sets off once it's on screen, below it: started before, its first frames would pass unseen.
@@ -297,6 +298,18 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     y.set(withSpring(tops[next], sheetSpring));
     scheduleOnRN(setSettled, next);
   };
+  // A mouse wheel turned on the content while it's held: up to the next detent, where the content takes the wheel.
+  const wheel = () => {
+    'worklet';
+    if (leaving.get()) return;
+    let at = 0;
+    for (let i = 1; i < tops.length; i++) if (Math.abs(rest.get() - tops[i]) < Math.abs(rest.get() - tops[at])) at = i;
+    if (at >= tops.length - 1) return;
+    rest.set(tops[at + 1]);
+    pinned.set(expands && at + 1 < tops.length - 1);
+    y.set(withSpring(tops[at + 1], sheetSpring));
+    scheduleOnRN(setSettled, at + 1);
+  };
   const grabberTap = useTapGesture({
     enabled: tops.length > 1,
     onDeactivate: (event) => {
@@ -319,6 +332,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const pan = usePanGesture({
     activeOffsetY: [-sheetMotion.slop, sheetMotion.slop],
     onBegin: () => {
+      touched.set(true);
       if (leaving.get()) return;
       cancelAnimation(y);
       last.set(0);
@@ -340,6 +354,9 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
       moved.set(true);
       pinned.set(true);
       y.set(follow(now + dy));
+    },
+    onFinalize: () => {
+      touched.set(false);
     },
     onDeactivate: (event) => {
       if (leaving.get()) return;
@@ -373,8 +390,8 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     },
   });
   const sheetScroll = useMemo(
-    () => ({ pan, scrollY, scrollable, pinned, reportHeight: fits ? setFitHeight : undefined }),
-    [pan, scrollY, scrollable, pinned, fits],
+    () => ({ pan, scrollY, scrollable, pinned, touched, wheel, reportHeight: fits ? setFitHeight : undefined }),
+    [pan, scrollY, scrollable, pinned, touched, wheel, fits],
   );
 
   // How far it floats, 0 flush at the large detent to 1 at the next one down.
