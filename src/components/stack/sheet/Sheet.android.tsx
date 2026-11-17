@@ -184,7 +184,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const dismissible = options.gestureEnabled !== false;
   const radius =
     options.sheetCornerRadius != null && options.sheetCornerRadius >= 0 ? options.sheetCornerRadius : sheet.radius;
-  const displayRadius = useMemo(() => Math.max(0, displayCornerRadius() - sheet.inset), []);
+  const displayRadius = useMemo(() => displayCornerRadius(), []);
   const undimmed = undimmedOf(options, detents.length);
   // The page darkens from nothing, off screen or at the largest undimmed detent, to full at the next detent up.
   const dimFrom = undimmed < 0 ? height : tops[undimmed];
@@ -431,11 +431,15 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     const { height: tall, scale } = frame(y.get() + lift, lift, above ? above.float.get() : 1);
     return { height: tall / scale, transform: [{ scale }] };
   });
+  // The bottom corners keep to the screen's, less the inset, all the way from large down (iOS 27.2, iPhone 18 Pro Max:
+  // 68 flush, 61 at medium's 8 in), so pulling away from the edges, the sheet stays rounded as the screen is.
   const cornersStyle = useAnimatedStyle(() => {
-    const bottomRadius = displayRadius * floating(y.get() + keyboard.get());
+    const bottomRadius = Math.max(0, displayRadius - sheet.inset * floating(y.get() + keyboard.get()));
     return { borderBottomLeftRadius: bottomRadius, borderBottomRightRadius: bottomRadius };
   });
-  const glassProps = useAnimatedProps(() => ({ radiusBottom: displayRadius * floating(y.get() + keyboard.get()) }));
+  const glassProps = useAnimatedProps(() => ({
+    radiusBottom: Math.max(0, displayRadius - sheet.inset * floating(y.get() + keyboard.get())),
+  }));
   const dimStyle = useAnimatedStyle(() => ({
     opacity: dimTo < 0 ? 0 : dimAlpha * clamp01((dimFrom - y.get()) / (dimFrom - dimTo)),
   }));
