@@ -18,7 +18,7 @@ import { AnimatedNativeGlassBlur, AnimatedNativeGlassView } from '../../../core/
 import { regularMaterial, useGlassMaterial } from '../../../core/glass/material';
 import { glassPress } from '../../../core/glass/presets';
 import { returnGrown } from '../../../core/motion/island';
-import { useUnderSheet } from '../../../core/sheets';
+import { SheetEntryContext, useUnderSheet } from '../../../core/sheets';
 import { useLucentTheme } from '../../../theme/LucentProvider';
 import { createLucentContext } from '../../../theme/context';
 import { bar, barItem, barItemMotion, sheet } from '../tokens';
@@ -124,10 +124,13 @@ const useBarMaterial = () => {
   const theme = useLucentTheme();
   const fill = useContext(BarFillContext);
   const under = useUnderSheet();
+  const onSheet = useContext(SheetEntryContext) !== null;
   return {
     ...useGlassMaterial('regular'),
     ...barEdge(regularMaterial(theme)),
     ...(fill ? { fallback: fill } : {}),
+    // Drawn solid on a sheet, already a raised surface, the pill lies flat on it as One UI's buttons on a sheet do.
+    ...(onSheet ? { fallbackShadow: 'transparent' } : {}),
     ...(under ? { shadow: 'transparent', shadowRadius: 0, shadowSpread: 0 } : {}),
   };
 };
