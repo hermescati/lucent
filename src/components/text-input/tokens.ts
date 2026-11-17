@@ -23,12 +23,16 @@ export const fieldColors = {
     text: '#000000',
     // UIKit's tertiary label.
     placeholder: 'rgba(60, 60, 67, 0.3)',
+    // With Increase Contrast (high-contrast text on Android): 119 on white, iOS 27.2.
+    placeholderContrast: 'rgba(60, 60, 67, 0.7)',
     // On its own, a TextEditor paints the system background behind its text.
     editor: '#FFFFFF',
   },
   dark: {
     text: '#FFFFFF',
     placeholder: 'rgba(235, 235, 245, 0.3)',
+    // 145 on the 36 card, iOS 27.2.
+    placeholderContrast: 'rgba(235, 235, 245, 0.55)',
     editor: '#000000',
   },
 } as const;

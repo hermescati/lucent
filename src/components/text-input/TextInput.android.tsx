@@ -1,5 +1,6 @@
 import { useContext, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
+  I18nManager,
   Keyboard,
   TextInput as NativeTextInput,
   StyleSheet,
@@ -15,9 +16,19 @@ import type { TextInputProps } from './types';
 import { FormRowContext } from '../../core/hosted';
 import { bodyType, textCategory } from '../../core/textSize';
 import { useLucentTheme } from '../../theme/LucentProvider';
+import { useHighTextContrast } from '../../theme/solid';
 
-const alignOf = (align: TextInputProps['textAlign']) =>
-  align === 'auto' || align === undefined ? undefined : align === 'justify' ? 'left' : align;
+// Right to left, a field's text sits at the right, as iOS 27.2's does (English typed in an Arabic app too); a password
+// stays left to right, its dots at the left.
+const rightToLeft = I18nManager.isRTL;
+const alignOf = (align: TextInputProps['textAlign'], secure: boolean) =>
+  align === 'auto' || align === undefined
+    ? rightToLeft && !secure
+      ? 'right'
+      : 'left'
+    : align === 'justify'
+      ? 'left'
+      : align;
 
 /**
  * SwiftUI's `TextField` and `SecureField` as iOS 27.2 draws them, with `@expo/ui`'s props. Body text at iOS's Dynamic
@@ -57,6 +68,7 @@ export const TextInput = ({
   const { color, scheme } = useLucentTheme();
   const colors = fieldColors[scheme];
   const row = useContext(FormRowContext);
+  const highContrast = useHighTextContrast();
   const [size, line] = bodyType[textCategory(useWindowDimensions().fontScale)];
   const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState(() => (value ? value.get() : (defaultValue ?? '')));
@@ -115,13 +127,13 @@ export const TextInput = ({
       // Return submits and lets go of the keyboard, a growing field's too: `@expo/ui` gives SwiftUI's an `onSubmit`.
       submitBehavior="blurAndSubmit"
       allowFontScaling={false}
-      textAlign={alignOf(textAlign)}
+      textAlign={alignOf(textAlign, secureTextEntry)}
       textAlignVertical="top"
       // Lucent draws the cursor, fading as iOS's does: Android's own blinks on and off.
       cursorColor="transparent"
       selectionColor={caretHidden ? 'transparent' : `${String(accent)}`}
       selectionHandleColor={selectionHandleColor ?? accent}
-      placeholderTextColor={placeholderTextColor ?? colors.placeholder}
+      placeholderTextColor={placeholderTextColor ?? (highContrast ? colors.placeholderContrast : colors.placeholder)}
       underlineColorAndroid="transparent"
       onFocus={() => {
         replaceOnType.current = secureTextEntry && text.length > 0;
@@ -200,7 +212,7 @@ export const TextInput = ({
         width={width}
         font={{ fontSize, fontWeight: own?.fontWeight, fontFamily: own?.fontFamily }}
         lineHeight={own?.lineHeight ?? line}
-        align={alignOf(textAlign) ?? 'left'}
+        align={alignOf(textAlign, secureTextEntry)}
         multiline={multiline}
         origin={{ x: -dotsShift, y: -scrollY }}
         pitch={masked ? pitch : undefined}
@@ -228,13 +240,15 @@ export const TextInput = ({
   );
 };
 
+// Laid out left to right whatever the app's direction, as the text under them is.
 const dotsAlign = (align: TextInputProps['textAlign']) =>
   align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start';
 
 const styles = StyleSheet.create({
   // The cursor stays inside the field when the text scrolls.
   clip: { overflow: 'hidden' },
-  dots: { flexDirection: 'row', alignItems: 'center' },
+  // Left to right whatever the app's direction, as a password's text is.
+  dots: { flexDirection: 'row', alignItems: 'center', direction: 'ltr' },
   // No padding of its own: Android's field pads its text, iOS's doesn't.
   text: { padding: 0, margin: 0, includeFontPadding: false },
   separator: { position: 'absolute', bottom: 0, end: 0 },

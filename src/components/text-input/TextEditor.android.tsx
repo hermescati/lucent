@@ -1,5 +1,6 @@
 import { useContext, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
+  I18nManager,
   Keyboard,
   TextInput as NativeTextInput,
   StyleSheet,
@@ -66,6 +67,8 @@ export const TextEditor = ({
     isFocused: () => input.current?.isFocused() ?? false,
   }));
   const accent = selectionColor ?? cursorColor ?? color.tint;
+  // Right to left, the text sits at the right, as a field's does on iOS 27.2.
+  const align = textAlign === 'auto' || textAlign === undefined ? (I18nManager.isRTL ? 'right' : 'left') : textAlign;
   const box = StyleSheet.flatten(style as ViewStyle | undefined) ?? {};
 
   const editor = (
@@ -78,7 +81,7 @@ export const TextEditor = ({
       scrollEnabled
       submitBehavior="newline"
       allowFontScaling={false}
-      textAlign={textAlign === 'auto' ? undefined : textAlign}
+      textAlign={align}
       textAlignVertical="top"
       // Lucent draws the cursor, fading as iOS's does.
       cursorColor="transparent"
@@ -116,7 +119,7 @@ export const TextEditor = ({
         width={Math.max(0, width - 2 * editorInset.horizontal)}
         font={{ fontSize: own?.fontSize ?? size, fontWeight: own?.fontWeight, fontFamily: own?.fontFamily }}
         lineHeight={own?.lineHeight ?? line}
-        align={textAlign === 'auto' || textAlign === undefined ? 'left' : textAlign}
+        align={align}
         multiline
         origin={{ x: editorInset.horizontal, y: editorInset.vertical - scrollY }}
         color={cursorColor ?? accent}
