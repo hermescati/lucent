@@ -60,6 +60,12 @@ const screens: Entry[] = [
     group: 'views',
   },
   {
+    name: 'Text Fields',
+    summary: 'TextInput and TextEditor: text, secure and multiline fields, in a form or on their own',
+    href: '/components/fields',
+    group: 'controls',
+  },
+  {
     name: 'Sheets',
     summary: 'Stack screens presented as sheets: detents, grabber, dimming and swipe to dismiss',
     href: '/components/sheets',
