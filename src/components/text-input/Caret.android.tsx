@@ -6,9 +6,7 @@ import Animated, {
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withRepeat,
-  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -49,34 +47,33 @@ const measurable = (prefix: string) => prefix.replace(/ +$/, (run) => ' '.repea
 export const Caret = ({ text, at, width, font, lineHeight, align, multiline, origin, pitch, color }: CaretProps) => {
   const [full, setFull] = useState<TextLayoutLine[]>([]);
   const [prefix, setPrefix] = useState<TextLayoutLine[]>([]);
-  const opacity = useSharedValue(0);
+  // Where in the one-second cycle the cursor is, 0 to 1, -1 while hidden. One timing, repeated, rather than a sequence
+  // of four: each step of a sequence starts a frame late, which made the cycle about 80ms long.
+  const phase = useSharedValue(-1);
   const { cycle } = field;
+  const period = cycle.on + cycle.out + cycle.off + cycle.in;
 
   const shown = at !== null && width > 0;
-  // Each move or edit shows it solid and starts the cycle over from there.
+  // Each move or edit shows it solid and starts the cycle over from there (iOS 27.2: 500ms after the last key).
   useEffect(() => {
-    cancelAnimation(opacity);
+    cancelAnimation(phase);
     if (!shown) {
-      opacity.set(0);
+      phase.set(-1);
       return;
     }
-    opacity.set(1);
-    opacity.set(
-      withDelay(
-        cycle.on,
-        withRepeat(
-          withSequence(
-            withTiming(0, { duration: cycle.out, ...linear }),
-            withTiming(0, { duration: cycle.off, ...linear }),
-            withTiming(1, { duration: cycle.in, ...linear }),
-            withTiming(1, { duration: cycle.on, ...linear }),
-          ),
-          -1,
-        ),
-      ),
-    );
-  }, [shown, at, text, opacity, cycle]);
-  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+    phase.set(0);
+    phase.set(withRepeat(withTiming(1, { duration: period, ...linear }), -1, false));
+  }, [shown, at, text, phase, period]);
+  const style = useAnimatedStyle(() => {
+    const p = phase.get();
+    if (p < 0) return { opacity: 0 };
+    const t = p * period;
+    // Held, out, gone, back in.
+    if (t < cycle.on) return { opacity: 1 };
+    if (t < cycle.on + cycle.out) return { opacity: 1 - (t - cycle.on) / cycle.out };
+    if (t < cycle.on + cycle.out + cycle.off) return { opacity: 0 };
+    return { opacity: (t - cycle.on - cycle.out - cycle.off) / cycle.in };
+  });
 
   const before = at === null ? '' : text.slice(0, at);
   let x = 0;
