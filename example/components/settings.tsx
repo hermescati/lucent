@@ -9,8 +9,8 @@ export type Scheme = 'auto' | 'light' | 'dark';
 export type Minimize = 'never' | 'onScrollDown' | 'onScrollUp';
 
 export const accents = [
-  { name: 'Orange', color: '#FF8433' },
   { name: 'Blue', color: '#0A84FF' },
+  { name: 'Orange', color: '#FF8433' },
   { name: 'Green', color: '#30D158' },
   { name: 'Pink', color: '#FF375F' },
   { name: 'Purple', color: '#BF5AF2' },
