@@ -5,6 +5,7 @@ import {
   isValidElement,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactElement,
   type ReactNode,
@@ -12,6 +13,7 @@ import {
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { useNativeGesture } from 'react-native-gesture-handler';
 import Animated, {
+  interpolateColor,
   makeMutable,
   measure,
   useAnimatedReaction,
@@ -28,6 +30,7 @@ import { list, listColors } from './tokens';
 import { useListType } from './type.android';
 import type { FieldSectionProps, ListForEachProps, ListStyle } from './types';
 import { ScreenOverlayContext } from '../../core/overlay';
+import { SheetEntryContext } from '../../core/sheets';
 import { useLucentTheme } from '../../theme/LucentProvider';
 import { createLucentContext } from '../../theme/context';
 
@@ -176,7 +179,18 @@ const editableRow = <T,>(
   );
 };
 
-export const useListColors = () => listColors[useLucentTheme().scheme === 'dark' ? 'dark' : 'light'];
+/**
+ * The list's colours. In a sheet the list draws no page of its own, the sheet's material showing through, and its cards
+ * are a grey fill over that, as iOS 27.2 draws a list in a sheet.
+ */
+export const useListColors = () => {
+  const colors = listColors[useLucentTheme().scheme === 'dark' ? 'dark' : 'light'];
+  const inSheet = useContext(SheetEntryContext) !== null;
+  return useMemo(
+    () => (inSheet ? { ...colors, page: 'transparent', card: colors.sheetCard } : colors),
+    [colors, inSheet],
+  );
+};
 
 /** A list's margins: a card's from the screen's edges and a row's content from the card's, 20 on wide phones. */
 export const useListMargin = () => (useWindowDimensions().width >= list.wide.from ? list.wide.margin : list.rowPadding);
@@ -416,6 +430,24 @@ export const Section = ({
   const card = useAnimatedStyle(() => ({
     overflow: lifted.get() && !(overlaid && held.get()) ? 'visible' : 'hidden',
   }));
+  // In a sheet, the card goes from the grey fill to solid as the sheet goes from glass to opaque, on its clock (iOS 27.2:
+  // grey at medium, white past the middle toward large).
+  const inSheet = useContext(SheetEntryContext);
+  // A plain list's rows have no fill over the glass and go white with the sheet.
+  const insetCards = style === 'insetGrouped';
+  const sheetCard = useAnimatedStyle(() =>
+    inSheet
+      ? {
+          backgroundColor: interpolateColor(
+            inSheet.opaque.get(),
+            [0, 1],
+            insetCards
+              ? [colors.sheetCard, colors.sheetCardOpaque]
+              : [`${colors.sheetPlainOpaque}00`, colors.sheetPlainOpaque],
+          ),
+        }
+      : {},
+  );
   const scroll = useContext(ListAutoScrollContext);
   const {
     header: slot,
@@ -635,6 +667,7 @@ export const Section = ({
         style={[
           { backgroundColor: inset ? colors.card : colors.plain, borderRadius: inset ? list.cardRadius : 0 },
           inset ? card : null,
+          inSheet ? sheetCard : null,
         ]}>
         {rows.map((row, index) => (
           <RowLastContext key={row.key ?? index} value={index === rows.length - 1}>

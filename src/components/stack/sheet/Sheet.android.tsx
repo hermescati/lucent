@@ -159,8 +159,9 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const material = useGlassMaterial('regular');
   // Among the sheets up: a sheet over another opens 10pt lower at its large detent, and sets the one below back.
   const floatAmount = useSharedValue(1);
-  const { entry, depth, above } = useSheetStack(floatAmount);
-  // keyboard-controller's height is negative while the keyboard is up: the sheet rides up on it, whole.
+  const opaque = useSharedValue(0);
+  const { entry, depth, above } = useSheetStack(floatAmount, opaque);
+  // keyboard-controller's height is negative while the keyboard is up.
   const { height: keyboard } = useReanimatedKeyboardAnimation();
 
   const detents = detentsOf(options);
@@ -198,14 +199,14 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const dimFrom = undimmed < 0 ? height : tops[undimmed];
   const dimTo = undimmed < 0 ? lowest : (tops[undimmed + 1] ?? -1);
   const dimAlpha = sheet.dim[scheme];
-  // The app's page background fills the sheet; without one, it's glass, opaque at the large detent.
+  // The app's page background fills the sheet; without one, it's glass, opaque at the large detent. Either way the
+  // sheet counts as opaque past the middle, where iOS turns a list's cards from grey to solid.
   const own = (options as Record<string, unknown>)[pageBackground] as ColorValue | undefined;
-  const materialSwitch = own === undefined && hasLarge ? (highest + floatTo) / 2 : -1;
+  const materialSwitch = hasLarge ? (highest + floatTo) / 2 : -1;
 
   const initial = initialOf(options, detents.length);
   const [settled, setSettled] = useState(initial);
   const y = useSharedValue(height);
-  const opaque = useSharedValue(0);
   const last = useSharedValue(0);
   // The detent it rests at, off screen till it's in.
   const rest = useSharedValue(height);

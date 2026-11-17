@@ -5,6 +5,7 @@ import { GestureDetector, useNativeGesture, usePanGesture } from 'react-native-g
 import Animated, {
   Easing,
   interpolate,
+  interpolateColor,
   measure,
   scrollTo,
   useAnimatedRef,
@@ -46,6 +47,7 @@ import {
 } from '../../core/header/scroll';
 import { ListScrollViewContext } from '../../core/scroll';
 import { SheetScrollContext } from '../../core/sheetScroll';
+import { SheetEntryContext } from '../../core/sheets';
 import { Spinner } from '../../core/spinner';
 import { useTabBarReach } from '../../core/tabs/TabBarReach';
 import { useLucentTheme } from '../../theme/LucentProvider';
@@ -485,19 +487,45 @@ export const List = ({
     editProgress.set(withSpring(editMode ? 1 : 0, list.edit.spring));
   }, [editMode, editProgress]);
   const edit = useMemo(() => ({ editing: editMode, progress: editProgress }), [editMode, editProgress]);
+  // In a sheet, no page of its own while the sheet is glass; once it's opaque, the grouped grey, or white for a plain
+  // list, as iOS 27.2's.
+  const inSheet = useContext(SheetEntryContext);
+  const sheetPage = useAnimatedStyle(() =>
+    inSheet
+      ? {
+          backgroundColor: interpolateColor(
+            inSheet.opaque.get(),
+            [0, 1],
+            listStyle === 'plain'
+              ? [`${colors.sheetPlainOpaque}00`, colors.sheetPlainOpaque]
+              : [`${colors.sheetPageOpaque}00`, colors.sheetPageOpaque],
+          ),
+        }
+      : {},
+  );
+  const scroll = (
+    <ListScroll
+      // Plain or inset grouped, the list sits on the grouped grey: a plain list's rows are white on it, as iOS 27's.
+      background={colors.page}
+      onRefresh={onRefresh}
+      style={style}
+      testID={testID}
+      indexLens={indexLens}>
+      {sectionsOf(children)}
+    </ListScroll>
+  );
   return (
     <ListEditContext value={edit}>
       <ListSelectionContext value={selecting}>
         <ListStyleContext value={listStyle}>
-          <ListScroll
-            // Plain or inset grouped, the list sits on the grouped grey: a plain list's rows are white on it, as iOS 27's.
-            background={colors.page}
-            onRefresh={onRefresh}
-            style={style}
-            testID={testID}
-            indexLens={indexLens}>
-            {sectionsOf(children)}
-          </ListScroll>
+          {inSheet ? (
+            <View style={styles.fill}>
+              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, sheetPage]} />
+              {scroll}
+            </View>
+          ) : (
+            scroll
+          )}
         </ListStyleContext>
       </ListSelectionContext>
     </ListEditContext>
