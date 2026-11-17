@@ -532,21 +532,28 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
             </Animated.View>
           </Animated.View>
           {options.sheetGrabberVisible ? (
-            <GestureDetector gesture={grabberTap}>
-              {/* iOS's grabber is a button reading the detent: "Half screen", or "Expanded" at the largest. */}
-              <Animated.View
-                accessible
-                accessibilityLabel="Sheet Grabber"
-                accessibilityRole="button"
-                accessibilityValue={{ text: settled === tops.length - 1 ? 'Expanded' : 'Half screen' }}
-                accessibilityActions={tops.length > 1 ? activate : undefined}
-                onAccessibilityAction={grabberAction}
-                style={[styles.grabberTarget, grabberStyle]}>
-                <View
-                  style={[styles.grabber, { backgroundColor: highContrast ? colors.grabberContrast : colors.grabber }]}
-                />
-              </Animated.View>
-            </GestureDetector>
+            // Glass drawing nothing of its own, after the content: the grabber draws over the bar's scroll edge, which
+            // is glass too and would otherwise cover it once the content scrolls under the bar.
+            <NativeGlassView lift liftLayer={1} presence={0} style={styles.grabberLayer} pointerEvents="box-none">
+              <GestureDetector gesture={grabberTap}>
+                {/* iOS's grabber is a button reading the detent: "Half screen", or "Expanded" at the largest. */}
+                <Animated.View
+                  accessible
+                  accessibilityLabel="Sheet Grabber"
+                  accessibilityRole="button"
+                  accessibilityValue={{ text: settled === tops.length - 1 ? 'Expanded' : 'Half screen' }}
+                  accessibilityActions={tops.length > 1 ? activate : undefined}
+                  onAccessibilityAction={grabberAction}
+                  style={[styles.grabberTarget, grabberStyle]}>
+                  <View
+                    style={[
+                      styles.grabber,
+                      { backgroundColor: highContrast ? colors.grabberContrast : colors.grabber },
+                    ]}
+                  />
+                </Animated.View>
+              </GestureDetector>
+            </NativeGlassView>
           ) : null}
         </AnimatedNativeGlassView>
       </GestureDetector>
@@ -560,6 +567,7 @@ const styles = StyleSheet.create({
   content: { position: 'absolute', top: 0, left: 0, transformOrigin: 'left top' },
   dim: { backgroundColor: '#000000' },
   // The grabber's touch target, 100 by 24 around it as iOS's (iPhone 18 Pro Max accessibility frame, scaled with the content).
+  grabberLayer: { position: 'absolute', top: 0, left: 0, right: 0, height: sheet.grabber.target.height },
   grabberTarget: {
     position: 'absolute',
     transformOrigin: 'center top',
