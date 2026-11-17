@@ -573,8 +573,9 @@ export const sheetMotion = {
   omega: 19,
   // Presenting: the same spring, a little softer (fitted to recorded presents).
   presentOmega: 17,
-  // A tap on the dimming throws the sheet down: fast at once and slowing, gone in about 150ms (a decay of about 42ms).
-  tapAway: 290,
+  // A tap on the dimming sends the sheet down: easing in for two frames, then dropping and settling, gone in about
+  // 105ms (iPhone 18 Pro Max, three recordings: 8, 18, 60, 80, 91 and 97% at 17ms a frame).
+  tapAway: { duration: 105, curve: [0.8, 0.3, 0, 0.5] },
   // Where a release is headed, as UIKit projects deceleration: a slow release halfway between two detents goes back,
   // a flick down from large past medium dismisses.
   deceleration: 0.99,

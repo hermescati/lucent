@@ -120,6 +120,8 @@ const presentSpring = {
   overshootClamping: true,
 } as const;
 
+const tapAwayEasing = Easing.bezier(...sheetMotion.tapAway.curve);
+
 const clamp01 = (value: number) => {
   'worklet';
   return Math.min(1, Math.max(0, value));
@@ -261,7 +263,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
         // A tap on the dimming throws it away; Done or Back lets it go on the spring.
         y.set(
           tapped.current
-            ? withTiming(height, { ...motion, duration: sheetMotion.tapAway, easing: Easing.out(Easing.exp) }, done)
+            ? withTiming(height, { ...motion, duration: sheetMotion.tapAway.duration, easing: tapAwayEasing }, done)
             : withSpring(height, sheetSpring, done),
         );
       }),
