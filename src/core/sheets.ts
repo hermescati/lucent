@@ -1,5 +1,7 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
+
+import { createLucentContext } from '../theme/context';
 
 /** A sheet up over the app: how far it floats, 0 flush at its large detent to 1 at the next one down. */
 export interface SheetEntry {
@@ -18,6 +20,9 @@ const subscribe = (listener: () => void) => {
 
 const changed = () => listeners.forEach((listener) => listener());
 
+// The sheets up that dim what's under them, at the detent each rests at.
+const dimming = new Set<SheetEntry>();
+
 /** Counts a sheet as up while mounted; where it is among the sheets up, and the one over it, if any. */
 export const useSheetStack = (float: SharedValue<number>) => {
   const [entry] = useState<SheetEntry>(() => ({ float }));
@@ -31,7 +36,35 @@ export const useSheetStack = (float: SharedValue<number>) => {
   }, [entry]);
   const all = useSyncExternalStore(subscribe, () => stack);
   const depth = Math.max(0, all.indexOf(entry));
-  return { depth, above: all[depth + 1] as SheetEntry | undefined };
+  return { entry, depth, above: all[depth + 1] as SheetEntry | undefined };
+};
+
+/** Says whether the sheet dims what's under it, at the detent it rests at. */
+export const useSheetDims = (entry: SheetEntry, dims: boolean) => {
+  useEffect(() => {
+    if (!dims) return;
+    dimming.add(entry);
+    changed();
+    return () => {
+      dimming.delete(entry);
+      changed();
+    };
+  }, [entry, dims]);
+};
+
+/** The sheet the content around here is in, if any. */
+export const SheetEntryContext = createLucentContext<SheetEntry | null>('SheetEntry', null);
+
+/**
+ * Whether a dimming sheet is up over the content around here, as UIKit then draws the tinted controls under it grey
+ * (`tintAdjustmentMode` dimmed): over a page, any; over a sheet, one presented above it.
+ */
+export const useUnderSheet = () => {
+  const own = useContext(SheetEntryContext);
+  return useSyncExternalStore(subscribe, () => {
+    const from = own ? stack.indexOf(own) + 1 : 0;
+    return stack.slice(from).some((entry) => dimming.has(entry));
+  });
 };
 
 /** Whether a sheet is up. */

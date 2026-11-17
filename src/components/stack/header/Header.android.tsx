@@ -44,6 +44,7 @@ import { useSwipeMelt } from './swipeMelt.android';
 import { AnimatedNativeGlassBlur, AnimatedNativeGlassView } from '../../../core/glass/NativeGlass';
 import { contentReach, headerOffset, searchLift } from '../../../core/header/scroll.android';
 import { withReturnDip } from '../../../core/motion/island';
+import { useUnderSheet } from '../../../core/sheets';
 import { useLucentTheme } from '../../../theme/LucentProvider';
 import type { MenuTree } from '../menu/items';
 import { BarSearch, HeaderSearch, SearchButton } from '../search/SearchField.android';
@@ -58,6 +59,7 @@ import {
   islandReturn,
   search as searchMetrics,
   searchMotion,
+  sheet,
   title,
 } from '../tokens';
 import type { LucentStackScreenOptions } from '../types';
@@ -539,7 +541,8 @@ export const Header = ({ options, route, navigation, back }: NativeStackHeaderPr
   const background = colorString(StyleSheet.flatten(options.headerStyle)?.backgroundColor);
   // iOS 27 draws the bar's glass buttons in the text colour whatever `headerTintColor` says, and gives the tint to the
   // title instead (simulator, on a coloured bar). A toolbar's or button's own `tintColor` still colours its glyphs.
-  const tint = color.text;
+  // Under a dimming sheet, grey as UIKit draws tinted controls there.
+  const tint = useUnderSheet() ? sheet.underTint[scheme] : color.text;
   const label = titleOf({ options, route });
   const custom =
     typeof options.headerTitle === 'function' ? options.headerTitle({ children: label, tintColor: tint }) : null;

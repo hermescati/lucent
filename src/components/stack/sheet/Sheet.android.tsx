@@ -21,7 +21,13 @@ import { displayCornerRadius } from '../../../core/display/corner.android';
 import { AnimatedNativeGlassView, NativeGlassView } from '../../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../../core/glass/material';
 import { SheetScrollContext } from '../../../core/sheetScroll';
-import { holdSheetRoute, releaseSheetRoute, useSheetStack } from '../../../core/sheets';
+import {
+  holdSheetRoute,
+  releaseSheetRoute,
+  SheetEntryContext,
+  useSheetDims,
+  useSheetStack,
+} from '../../../core/sheets';
 import { useLucentTheme } from '../../../theme/LucentProvider';
 import { createLucentContext } from '../../../theme/context';
 import { useHighTextContrast } from '../../../theme/solid';
@@ -153,7 +159,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const material = useGlassMaterial('regular');
   // Among the sheets up: a sheet over another opens 10pt lower at its large detent, and sets the one below back.
   const floatAmount = useSharedValue(1);
-  const { depth, above } = useSheetStack(floatAmount);
+  const { entry, depth, above } = useSheetStack(floatAmount);
   // keyboard-controller's height is negative while the keyboard is up: the sheet rides up on it, whole.
   const { height: keyboard } = useReanimatedKeyboardAnimation();
 
@@ -462,6 +468,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   );
   const topCorners = { borderTopLeftRadius: radius, borderTopRightRadius: radius };
   const dimmed = settled > undimmed;
+  useSheetDims(entry, dimmed);
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -512,12 +519,14 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
             ) : null}
             <Animated.View style={[styles.content, { width }, contentStyle]}>
               <SafeAreaInsetsContext value={sheetInsets}>
-                <SheetBarTopContext value={sheet.barTop}>
-                  {/* Drawn solid, the bar's buttons on a sheet take One UI's raised fill, the sheet's own being the bars'. */}
-                  <BarFillContext value={color.barFallbackPill}>
-                    <SheetScrollContext value={sheetScroll}>{children}</SheetScrollContext>
-                  </BarFillContext>
-                </SheetBarTopContext>
+                <SheetEntryContext value={entry}>
+                  <SheetBarTopContext value={sheet.barTop}>
+                    {/* Drawn solid, the bar's buttons on a sheet take One UI's raised fill, the sheet's own being the bars'. */}
+                    <BarFillContext value={color.barFallbackPill}>
+                      <SheetScrollContext value={sheetScroll}>{children}</SheetScrollContext>
+                    </BarFillContext>
+                  </SheetBarTopContext>
+                </SheetEntryContext>
               </SafeAreaInsetsContext>
             </Animated.View>
           </Animated.View>

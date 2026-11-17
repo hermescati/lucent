@@ -561,6 +561,11 @@ export const sheet = {
   stacked: { drop: 10, inset: 16 },
   // How much the page under the sheet darkens.
   dim: { light: 0.2, dark: 0.48 },
+  // Under a dimming sheet, UIKit draws tinted controls grey (tintAdjustmentMode dimmed): the bar's glyphs go to these
+  // before the dim (iPhone 18 Pro Max: the back chevron 14 → 45 light under ×0.77, 249 → 104 dark under ×0.52).
+  underTint: { light: '#3B3B3B', dark: '#C8C8C8' },
+  // And their glass capsules flat, a shade under the page, before the dim (188 under ×0.8 light, 10 under ×0.52 dark).
+  underCapsule: { light: '#EBEBEF', dark: '#131313' },
   // Frosted through, as a menu is.
   blurRadius: 20,
   // iOS's dark sheet keeps more of a photo's colour under it than its grey would (simulator, over a photo).
