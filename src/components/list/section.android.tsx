@@ -29,6 +29,7 @@ import { HighlightButton } from './highlight.android';
 import { list, listColors } from './tokens';
 import { useListType } from './type.android';
 import type { FieldSectionProps, ListForEachProps, ListStyle } from './types';
+import { FormRowContext } from '../../core/hosted';
 import { ScreenOverlayContext } from '../../core/overlay';
 import { SheetEntryContext } from '../../core/sheets';
 import { useLucentTheme } from '../../theme/LucentProvider';
@@ -671,7 +672,16 @@ export const Section = ({
         ]}>
         {rows.map((row, index) => (
           <RowLastContext key={row.key ?? index} value={index === rows.length - 1}>
-            {row}
+            {/* For a control that draws its own row, as a text field does: the row's margin and separator. */}
+            <FormRowContext
+              value={{
+                margin,
+                last: index === rows.length - 1,
+                separator: inset ? colors.separator : colors.plainSeparator,
+                separatorWidth: list.separatorWidth,
+              }}>
+              {row}
+            </FormRowContext>
           </RowLastContext>
         ))}
         {/* A plain list draws a separator over its first row, as iOS 27's does. */}

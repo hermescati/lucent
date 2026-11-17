@@ -1,0 +1,30 @@
+/**
+ * The text fields' measurements, from iOS 27.2 on the iPhone 18 Pro Max (SwiftUI's `TextField`, `SecureField` and
+ * `TextEditor`).
+ */
+export const field = {
+  // A form row is the text's line and 15 above and below it: 52 at Large, 95 at the largest accessibility size.
+  rowPadding: 15,
+  // `numberOfLines` reserves its lines from the start, each a little short of a typed line (3 lines: 94.3 for 96).
+  reservedLine: 0.975,
+  // A SecureField's dots at 17pt, growing with the text: 7.3 across, one every 10, the first 1.7 in. Android masks with a
+  // bullet a third of the text size wide (5.67 at 17), spaced out to iOS's pitch and drawn over at iOS's size.
+  dots: { size: 7.3, pitch: 10, lead: 1.7, at: 17, nativeAdvance: 5.67 / 17 },
+  // TextEditor's text sits in from its frame, as UIKit's text view lays it out: 5 along the line, 8 above and below.
+  editorInset: { horizontal: 5, vertical: 8 },
+} as const;
+
+export const fieldColors = {
+  light: {
+    text: '#000000',
+    // UIKit's tertiary label.
+    placeholder: 'rgba(60, 60, 67, 0.3)',
+    // On its own, a TextEditor paints the system background behind its text.
+    editor: '#FFFFFF',
+  },
+  dark: {
+    text: '#FFFFFF',
+    placeholder: 'rgba(235, 235, 245, 0.3)',
+    editor: '#000000',
+  },
+} as const;

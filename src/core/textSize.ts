@@ -10,3 +10,9 @@ export const textCategory = (fontScale: number) => {
   const want = body[large] * fontScale;
   return body.reduce((best, size, index) => (Math.abs(size - want) < Math.abs(body[best] - want) ? index : best), 0);
 };
+
+// UIKit's body text size and line height at each of those sizes.
+// prettier-ignore
+export const bodyType: [number, number][] = [
+  [14, 19], [15, 20], [16, 21], [17, 22], [19, 24], [21, 26], [23, 29], [28, 34], [33, 40], [40, 48], [47, 56], [53, 62],
+];

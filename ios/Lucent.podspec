@@ -14,6 +14,7 @@ Pod::Spec.new do |s|
   s.source         = { git: 'https://github.com/hermescati/lucent.git' }
 
   s.dependency 'ExpoModulesCore'
+  s.dependency 'ExpoUI'
 
   s.static_framework = true
   s.source_files = "**/*.{h,m,swift}"

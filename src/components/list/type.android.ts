@@ -1,16 +1,13 @@
 import { useWindowDimensions } from 'react-native';
 
-import { textCategory } from '../../core/textSize';
+import { bodyType, textCategory } from '../../core/textSize';
 
 // UIKit's Dynamic Type sizes and line heights, extra small to the largest accessibility size, for the text styles a
 // list uses. Lists set their text from these rather than Android's scaling, which grows large text less than iOS does
 // (Android 14's non-linear scaling): a row's height comes out as iOS's at every size (measured on iOS 27.2: a one-line
 // row 52pt at Large and 59 at XXXL, a stacked one 99 at AX1 and 111 at AX2).
 type Table = [number, number][];
-// prettier-ignore
-const body: Table = [
-  [14, 19], [15, 20], [16, 21], [17, 22], [19, 24], [21, 26], [23, 29], [28, 34], [33, 40], [40, 48], [47, 56], [53, 62],
-];
+const body: Table = bodyType;
 // prettier-ignore
 const subheadline: Table = [
   [12, 16], [13, 18], [14, 19], [15, 20], [17, 22], [19, 24], [21, 28], [25, 31], [30, 37], [36, 43], [42, 50], [49, 58],
