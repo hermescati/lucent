@@ -504,9 +504,11 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   // The content's insets come from the detent it rests at: no status bar, and the home indicator only under a large
   // sheet.
   const restInset = tops[settled] === floatFrom ? 0 : sheet.inset;
+  // With a footer along the bottom, the content above it has no bottom edge of the screen to keep clear of.
+  const footer = (options as { unstable_sheetFooter?: () => ReactNode }).unstable_sheetFooter;
   const sheetInsets = useMemo(
-    () => ({ top: 0, left: 0, right: 0, bottom: restInset === 0 ? insets.bottom : 0 }),
-    [restInset, insets.bottom],
+    () => ({ top: 0, left: 0, right: 0, bottom: restInset === 0 && !footer ? insets.bottom : 0 }),
+    [restInset, insets.bottom, footer],
   );
   const topCorners = { borderTopLeftRadius: radius, borderTopRightRadius: radius };
   const dimmed = settled > undimmed;
@@ -565,7 +567,18 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
                   <SheetBarTopContext value={sheet.barTop}>
                     {/* Drawn solid, the bar's buttons on a sheet take One UI's raised fill, the sheet's own being the bars'. */}
                     <BarFillContext value={color.barFallbackPill}>
-                      <SheetScrollContext value={sheetScroll}>{children}</SheetScrollContext>
+                      <SheetScrollContext value={sheetScroll}>
+                        {footer ? (
+                          // A footer takes its height off the content's bottom, as iOS's does: the content stops
+                          // above it and the sheet's own material shows behind it (iPhone 18 Pro Max, medium and large).
+                          <>
+                            <View style={styles.body}>{children}</View>
+                            {footer()}
+                          </>
+                        ) : (
+                          children
+                        )}
+                      </SheetScrollContext>
                     </BarFillContext>
                   </SheetBarTopContext>
                 </SheetEntryContext>
@@ -605,6 +618,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
 const styles = StyleSheet.create({
   sheet: { position: 'absolute' },
   clip: { flex: 1, overflow: 'hidden' },
+  body: { flex: 1, overflow: 'hidden' },
   content: { position: 'absolute', top: 0, left: 0, transformOrigin: 'left top' },
   dim: { backgroundColor: '#000000' },
   // The grabber's touch target, 100 by 24 around it as iOS's (iPhone 18 Pro Max accessibility frame, scaled with the content).
