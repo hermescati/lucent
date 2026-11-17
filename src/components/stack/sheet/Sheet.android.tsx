@@ -1,6 +1,6 @@
 import type { NativeStackNavigationOptions } from 'expo-router/native-stack';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
+import { Keyboard, StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, {
@@ -185,6 +185,9 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     ? [fitTop]
     : detents.map((fraction) => (fraction >= 1 ? largeTop : detentTop(fraction, height, insets.top)));
   const highest = tops[tops.length - 1];
+  // With the keyboard up, iOS 27.2 takes a sheet with a larger detent to its largest, the keyboard over its bottom
+  // (iPhone 18 Pro Max: medium to Expanded on a field's focus); one with nowhere larger to go rides up on it, whole.
+  const rides = tops.length === 1 && (fits || detents[0] < 1);
   const lowest = tops[0];
   const hasLarge = fits ? fitTop <= largeTop + 0.5 : detents[detents.length - 1] >= 1;
   // Between the large detent and the one below it, the sheet comes away from the edges; with no large detent it floats.
@@ -234,6 +237,44 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     rest.set(target);
     y.set(withSpring(target, presenting ? presentSpring : sheetSpring));
   }, [ready, laidOut, target, y, rest]);
+
+  // The detent the keyboard took it from: with the keyboard gone (a tap off the field, Back), iOS 27.2 puts the sheet
+  // back there, unless it was moved meanwhile.
+  const beforeKeyboard = useSharedValue(-1);
+  useAnimatedReaction(
+    () => keyboard.get() < -1,
+    (up, was) => {
+      if (was === null || up === was || rides || leaving.get()) return;
+      if (up) {
+        if (Math.abs(rest.get() - highest) < 0.5) return;
+        beforeKeyboard.set(rest.get());
+        rest.set(highest);
+        pinned.set(false);
+        y.set(withSpring(highest, sheetSpring));
+        scheduleOnRN(setSettled, tops.length - 1);
+        return;
+      }
+      const back = beforeKeyboard.get();
+      beforeKeyboard.set(-1);
+      if (back < 0 || Math.abs(rest.get() - highest) >= 0.5) return;
+      let at = 0;
+      for (let i = 1; i < tops.length; i++) if (Math.abs(back - tops[i]) < Math.abs(back - tops[at])) at = i;
+      rest.set(tops[at]);
+      pinned.set(expands && at < tops.length - 1);
+      y.set(withSpring(tops[at], sheetSpring));
+      scheduleOnRN(setSettled, at);
+    },
+  );
+
+  // Brought down from there with the keyboard still up, it lets the field go and the keyboard closes, as iOS 27.2's
+  // does: a sheet held under the keyboard at a smaller detent would hide what's being typed.
+  const letGo = useCallback(() => Keyboard.dismiss(), []);
+  useAnimatedReaction(
+    () => rest.get() > highest + 0.5 && rest.get() < height,
+    (down, was) => {
+      if (down && was === false && !rides && keyboard.get() < -1) scheduleOnRN(letGo);
+    },
+  );
 
   // Glass to opaque past the middle between the large detent and the next, on a clock of its own, as iOS does.
   useAnimatedReaction(
@@ -412,7 +453,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     return floatFrom < 0 ? 1 : clamp01((top - floatFrom) / (floatTo - floatFrom));
   };
   useAnimatedReaction(
-    () => floating(y.get() + keyboard.get()),
+    () => floating(y.get() + (rides ? keyboard.get() : 0)),
     (now) => floatAmount.set(now),
   );
   // The sheet's frame for its top (keyboard lift included) and how far a sheet over it has risen. Values in, as nested
@@ -427,7 +468,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     return { inset, height: bottom - top, scale: (width - 2 * inset) / width };
   };
   const sheetStyle = useAnimatedStyle(() => {
-    const lift = keyboard.get();
+    const lift = rides ? keyboard.get() : 0;
     const top = y.get() + lift;
     const { inset, height: tall } = frame(top, lift, above ? above.float.get() : 1);
     return { left: inset, right: inset, top, height: tall };
@@ -436,18 +477,18 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   // medium, rows 50.1 tall for 52, by 424 / 440), so a drag or a sheet set back only rescales it, as one with the sheet.
   // Only its height lays out as the sheet moves, which costs no more than a still sheet.
   const contentStyle = useAnimatedStyle(() => {
-    const lift = keyboard.get();
+    const lift = rides ? keyboard.get() : 0;
     const { height: tall, scale } = frame(y.get() + lift, lift, above ? above.float.get() : 1);
     return { height: tall / scale, transform: [{ scale }] };
   });
   // The bottom corners keep to the screen's, less the inset, all the way from large down (iOS 27.2, iPhone 18 Pro Max:
   // 68 flush, 61 at medium's 8 in), so pulling away from the edges, the sheet stays rounded as the screen is.
   const cornersStyle = useAnimatedStyle(() => {
-    const bottomRadius = Math.max(0, displayRadius - sheet.inset * floating(y.get() + keyboard.get()));
+    const bottomRadius = Math.max(0, displayRadius - sheet.inset * floating(y.get() + (rides ? keyboard.get() : 0)));
     return { borderBottomLeftRadius: bottomRadius, borderBottomRightRadius: bottomRadius };
   });
   const glassProps = useAnimatedProps(() => ({
-    radiusBottom: Math.max(0, displayRadius - sheet.inset * floating(y.get() + keyboard.get())),
+    radiusBottom: Math.max(0, displayRadius - sheet.inset * floating(y.get() + (rides ? keyboard.get() : 0))),
   }));
   const dimStyle = useAnimatedStyle(() => ({
     opacity: dimTo < 0 ? 0 : dimAlpha * clamp01((dimFrom - y.get()) / (dimFrom - dimTo)),
@@ -455,7 +496,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const fillStyle = useAnimatedStyle(() => ({ opacity: opaque.get() }));
   // Scaled with the content; set back behind another sheet, it hides, as iOS's does.
   const grabberStyle = useAnimatedStyle(() => {
-    const lift = keyboard.get();
+    const lift = rides ? keyboard.get() : 0;
     const aboveFloat = above ? above.float.get() : 1;
     return { opacity: aboveFloat, transform: [{ scale: frame(y.get() + lift, lift, aboveFloat).scale }] };
   });
