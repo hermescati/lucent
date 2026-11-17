@@ -1,5 +1,6 @@
-import { useContext, useImperativeHandle, useRef, useState } from 'react';
+import { useContext, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
+  Keyboard,
   TextInput as NativeTextInput,
   StyleSheet,
   View,
@@ -8,6 +9,7 @@ import {
   type TextStyle,
 } from 'react-native';
 
+import { Caret } from './Caret.android';
 import { field, fieldColors } from './tokens';
 import type { TextInputProps } from './types';
 import { FormRowContext } from '../../core/hosted';
@@ -19,7 +21,7 @@ const alignOf = (align: TextInputProps['textAlign']) =>
 
 /**
  * SwiftUI's `TextField` and `SecureField` as iOS 27.2 draws them, with `@expo/ui`'s props. Body text at iOS's Dynamic
- * Type size, the tertiary placeholder, the cursor and selection in the accent, no clear button. In a list's section
+ * Type size, the tertiary placeholder, iOS's fading cursor and the selection in the accent, no clear button. In a list's section
  * it's a form row: the line and 15 above and below, the row's margin, a separator from the text's start. Elsewhere it's
  * the bare text, as SwiftUI's is.
  */
@@ -60,6 +62,17 @@ export const TextInput = ({
   const [text, setText] = useState(() => (value ? value.get() : (defaultValue ?? '')));
   // A secure field focused again with text in it: the first key typed replaces the text, as iOS's SecureField does.
   const replaceOnType = useRef(false);
+  // For Lucent's cursor: whether it's focused, where the selection is, the text's width and how far it's scrolled.
+  const [focused, setFocused] = useState(false);
+  const [selection, setSelection] = useState({ start: text.length, end: text.length });
+  const [width, setWidth] = useState(0);
+  // The keyboard closed (Back, or the system's own button) lets go of the field, as iOS's only closes with it.
+  useEffect(() => {
+    if (!focused) return;
+    const sub = Keyboard.addListener('keyboardDidHide', () => input.current?.blur());
+    return () => sub.remove();
+  }, [focused]);
+  const [scrollY, setScrollY] = useState(0);
 
   const change = (next: string) => {
     setText(next);
@@ -104,19 +117,24 @@ export const TextInput = ({
       allowFontScaling={false}
       textAlign={alignOf(textAlign)}
       textAlignVertical="top"
-      cursorColor={caretHidden ? 'transparent' : (cursorColor ?? accent)}
+      // Lucent draws the cursor, fading as iOS's does: Android's own blinks on and off.
+      cursorColor="transparent"
       selectionColor={caretHidden ? 'transparent' : `${String(accent)}`}
       selectionHandleColor={selectionHandleColor ?? accent}
       placeholderTextColor={placeholderTextColor ?? colors.placeholder}
       underlineColorAndroid="transparent"
       onFocus={() => {
         replaceOnType.current = secureTextEntry && text.length > 0;
+        setFocused(true);
         onFocus?.();
       }}
       onBlur={() => {
         replaceOnType.current = false;
+        setFocused(false);
         onBlur?.();
       }}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      onScroll={multiline ? (event) => setScrollY(event.nativeEvent.contentOffset.y) : undefined}
       onChangeText={(next) => {
         if (replaceOnType.current) {
           replaceOnType.current = false;
@@ -127,7 +145,10 @@ export const TextInput = ({
         change(next);
       }}
       onSubmitEditing={(event) => onSubmitEditing?.(event.nativeEvent.text)}
-      onSelectionChange={onSelectionChange ? (event) => onSelectionChange(event.nativeEvent.selection) : undefined}
+      onSelectionChange={(event) => {
+        setSelection(event.nativeEvent.selection);
+        onSelectionChange?.(event.nativeEvent.selection);
+      }}
       onContentSizeChange={
         onContentSizeChange ? (event) => onContentSizeChange(event.nativeEvent.contentSize) : undefined
       }
@@ -141,10 +162,22 @@ export const TextInput = ({
       ]}
     />
   );
+  // Past the field's width, the dots scroll as the field does, keeping the cursor in view at the end.
+  const pitch = dots.pitch * dotScale;
+  const dotsShift = masked ? Math.max(0, Math.min(selection.end, text.length) * pitch - width + field.caret.width) : 0;
   const dotted = masked ? (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dots, { justifyContent: dotsAlign(textAlign) }]}>
+    <View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        styles.dots,
+        {
+          justifyContent: dotsShift > 0 ? 'flex-start' : dotsAlign(textAlign),
+          transform: [{ translateX: -dotsShift }],
+        },
+      ]}>
       {Array.from(text, (_, index) => (
-        <View key={index} style={{ width: dots.pitch * dotScale }}>
+        <View key={index} style={{ width: pitch }}>
           <View
             style={{
               marginStart: dots.lead * dotScale,
@@ -158,13 +191,28 @@ export const TextInput = ({
       ))}
     </View>
   ) : null;
-  const shown = dotted ? (
-    <View style={row ? null : (style as object)}>
+  const fontSize = own?.fontSize ?? size;
+  const caret =
+    caretHidden || (editable ?? !readOnly) === false ? null : (
+      <Caret
+        text={text}
+        at={focused && selection.start === selection.end ? Math.min(selection.end, text.length) : null}
+        width={width}
+        font={{ fontSize, fontWeight: own?.fontWeight, fontFamily: own?.fontFamily }}
+        lineHeight={own?.lineHeight ?? line}
+        align={alignOf(textAlign) ?? 'left'}
+        multiline={multiline}
+        origin={{ x: -dotsShift, y: -scrollY }}
+        pitch={masked ? pitch : undefined}
+        color={cursorColor ?? accent}
+      />
+    );
+  const shown = (
+    <View style={[styles.clip, row ? null : (style as object)]}>
       {fieldView}
       {dotted}
+      {caret}
     </View>
-  ) : (
-    fieldView
   );
   if (!row) return shown;
   return (
@@ -184,7 +232,9 @@ const dotsAlign = (align: TextInputProps['textAlign']) =>
   align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start';
 
 const styles = StyleSheet.create({
-  dots: { flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
+  // The cursor stays inside the field when the text scrolls.
+  clip: { overflow: 'hidden' },
+  dots: { flexDirection: 'row', alignItems: 'center' },
   // No padding of its own: Android's field pads its text, iOS's doesn't.
   text: { padding: 0, margin: 0, includeFontPadding: false },
   separator: { position: 'absolute', bottom: 0, end: 0 },

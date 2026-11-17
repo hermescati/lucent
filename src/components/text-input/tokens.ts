@@ -10,6 +10,10 @@ export const field = {
   // A SecureField's dots at 17pt, growing with the text: 7.3 across, one every 10, the first 1.7 in. Android masks with a
   // bullet a third of the text size wide (5.67 at 17), spaced out to iOS's pitch and drawn over at iOS's size.
   dots: { size: 7.3, pitch: 10, lead: 1.7, at: 17, nativeAdvance: 5.67 / 17 },
+  // The cursor: 2 wide and a line tall, fading on UIKit's one-second cycle (iOS 27.2 recordings: in over 150ms linear,
+  // held 500, out over 150, gone 200), held solid while the text or the cursor moves.
+  caret: { width: 2 },
+  cycle: { in: 150, on: 500, out: 150, off: 200 },
   // TextEditor's text sits in from its frame, as UIKit's text view lays it out: 5 along the line, 8 above and below.
   editorInset: { horizontal: 5, vertical: 8 },
 } as const;
