@@ -167,7 +167,10 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     return () => clearTimeout(fallback);
   }, [fits]);
   const ready = !fits || fitHeight !== null;
-  const fitTop = fitHeight ? Math.max(largeTop, height - sheet.inset - fitHeight) : largeTop;
+  // Floating, the content shows scaled to the inset sheet's width.
+  const fitTop = fitHeight
+    ? Math.max(largeTop, height - sheet.inset - (fitHeight * (width - 2 * sheet.inset)) / width)
+    : largeTop;
   // Each detent's top, the smallest (lowest) first.
   const tops = fits
     ? [fitTop]
@@ -403,16 +406,30 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     () => floating(y.get() + keyboard.get()),
     (now) => floatAmount.set(now),
   );
+  // The sheet's frame for its top (keyboard lift included) and how far a sheet over it has risen. Values in, as nested
+  // worklets don't track the shared values they read.
+  const frame = (top: number, lift: number, aboveFloat: number) => {
+    'worklet';
+    const floats = sheet.inset * floating(top);
+    // A sheet over this one, rising to its large detent, sets this one back to a card.
+    const inset = Math.max(floats, sheet.stacked.inset * (1 - aboveFloat));
+    // Short of the smallest detent, it keeps that height and slides down; above it, it reaches down to its bottom inset.
+    const bottom = Math.max(height - floats + lift, top + (height - sheet.inset - lowest));
+    return { inset, height: bottom - top, scale: (width - 2 * inset) / width };
+  };
   const sheetStyle = useAnimatedStyle(() => {
     const lift = keyboard.get();
     const top = y.get() + lift;
-    const floats = sheet.inset * floating(top);
-    // A sheet over this one, rising to its large detent, sets this one back to a card.
-    const back = above ? sheet.stacked.inset * (1 - above.float.get()) : 0;
-    const inset = Math.max(floats, back);
-    // Short of the smallest detent, it keeps that height and slides down; above it, it reaches down to its bottom inset.
-    const bottom = Math.max(height - floats + lift, top + (height - sheet.inset - lowest));
-    return { left: inset, right: inset, top, height: bottom - top };
+    const { inset, height: tall } = frame(top, lift, above ? above.float.get() : 1);
+    return { left: inset, right: inset, top, height: tall };
+  });
+  // iOS lays a sheet's content out at the screen's width and scales it to the sheet's (iPhone 18 Pro Max, iOS 27.2: at
+  // medium, rows 50.1 tall for 52, by 424 / 440), so a drag or a sheet set back only rescales it, as one with the sheet.
+  // Only its height lays out as the sheet moves, which costs no more than a still sheet.
+  const contentStyle = useAnimatedStyle(() => {
+    const lift = keyboard.get();
+    const { height: tall, scale } = frame(y.get() + lift, lift, above ? above.float.get() : 1);
+    return { height: tall / scale, transform: [{ scale }] };
   });
   const cornersStyle = useAnimatedStyle(() => {
     const bottomRadius = displayRadius * floating(y.get() + keyboard.get());
@@ -423,14 +440,16 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     opacity: dimTo < 0 ? 0 : dimAlpha * clamp01((dimFrom - y.get()) / (dimFrom - dimTo)),
   }));
   const fillStyle = useAnimatedStyle(() => ({ opacity: opaque.get() }));
-  // Set back behind another sheet, it hides its grabber, as iOS does.
-  const grabberStyle = useAnimatedStyle(() => ({ opacity: above ? above.float.get() : 1 }));
+  // Scaled with the content; set back behind another sheet, it hides, as iOS's does.
+  const grabberStyle = useAnimatedStyle(() => {
+    const lift = keyboard.get();
+    const aboveFloat = above ? above.float.get() : 1;
+    return { opacity: aboveFloat, transform: [{ scale: frame(y.get() + lift, lift, aboveFloat).scale }] };
+  });
 
-  // The content lays out at the detent it rests at, from the sheet's top: no status bar, and the home indicator only
-  // under a large sheet.
-  const restTop = tops[settled];
-  const restInset = restTop === floatFrom ? 0 : sheet.inset;
-  const contentHeight = height - restInset - restTop;
+  // The content's insets come from the detent it rests at: no status bar, and the home indicator only under a large
+  // sheet.
+  const restInset = tops[settled] === floatFrom ? 0 : sheet.inset;
   const sheetInsets = useMemo(
     () => ({ top: 0, left: 0, right: 0, bottom: restInset === 0 ? insets.bottom : 0 }),
     [restInset, insets.bottom],
@@ -485,7 +504,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
                 style={[StyleSheet.absoluteFill, { backgroundColor: colors.opaque }, fillStyle]}
               />
             ) : null}
-            <View style={{ width: width - restInset * 2, height: contentHeight }}>
+            <Animated.View style={[styles.content, { width }, contentStyle]}>
               <SafeAreaInsetsContext value={sheetInsets}>
                 <SheetBarTopContext value={sheet.barTop}>
                   {/* Drawn solid, the bar's buttons on a sheet take One UI's raised fill, the sheet's own being the bars'. */}
@@ -494,7 +513,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
                   </BarFillContext>
                 </SheetBarTopContext>
               </SafeAreaInsetsContext>
-            </View>
+            </Animated.View>
           </Animated.View>
           {options.sheetGrabberVisible ? (
             <GestureDetector gesture={grabberTap}>
@@ -522,10 +541,12 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
 const styles = StyleSheet.create({
   sheet: { position: 'absolute' },
   clip: { flex: 1, overflow: 'hidden' },
+  content: { position: 'absolute', top: 0, left: 0, transformOrigin: 'left top' },
   dim: { backgroundColor: '#000000' },
-  // The grabber's touch target, 96 by 24 around it as iOS's (iPhone 18 Pro Max accessibility frame).
+  // The grabber's touch target, 100 by 24 around it as iOS's (iPhone 18 Pro Max accessibility frame, scaled with the content).
   grabberTarget: {
     position: 'absolute',
+    transformOrigin: 'center top',
     top: 0,
     alignSelf: 'center',
     width: sheet.grabber.target.width,
