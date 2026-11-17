@@ -12,9 +12,11 @@ import Animated, {
 import { BarCapsule, resize } from './BarCapsule.android';
 import { Chevron } from './Chevron';
 import { useBarType } from './barType.android';
+import { useUnderSheet } from '../../../core/sheets';
+import { useLucentTheme } from '../../../theme/LucentProvider';
 import { useOpenMenu } from '../menu/Menu.android';
 import type { MenuTree } from '../menu/items';
-import { backButton, barItem, barItemMotion } from '../tokens';
+import { backButton, barItem, barItemMotion, sheet } from '../tokens';
 
 interface Props {
   label?: string;
@@ -43,7 +45,10 @@ const capsuleFor = (labelWidth: number, by: number) =>
  * As UIKit does, it never cuts the title short: a title that doesn't fit gives way to "Back", and that to the chevron.
  * Its label coming or going, the capsule opens or closes about it as the bar's island does as an item shows or hides.
  */
-export const BackButton = ({ label, displayMode = 'default', color, onPress, history, room }: Props) => {
+export const BackButton = ({ label, displayMode = 'default', color: own, onPress, history, room }: Props) => {
+  // Under a dimming sheet, held as a disabled bar item is, in UIKit's dimmed tint.
+  const { scheme } = useLucentTheme();
+  const color = useUnderSheet() ? sheet.underTint[scheme] : own;
   const [widths, setWidths] = useState({ label: 0, back: 0 });
   const measure = (key: keyof typeof widths) => (event: LayoutChangeEvent) => {
     const value = event.nativeEvent.layout.width;

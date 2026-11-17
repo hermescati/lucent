@@ -42,6 +42,7 @@ import { Split } from './Split.android';
 import { useBarType } from './barType.android';
 import { BarMeltContext, meltLook } from './melt.android';
 import { AnimatedNativeGlassBlur } from '../../../core/glass/NativeGlass';
+import { useUnderSheet } from '../../../core/sheets';
 import { useTabsTint } from '../../../core/tabs/TabBarReach';
 import { useLucentTheme } from '../../../theme/LucentProvider';
 import { systemTint } from '../../../theme/colors';
@@ -58,6 +59,7 @@ import {
   islandSplit,
   reachTo,
   searchMotion,
+  sheet,
   toolbar,
 } from '../tokens';
 import {
@@ -520,15 +522,19 @@ const ItemButton = ({
   const selected = item.selected && !item.prominent;
   // Inside tabs, the bottom toolbar takes the tab bar's tint, as iOS's does (barTint).
   const tabsTint = useTabsTint();
+  // Under a dimming sheet, the item is held as a disabled one is, in iOS's look there: UIKit's dimmed tint.
+  const covered = useUnderSheet();
   const ink = item.disabled
     ? theme.buttonDisabled
-    : item.prominent
-      ? onAccent
-      : selected
-        ? solid
-          ? theme.barFallback
-          : barItem.selected.ink[scheme]
-        : (item.tintColor ?? color);
+    : covered
+      ? sheet.underTint[scheme]
+      : item.prominent
+        ? onAccent
+        : selected
+          ? solid
+            ? theme.barFallback
+            : barItem.selected.ink[scheme]
+          : (item.tintColor ?? color);
   const icon = item.md || item.image;
   const openMenu = useOpenMenu();
   const ref = useRef<ComponentRef<typeof Pressable>>(null);

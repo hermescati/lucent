@@ -119,7 +119,7 @@ export const swellBy = (width: number, height: number, amount: number) => {
 
 // iOS draws bar buttons in the bar's glass, as the tab bar is, not a glass view's: its soft rim and shadow rather than a
 // glass view's hairline outline.
-// Under a dimming sheet, iOS draws them flat instead, without the rim or the shadow (see `UnderSheetFlat`).
+// Under a dimming sheet, iOS draws them flat instead, keeping the rim but not the shadow (see `UnderSheetFlat`).
 const useBarMaterial = () => {
   const theme = useLucentTheme();
   const fill = useContext(BarFillContext);
@@ -128,7 +128,7 @@ const useBarMaterial = () => {
     ...useGlassMaterial('regular'),
     ...barEdge(regularMaterial(theme)),
     ...(fill ? { fallback: fill } : {}),
-    ...(under ? { shadow: 'transparent', shadowRadius: 0, shadowSpread: 0, rimWidth: 0, rimOptic: false } : {}),
+    ...(under ? { shadow: 'transparent', shadowRadius: 0, shadowSpread: 0 } : {}),
   };
 };
 
@@ -139,7 +139,6 @@ const useBarMaterial = () => {
  */
 const UnderSheetFlat = ({ height }: { height: number }) => {
   const { scheme } = useLucentTheme();
-  if (!useUnderSheet()) return null;
   return (
     <View
       pointerEvents="none"
@@ -374,6 +373,9 @@ export const BarCapsule = ({
   const shared = row && !tint;
   useEffect(() => (shared ? () => row.set(id, null) : undefined), [shared, row, id]);
   const view = useAnimatedRef<Animated.View>();
+  // Under a dimming sheet, held as a disabled capsule is, and drawn flat (UnderSheetFlat).
+  const covered = useUnderSheet();
+  const inert = disabled || covered;
   const split = useContext(SplitScaleContext);
   const splitScale = split?.scale ?? null;
   useEffect(() => {
@@ -413,12 +415,12 @@ export const BarCapsule = ({
   if (shared) {
     const layout = (event: LayoutChangeEvent) => {
       const { x, y, width: w, height: h } = event.nativeEvent.layout;
-      row.set(id, { x, y, width: w, height: h, interactive: !disabled });
+      row.set(id, { x, y, width: w, height: h, interactive: !inert });
     };
     // The row's glass draws this capsule's shape, following its layout.
     return (
       <Animated.View ref={view} style={style} onLayout={layout}>
-        <UnderSheetFlat height={height} />
+        {covered ? <UnderSheetFlat height={height} /> : null}
         {back ? (
           <AnimatedNativeGlassBlur style={[styles.capsule, styles.blur, scaleStyle]} animatedProps={backBlur}>
             {children}
@@ -442,13 +444,13 @@ export const BarCapsule = ({
       // Apple's capsule: the curve eases into the straight sides rather than meeting them as a semicircle.
       continuous={1}
       glassTint={tint}
-      interactive={!disabled}
+      interactive={!inert}
       pressGrow={glassPress.grow}
       pressGlow={glowFor(width, Boolean(tint))}
       pressGlowSpread={glassPress.glowSpread}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       style={[style, swell && swellStyle, moves && scaleStyle]}>
-      <UnderSheetFlat height={height} />
+      {covered ? <UnderSheetFlat height={height} /> : null}
       {back ? (
         <AnimatedNativeGlassBlur style={[styles.capsule, styles.blur]} animatedProps={backBlur}>
           {children}

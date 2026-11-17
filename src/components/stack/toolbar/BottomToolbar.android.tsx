@@ -15,7 +15,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { useToolbarOffset } from './offset.android';
 import { AnimatedNativeGlassBlur, AnimatedNativeGlassView } from '../../../core/glass/NativeGlass';
-import { useUnderSheet } from '../../../core/sheets';
 import { useTabBarReach } from '../../../core/tabs/TabBarReach';
 import { useLucentTheme } from '../../../theme/LucentProvider';
 import { BarFillContext } from '../header/BarCapsule.android';
@@ -25,7 +24,7 @@ import { BarMeltContext, meltLook } from '../header/melt.android';
 import { useSwipeMelt } from '../header/swipeMelt.android';
 import { slotIsButton } from '../search/SearchBar.android';
 import { SearchBubbleContext } from '../search/SearchField.android';
-import { barMotion, searchMotion, sheet, toolbar } from '../tokens';
+import { barMotion, searchMotion, toolbar } from '../tokens';
 import type { LucentToolbarProps } from '../types';
 
 interface Props {
@@ -72,8 +71,7 @@ export const BottomToolbar = ({
   const followKeyboard = !props.disableImePadding && !stayDown;
   // `Stack.Toolbar`'s own `tintColor` changes nothing on iOS 27's glass toolbar (simulator): its plain items keep the
   // label colour, and only an item's own `tintColor` colours it.
-  // Under a dimming sheet, grey as UIKit draws tinted controls there.
-  const tint = useUnderSheet() ? sheet.underTint[scheme] : (tintColor ?? color.text);
+  const tint = tintColor ?? color.text;
   // Its end items sit under the minimized bar's circles, as on iOS, where both are the same distance in.
   const side = tabBar ? tabBar.circle - toolbar.icon / 2 : toolbar.margin;
   // Between the circles' inner edges: what the minimized bar leaves showing.
