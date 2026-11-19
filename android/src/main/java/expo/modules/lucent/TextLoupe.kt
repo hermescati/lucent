@@ -125,7 +125,7 @@ class TextLoupe(private val input: EditText) : Choreographer.FrameCallback {
       jelly = 0f
       jellyV = 0f
       speed = 0f
-      lastX = x
+      lastX = targetX
       stepAt = SystemClock.uptimeMillis()
       // Drawn once there's a copy of this drag's text, not the last one's.
       ready = false
@@ -136,11 +136,13 @@ class TextLoupe(private val input: EditText) : Choreographer.FrameCallback {
     }
   }
 
-  // One spring step towards a target: its new value and speed.
-  private fun step(x: Float, v: Float, target: Float, period: Float, zeta: Float, dt: Float): Pair<Float, Float> {
+  // One spring step towards a target: its new value and speed, in `next` (no allocation each frame).
+  private val next = FloatArray(2)
+  private fun step(x: Float, v: Float, target: Float, period: Float, zeta: Float, dt: Float) {
     val omega = (2 * Math.PI / period).toFloat()
     val nextV = v + (omega * omega * (target - x) - 2 * zeta * omega * v) * dt
-    return Pair(x + nextV * dt, nextV)
+    next[0] = x + nextV * dt
+    next[1] = nextV
   }
 
   // The sides, the height and the jelly a frame on, and the lens placed and shaped from them.
@@ -151,20 +153,25 @@ class TextLoupe(private val input: EditText) : Choreographer.FrameCallback {
     // In two halves: the quick springs stay steady at a dropped frame.
     val dt = elapsed / 2
     repeat(2) {
-      val instant = (sourceX - lastX) / dt / density
-      lastX = sourceX
+      // From where the lens goes, not the finger: held off the window's edge, it stands still and doesn't stretch.
+      val instant = (targetX - lastX) / dt / density
+      lastX = targetX
       speed += (instant - speed) * (1f - kotlin.math.exp(-dt * 30f))
       val heading = if (kotlin.math.abs(speed) > 20f) kotlin.math.sign(speed) else 0f
-      val (leadP, leadZ) = 0.2f to 1f
-      val (trailP, trailZ) = 0.32f to 0.85f
-      val settle = 0.32f to 1f
-      val leftSpring = if (heading < 0) leadP to leadZ else if (heading > 0) trailP to trailZ else settle
-      val rightSpring = if (heading > 0) leadP to leadZ else if (heading < 0) trailP to trailZ else settle
-      step(left, leftV, targetX - lensWidth / 2, leftSpring.first, leftSpring.second, dt).let { left = it.first; leftV = it.second }
-      step(right, rightV, targetX + lensWidth / 2, rightSpring.first, rightSpring.second, dt).let { right = it.first; rightV = it.second }
-      step(centreY, centreYV, targetY, 0.32f, 1f, dt).let { centreY = it.first; centreYV = it.second }
+      // The side it's heading to leads (0.2s, no bounce), the other trails (0.32s, a little), both settle alike.
+      val leftLeads = heading < 0
+      val rightLeads = heading > 0
+      val leftTrails = heading > 0
+      val rightTrails = heading < 0
+      step(left, leftV, targetX - lensWidth / 2, if (leftLeads) 0.2f else 0.32f, if (leftTrails) 0.85f else 1f, dt)
+      left = next[0]; leftV = next[1]
+      step(right, rightV, targetX + lensWidth / 2, if (rightLeads) 0.2f else 0.32f, if (rightTrails) 0.85f else 1f, dt)
+      right = next[0]; rightV = next[1]
+      step(centreY, centreYV, targetY, 0.32f, 1f, dt)
+      centreY = next[0]; centreYV = next[1]
       val jellyTarget = (kotlin.math.abs(speed) / 700f).coerceAtMost(1f) * JELLY
-      step(jelly, jellyV, jellyTarget, 0.42f, 0.2f, dt).let { jelly = it.first.coerceIn(-0.3f, 0.3f); jellyV = it.second }
+      step(jelly, jellyV, jellyTarget, 0.42f, 0.2f, dt)
+      jelly = next[0].coerceIn(-0.3f, 0.3f); jellyV = next[1]
     }
     // Subtler than the tab bar's lens: iOS's text lens changes 3 to 5% at a quick drag. The sides' lag counts a third,
     // and the whole stays within 5%.
@@ -276,6 +283,21 @@ class TextLoupe(private val input: EditText) : Choreographer.FrameCallback {
     private val shape = RectF(pad, pad, pad + lensWidth, pad + lensHeight)
     private val clip = Path().apply { addRoundRect(shape, lensHeight / 2, lensHeight / 2, Path.Direction.CW) }
     private val shapes = FloatArray(16)
+    private val place = android.graphics.Matrix()
+    private val contents = arrayOfNulls<BitmapShader>(2)
+    private val contentOf = arrayOfNulls<Bitmap>(2)
+
+    private fun contentFor(bitmap: Bitmap): BitmapShader {
+      for (i in 0..1) if (contentOf[i] === bitmap) return contents[i]!!
+      // A copy not seen yet: it takes the slot the other copy (`back`) isn't in.
+      val slot = if (contentOf[0] !== back) 0 else 1
+      val made = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+      // Smoothed when magnified, as iOS's loupe is.
+      made.filterMode = BitmapShader.FILTER_MODE_LINEAR
+      contents[slot] = made
+      contentOf[slot] = bitmap
+      return made
+    }
 
     // The glass at a size, centred in the layer.
     fun shape(w: Float, h: Float) {
@@ -352,11 +374,11 @@ class TextLoupe(private val input: EditText) : Choreographer.FrameCallback {
       if (glass != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated &&
         GlassSupport.refracts
       ) {
-        // The copy placed where it was taken from in the layer, as the shader's content.
-        val content = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        // Smoothed when magnified, as iOS's loupe is.
-        content.filterMode = BitmapShader.FILTER_MODE_LINEAR
-        content.setLocalMatrix(android.graphics.Matrix().apply { setTranslate(frontAt.left.toFloat(), frontAt.top.toFloat()) })
+        // The copy placed where it was taken from in the layer, as the shader's content: one shader per copy, the two
+        // copies taking turns, made again only when one is.
+        val content = contentFor(source)
+        place.setTranslate(frontAt.left.toFloat(), frontAt.top.toFloat())
+        content.setLocalMatrix(place)
         glass.setInputShader("content", content)
         shapes[0] = shape.left
         shapes[1] = shape.top

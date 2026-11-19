@@ -200,6 +200,7 @@ class TextCaret private constructor(val input: EditText) :
       showEnd = inView(ex, eTop, eBottom)
     }
     caretShown = showCaret
+    restartBlink()
     if (dragging != NONE) showLoupe()
     grips[0].place(if (showStart) startDot else null)
     grips[1].place(if (showEnd) endDot else null)
@@ -215,11 +216,26 @@ class TextCaret private constructor(val input: EditText) :
 
   override fun doFrame(frameTimeNanos: Long) {
     if (!ticking) return
-    val next = levelAt(SystemClock.uptimeMillis() - restart)
+    val since = SystemClock.uptimeMillis() - restart
+    val next = levelAt(since)
     if (next != level) {
       level = next
       invalidateSelf()
     }
+    // Every frame only through the fades: held solid or gone, the next wake is at the next change, a frame early.
+    val hold = holdLeft(since)
+    if (hold > FRAME_MS) Choreographer.getInstance().postFrameCallbackDelayed(this, hold - FRAME_MS)
+    else Choreographer.getInstance().postFrameCallback(this)
+  }
+
+  // A key or a move restarts the cycle, held solid: shown at once, not at the end of a hold already waited on.
+  private var heldFrom = restart
+  private fun restartBlink() {
+    if (restart == heldFrom) return
+    heldFrom = restart
+    if (!ticking) return
+    level = levelAt(SystemClock.uptimeMillis() - restart)
+    Choreographer.getInstance().removeFrameCallback(this)
     Choreographer.getInstance().postFrameCallback(this)
   }
 
@@ -612,6 +628,18 @@ class TextCaret private constructor(val input: EditText) :
     // The field showing handles, which a touch on one goes to.
     private var active: WeakReference<TextCaret>? = null
 
+    private const val FRAME_MS = 8L
+
+    // How long the cursor stays as it is from here: the rest of a hold, 0 in a fade.
+    private fun holdLeft(since: Long): Long {
+      val t = since % CYCLE
+      return when {
+        t < ON -> ON - t
+        t >= ON + OUT && t < ON + OUT + OFF -> ON + OUT + OFF - t
+        else -> 0L
+      }
+    }
+
     // Held, out, gone, back in.
     private fun levelAt(since: Long): Float {
       val t = since % CYCLE
@@ -626,7 +654,7 @@ class TextCaret private constructor(val input: EditText) :
     private val carets = WeakHashMap<EditText, TextCaret>()
 
     // A field that scrolls shows iOS's scroll indicator while it does (iOS 27.2): a 3pt rounded bar, 3pt in from the
-    // field's right edge, black at 35% (white in dark mode), fading once the text stops.
+    // field's right edge, black at 35% (white in dark mode), held 1.1s after the text stops and fading over 0.2s.
     private fun scrollIndicator(input: EditText) {
       val multiline = (input.inputType and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
       input.isVerticalScrollBarEnabled = multiline
@@ -644,6 +672,8 @@ class TextCaret private constructor(val input: EditText) :
       input.verticalScrollbarThumbDrawable = android.graphics.drawable.InsetDrawable(bar, 0, inset, inset, inset)
       input.verticalScrollbarTrackDrawable = null
       input.isScrollbarFadingEnabled = true
+      input.scrollBarDefaultDelayBeforeFade = 1100
+      input.scrollBarFadeDuration = 200
     }
 
     fun set(input: EditText, color: Int, handleColor: Int, enabled: Boolean, shiftY: Float, lineHeight: Float) {
