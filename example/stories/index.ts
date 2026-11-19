@@ -66,6 +66,12 @@ const screens: Entry[] = [
     group: 'controls',
   },
   {
+    name: 'Alerts',
+    summary: "React Native's Alert.alert and Alert.prompt: title, message, buttons and a text field",
+    href: '/components/alerts',
+    group: 'controls',
+  },
+  {
     name: 'Sheets',
     summary: 'Stack screens presented as sheets: detents, grabber, dimming and swipe to dismiss',
     href: '/components/sheets',

@@ -98,6 +98,16 @@ class LucentModule : Module() {
       Prop("armed") { view: ScreenEnterView, value: Boolean? -> view.armed = value ?: false }
     }
 
+    View(WindowCopyView::class) {
+      Name("LucentWindowCopyView")
+      Events("onReady")
+    }
+
+    View(WindowKeyboardView::class) {
+      Name("LucentWindowKeyboardView")
+      Events("onKeyboard")
+    }
+
     View(GlassLayerView::class) {
       Name("LucentGlassLayerView")
       Prop("group") { view: GlassLayerView, value: String? -> view.group = value ?: GlassRegistry.DEFAULT_GROUP }

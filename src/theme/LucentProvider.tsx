@@ -3,6 +3,7 @@ import { useColorScheme } from 'react-native';
 
 import { type LucentColorOverrides, type LucentColors, resolveColors } from './colors';
 import { createLucentContext } from './context';
+import { registeredHosts } from './hosts';
 import { useSolidGlass } from './solid';
 import { glassOpacity as glassOpacityRange, type LucentScheme } from './tokens';
 
@@ -37,7 +38,28 @@ export const LucentProvider = ({
     () => ({ colorScheme, tintColor, colors, glassOpacity }),
     [colorScheme, tintColor, colors, glassOpacity],
   );
-  return <LucentContext value={settings}>{children}</LucentContext>;
+  return (
+    <LucentContext value={settings}>
+      {children}
+      {/* What components need mounted once at the root, such as where `Alert.alert` shows Lucent's alert on Android. */}
+      {registeredHosts().map(({ key, Host }) => (
+        <Host key={key} />
+      ))}
+    </LucentContext>
+  );
+};
+
+/** The theme with its colour scheme forced (an alert's `userInterfaceStyle`), and nothing else of a provider's. */
+export const LucentSchemeOverride = ({
+  colorScheme,
+  children,
+}: {
+  colorScheme?: LucentScheme;
+  children: ReactNode;
+}) => {
+  const settings = useContext(LucentContext);
+  const forced = useMemo(() => (colorScheme ? { ...settings, colorScheme } : settings), [settings, colorScheme]);
+  return <LucentContext value={forced}>{children}</LucentContext>;
 };
 
 export interface LucentTheme {
