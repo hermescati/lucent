@@ -1,0 +1,50 @@
+# Later
+
+System-level behaviour Lucent will recreate on Android, kept apart from the components that use it. Each item is
+measured on iOS 27.2 (iPhone 18 Pro Max simulator) before it's built.
+
+## Scrolling
+
+Android's scrolling feels dead next to iOS's, on pages and in text alike. One native engine with iOS's behaviour,
+used by Lucent's own `ScrollView` and `FlatList` (React Native's API, the physics native) and by the text fields'
+own scrolling:
+
+- the content follows the finger 1:1;
+- a flick keeps going and slows down on iOS's long curve;
+- past an edge, a rubber band with growing resistance, springing back on release;
+- iOS's scroll indicator, shrinking while stretched (today's Android fields already draw it: 3pt, 3pt in, black at 35%);
+- a tap during a flick stops it without placing the cursor;
+- content that fits hands the swipe to the page around it.
+
+The overscroll also feeds pull to refresh and the nav bar's large title, which grows when a page is pulled down.
+
+To measure first: the deceleration, how far the band stretches per pull, the spring back, the indicator's shrink,
+whether short content bounces, and the handoff between an editor and the page it sits in.
+
+Order: after the text fields and Alert.
+
+## Spell-check suggestions
+
+Android shows its own popup when a misspelled word is tapped: a square card listing suggestions, "Add to dictionary"
+and "Delete". Apps can't restyle it. iOS shows a one-line glass capsule under the word, the word selected:
+
+- a misspelled word: its replacements side by side, with dividers ("sentence | sentences");
+- a word autocorrect changed (light blue underline): the original word with an undo arrow, then other replacements;
+- a word with none: "No Replacements Found" in grey.
+
+iOS underlines words it can't fix with red dots; Android's line is wavy.
+
+Both capsules follow iOS's taps in text, and a press that moves only a few points is still a tap:
+
+- a tap on a misspelled word: the suggestions capsule;
+- a tap on that word again, the capsule up: the capsule goes, the word stays selected with its handles;
+- a tap on the cursor: the edit menu (Paste, Select, Select All, AutoFill), and again to hide it;
+- a tap anywhere else: whatever's up goes and the cursor moves there.
+
+On Android, Lucent would hide the system popup, ask Android's spell checker for the suggestions itself, show iOS's
+capsule and replace the word on a pick; and draw iOS's dotted and blue underlines.
+
+## Edit menu
+
+The Cut / Copy / Paste bar over a selection. Android's is the system's floating toolbar; iOS's is a glass capsule like
+the suggestions one. Built together with the spell-check capsule, which shares its shape and placement.
