@@ -1,6 +1,6 @@
 # Lucent API design
 
-Status: glass, tabs, the search bar, the navigation bar and bottom toolbar (`Stack`), sheets (`Stack` `formSheet`), `Switch`, `Slider`, `SegmentedControl`, `Button`, `ProgressView`, `Stepper`, `ContentUnavailableView` and the lists (`List`, `ListItem`, `FieldGroup`) are built (Android implementation, iOS pass-through); see [Built](#built). Everything under [Planned](#planned) is not built yet. Targets Expo SDK 58 (`expo` 58.0.x, `expo-router` 58.0.x, `expo-glass-effect` 58.0.x, `@expo/ui` 58.0.x). Prop names below were read from those packages' installed type definitions.
+Status: glass, tabs, the search bar, the navigation bar and bottom toolbar (`Stack`), sheets (`Stack` `formSheet`), the text fields (`TextInput`, `TextEditor`), `Switch`, `Slider`, `SegmentedControl`, `Button`, `ProgressView`, `Stepper`, `ContentUnavailableView` and the lists (`List`, `ListItem`, `FieldGroup`) are built (Android implementation, iOS pass-through); see [Built](#built). Everything under [Planned](#planned) is not built yet. Targets Expo SDK 58 (`expo` 58.0.x, `expo-router` 58.0.x, `expo-glass-effect` 58.0.x, `@expo/ui` 58.0.x). Prop names below were read from those packages' installed type definitions.
 
 ## What Lucent is
 
@@ -57,6 +57,7 @@ These have their own pages, with props and Android behaviour:
 - [Navigation bar](components/stack.md): `Stack` with its navigation bar, bottom toolbar and swipe back, `useHeaderScroll`, `useHeaderInset`, `useToolbarInset`
 - [Sheet](components/sheet.md): `Stack` screens presented as `formSheet` or `pageSheet`, with detents, the grabber, dimming and `unstable_sheetFooter`
 - [Search bar](components/search.md): `SearchBar`, `useTabSearch`
+- [Text fields](components/text-fields.md): `TextInput` (text, secure and multiline) and `TextEditor`
 - [Switch](components/switch.md), [Slider](components/slider.md), [Segmented control](components/segmented-control.md), [Button](components/button.md), [Progress view](components/progress-view.md), [Stepper](components/stepper.md), [Content unavailable view](components/content-unavailable.md), [Lists](components/lists.md)
 - [Theming](theming.md): `LucentProvider`
 
@@ -72,7 +73,6 @@ All accept `testID`, `disabled`, `hidden` and layout `style`, like the `@expo/ui
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `Checkbox`                         | `value`, `onValueChange`, `label`                                                                                                                                   | — (iOS has no checkbox: renders a checkmark row)                  |
 | `Picker` + `Picker.Item`           | `selectedValue`, `onValueChange`, `appearance: 'wheel' \| 'menu'`, `enabled`; items `label`, `value`                                                                | —                                                                 |
-| `TextInput`                        | React Native `TextInput` props (`value`, `onChangeText`, `placeholder`, `secureTextEntry`, …)                                                                       | —                                                                 |
 | `BottomSheet`                      | `isPresented`, `onDismiss`, `snapPoints: ('half' \| 'full' \| { fraction } \| { height })[]`, `showDragIndicator`, `contentPadding`, `containerColor`, `scrimColor` | Glass sheet background by default                                 |
 | `List`, `ListItem`                 | `List`: `onRefresh`; `ListItem`: `onPress`, `leading`, `trailing`, `supportingText`                                                                                 | `ListItem` `chevron`, `destructive`                               |
 | `FieldGroup`, `FieldGroup.Section` | `title`, `titleUppercase`, header/footer slots                                                                                                                      | — (iOS inset grouped form)                                        |
