@@ -16,6 +16,12 @@ final class LucentTextEditorProps: UIBaseViewProps {
   @Field var autoFocus: Bool = false
   var onTextChange = EventDispatcher()
   var onFocusChange = EventDispatcher()
+
+  // The editor's own state, kept here: the props live as long as the view, where SwiftUI rebuilds the view struct on
+  // every change of them (state made in it was made anew each time, empty, and the editor lost its text after the
+  // first key), and the ref's methods reach the same state. Its own object: the props don't pass on SwiftUI's change
+  // notices for properties of their own.
+  let editor = LucentTextEditorState()
 }
 
 final class LucentTextEditorState: ObservableObject {
@@ -28,34 +34,43 @@ final class LucentTextEditorState: ObservableObject {
 
 struct LucentTextEditorView: ExpoSwiftUI.View, ExpoSwiftUI.FocusableView {
   @ObservedObject var props: LucentTextEditorProps
-  @ObservedObject var state = LucentTextEditorState()
-  @FocusState private var focused: Bool
 
   init(props: LucentTextEditorProps) {
     self.props = props
   }
 
   func setText(_ text: String) {
+    let state = props.editor
     guard text != state.text else { return }
     state.fromJS = true
     state.text = text
   }
 
   func focus() {
-    state.isFocused = true
+    props.editor.isFocused = true
   }
 
   func blur() {
-    state.isFocused = false
+    props.editor.isFocused = false
   }
 
   func forceResignFirstResponder() {
-    if state.isFocused {
+    if props.editor.isFocused {
       UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
-    state.isFocused = false
-    focused = false
+    props.editor.isFocused = false
   }
+
+  var body: some View {
+    LucentTextEditorBody(props: props, state: props.editor)
+  }
+}
+
+// The editor itself, observing its state.
+private struct LucentTextEditorBody: View {
+  @ObservedObject var props: LucentTextEditorProps
+  @ObservedObject var state: LucentTextEditorState
+  @FocusState private var focused: Bool
 
   var body: some View {
     TextEditor(text: $state.text)
@@ -63,7 +78,10 @@ struct LucentTextEditorView: ExpoSwiftUI.View, ExpoSwiftUI.FocusableView {
       .onAppear {
         if !state.started {
           state.started = true
-          setText(props.initialText)
+          if props.initialText != state.text {
+            state.fromJS = true
+            state.text = props.initialText
+          }
         }
         if props.autoFocus {
           focused = true
@@ -81,10 +99,10 @@ struct LucentTextEditorView: ExpoSwiftUI.View, ExpoSwiftUI.FocusableView {
         props.onTextChange(["value": newValue])
       }
       .onChange(of: state.isFocused) { newValue in
-        focused = newValue
+        if focused != newValue { focused = newValue }
       }
       .onChange(of: focused) { newValue in
-        state.isFocused = newValue
+        if state.isFocused != newValue { state.isFocused = newValue }
         props.onFocusChange(["value": newValue])
       }
   }

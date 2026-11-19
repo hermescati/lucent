@@ -12,15 +12,16 @@ public class LucentModule: Module {
 
     // SwiftUI's TextEditor, in `@expo/ui`'s hosts and forms: `LucentTextEditorView`.
     ExpoUIView(LucentTextEditorView.self) {
+      // On the main queue, as SwiftUI's state must change there.
       AsyncFunction("setText") { (view: LucentTextEditorView, text: String) in
         view.setText(text)
-      }
+      }.runOnQueue(.main)
       AsyncFunction("focus") { (view: LucentTextEditorView) in
         view.focus()
-      }
+      }.runOnQueue(.main)
       AsyncFunction("blur") { (view: LucentTextEditorView) in
         view.blur()
-      }
+      }.runOnQueue(.main)
     }
 
     // Named after its class on iOS: `NavigationItemView`.
