@@ -11,11 +11,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Caret } from './Caret.android';
+import { selectionTint, useTextCaret } from './nativeField.android';
 import { field, fieldColors } from './tokens';
 import type { TextEditorProps } from './types';
 import { FormRowContext } from '../../core/hosted';
-import { bodyType, textCategory } from '../../core/textSize';
+import { bodyType, lineHeightFor, textCategory } from '../../core/textSize';
 import { useLucentTheme } from '../../theme/LucentProvider';
 
 /**
@@ -42,19 +42,20 @@ export const TextEditor = ({
   const { color, scheme } = useLucentTheme();
   const colors = fieldColors[scheme];
   const row = useContext(FormRowContext);
-  const [size, line] = bodyType[textCategory(useWindowDimensions().fontScale)];
+  const [bodySize, bodyLine] = bodyType[textCategory(useWindowDimensions().fontScale)];
+  // A text style's own size takes UIKit's line for it, unless it sets a line too.
+  const styled = StyleSheet.flatten(textStyle as TextStyle | undefined);
+  const size = styled?.fontSize ?? bodySize;
+  const line = styled?.lineHeight ?? (styled?.fontSize !== undefined ? lineHeightFor(styled.fontSize) : bodyLine);
   const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState(() => (value ? value.get() : (defaultValue ?? '')));
   const [focused, setFocused] = useState(false);
-  const [selection, setSelection] = useState({ start: text.length, end: text.length });
-  const [width, setWidth] = useState(0);
   // The keyboard closed (Back, or the system's own button) lets go of the field, as iOS's only closes with it.
   useEffect(() => {
     if (!focused) return;
     const sub = Keyboard.addListener('keyboardDidHide', () => input.current?.blur());
     return () => sub.remove();
   }, [focused]);
-  const [scrollY, setScrollY] = useState(0);
   const change = (next: string) => {
     setText(next);
     value?.set(next);
@@ -71,6 +72,13 @@ export const TextEditor = ({
   const align = textAlign === 'auto' || textAlign === undefined ? (I18nManager.isRTL ? 'right' : 'left') : textAlign;
   const box = StyleSheet.flatten(style as ViewStyle | undefined) ?? {};
 
+  const applyCaret = useTextCaret(input, {
+    color: cursorColor ?? accent,
+    handleColor: accent,
+    lineHeight: line,
+    enabled: (editable ?? !readOnly) !== false,
+  });
+
   const editor = (
     <NativeTextInput
       ref={input}
@@ -81,14 +89,17 @@ export const TextEditor = ({
       scrollEnabled
       submitBehavior="newline"
       allowFontScaling={false}
+      // Lines filled before a word breaks, as UIKit's are: Android's text fields balance lines and break long words early.
+      textBreakStrategy="simple"
       textAlign={align}
       textAlignVertical="top"
-      // Lucent draws the cursor, fading as iOS's does.
+      // Lucent draws the cursor in the field, fading as iOS's does.
       cursorColor="transparent"
-      selectionColor={String(accent)}
+      selectionColor={selectionTint(accent)}
       selectionHandleColor={accent}
       underlineColorAndroid="transparent"
       onFocus={() => {
+        applyCaret();
         setFocused(true);
         onFocus?.();
       }}
@@ -96,41 +107,17 @@ export const TextEditor = ({
         setFocused(false);
         onBlur?.();
       }}
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      onScroll={(event) => setScrollY(event.nativeEvent.contentOffset.y)}
-      onSelectionChange={(event) => setSelection(event.nativeEvent.selection)}
       onChangeText={change}
       style={[
         styles.text,
         { fontSize: size, lineHeight: line, color: colors.text },
-        StyleSheet.flatten(textStyle as TextStyle | undefined),
+        styled,
         row ? null : { backgroundColor: colors.editor },
         box,
       ]}
     />
   );
-  const own = StyleSheet.flatten(textStyle as TextStyle | undefined);
-  const { editorInset } = field;
-  const caret =
-    (editable ?? !readOnly) === false ? null : (
-      <Caret
-        text={text}
-        at={focused && selection.start === selection.end ? Math.min(selection.end, text.length) : null}
-        width={Math.max(0, width - 2 * editorInset.horizontal)}
-        font={{ fontSize: own?.fontSize ?? size, fontWeight: own?.fontWeight, fontFamily: own?.fontFamily }}
-        lineHeight={own?.lineHeight ?? line}
-        align={align}
-        multiline
-        origin={{ x: editorInset.horizontal, y: editorInset.vertical - scrollY }}
-        color={cursorColor ?? accent}
-      />
-    );
-  const boxed = (
-    <View style={styles.clip}>
-      {editor}
-      {caret}
-    </View>
-  );
+  const boxed = editor;
   if (!row) return boxed;
   return (
     <View style={{ paddingHorizontal: row.margin, paddingVertical: field.rowPadding }}>
@@ -146,8 +133,6 @@ export const TextEditor = ({
 };
 
 const styles = StyleSheet.create({
-  // The cursor stays inside the field when the text scrolls.
-  clip: { overflow: 'hidden' },
   // UIKit's text view insets, in place of Android's own padding.
   text: {
     margin: 0,

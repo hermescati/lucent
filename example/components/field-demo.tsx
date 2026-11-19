@@ -1,18 +1,15 @@
 import { useNativeState } from '@expo/ui';
 import { TextEditor, TextInput, type TextEditorProps, type TextInputProps, type TextInputRef } from 'expo-lucent';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
-import { fieldProps, fieldTexts, type FieldKind, type FieldParams } from './fields';
-
-const textOf = (params: FieldParams) => fieldTexts[params.value as keyof typeof fieldTexts] ?? '';
+import { fieldProps, type FieldKind, type FieldParams } from './fields';
 
 /**
  * One field of the story with its options set: the field itself, its ref's methods to call, and the last events it
- * sent. Options apply as they change; a new starting text mounts the field again with it.
+ * sent. It starts empty; options apply as they change.
  */
 export const useFieldDemo = (kind: FieldKind, params: FieldParams) => {
-  const text = useNativeState<string>(textOf(params));
-  useEffect(() => text.set(textOf(params)), [text, params.value]);
+  const text = useNativeState<string>('');
   const ref = useRef<TextInputRef>(null);
   const [events, setEvents] = useState<string[]>([]);
   const log = (event: string) => setEvents((now) => [event, ...now].slice(0, 5));
@@ -26,9 +23,9 @@ export const useFieldDemo = (kind: FieldKind, params: FieldParams) => {
   const props = fieldProps(kind, params) as Partial<TextInputProps>;
   const field =
     kind === 'editor' ? (
-      <TextEditor key={params.value} ref={ref} value={text} {...(props as TextEditorProps)} {...handlers} />
+      <TextEditor ref={ref} value={text} {...(props as TextEditorProps)} {...handlers} />
     ) : (
-      <TextInput key={params.value} ref={ref} value={text} {...props} {...handlers} />
+      <TextInput ref={ref} value={text} {...props} {...handlers} />
     );
   const methods = [
     'focus()',

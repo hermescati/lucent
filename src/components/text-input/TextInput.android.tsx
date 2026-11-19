@@ -11,10 +11,11 @@ import {
 } from 'react-native';
 
 import { Caret } from './Caret.android';
+import { selectionTint, useTextCaret } from './nativeField.android';
 import { field, fieldColors } from './tokens';
 import type { TextInputProps } from './types';
 import { FormRowContext } from '../../core/hosted';
-import { bodyType, textCategory } from '../../core/textSize';
+import { bodyType, lineHeightFor, textCategory } from '../../core/textSize';
 import { useLucentTheme } from '../../theme/LucentProvider';
 import { useHighTextContrast } from '../../theme/solid';
 
@@ -69,7 +70,11 @@ export const TextInput = ({
   const colors = fieldColors[scheme];
   const row = useContext(FormRowContext);
   const highContrast = useHighTextContrast();
-  const [size, line] = bodyType[textCategory(useWindowDimensions().fontScale)];
+  const [bodySize, bodyLine] = bodyType[textCategory(useWindowDimensions().fontScale)];
+  // A text style's own size takes UIKit's line for it, unless it sets a line too.
+  const styled = StyleSheet.flatten(textStyle as TextStyle | undefined);
+  const size = styled?.fontSize ?? bodySize;
+  const line = styled?.lineHeight ?? (styled?.fontSize !== undefined ? lineHeightFor(styled.fontSize) : bodyLine);
   const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState(() => (value ? value.get() : (defaultValue ?? '')));
   // A secure field focused again with text in it: the first key typed replaces the text, as iOS's SecureField does.
@@ -84,7 +89,6 @@ export const TextInput = ({
     const sub = Keyboard.addListener('keyboardDidHide', () => input.current?.blur());
     return () => sub.remove();
   }, [focused]);
-  const [scrollY, setScrollY] = useState(0);
 
   const change = (next: string) => {
     setText(next);
@@ -103,39 +107,52 @@ export const TextInput = ({
   // `numberOfLines` reserves its lines from the start and scrolls inside past them.
   const reserved = lines ? lines * line * field.reservedLine : undefined;
   const accent = selectionColor ?? cursorColor ?? color.tint;
-  const own = StyleSheet.flatten(textStyle as TextStyle | undefined);
   // Secure text drawn as iOS's dots: the field's own bullets spaced to iOS's pitch and hidden, the dots over them.
   const { dots } = field;
-  const dotScale = (own?.fontSize ?? size) / dots.at;
+  const dotScale = size / dots.at;
   const masked = secureTextEntry && text.length > 0;
   const mask = masked
     ? {
         color: 'transparent',
-        letterSpacing: dots.pitch * dotScale - dots.nativeAdvance * (own?.fontSize ?? size),
+        letterSpacing: dots.pitch * dotScale - dots.nativeAdvance * size,
       }
     : null;
+
+  const canEdit = editable ?? !readOnly;
+  // Body text's drawn lower to sit where UIKit's does; the cursor stays on the line.
+  const dropped = styled?.fontSize === undefined;
+  // A secure field's cursor follows the dots Lucent draws; any other's is drawn in the field, from its own layout.
+  const applyCaret = useTextCaret(input, {
+    color: cursorColor ?? accent,
+    handleColor: selectionHandleColor ?? accent,
+    lineHeight: line,
+    enabled: !secureTextEntry && !caretHidden && canEdit,
+    shiftY: dropped ? -field.baselineDrop : 0,
+  });
 
   const fieldView = (
     <NativeTextInput
       ref={input}
       {...rest}
       value={text}
-      editable={editable ?? !readOnly}
+      editable={canEdit}
       multiline={multiline}
-      scrollEnabled={multiline}
       secureTextEntry={secureTextEntry}
       // Return submits and lets go of the keyboard, a growing field's too: `@expo/ui` gives SwiftUI's an `onSubmit`.
       submitBehavior="blurAndSubmit"
       allowFontScaling={false}
+      // Lines filled before a word breaks, as UIKit's are: Android's text fields balance lines and break long words early.
+      textBreakStrategy="simple"
       textAlign={alignOf(textAlign, secureTextEntry)}
       textAlignVertical="top"
       // Lucent draws the cursor, fading as iOS's does: Android's own blinks on and off.
       cursorColor="transparent"
-      selectionColor={caretHidden ? 'transparent' : `${String(accent)}`}
+      selectionColor={caretHidden ? 'transparent' : selectionTint(accent)}
       selectionHandleColor={selectionHandleColor ?? accent}
       placeholderTextColor={placeholderTextColor ?? (highContrast ? colors.placeholderContrast : colors.placeholder)}
       underlineColorAndroid="transparent"
       onFocus={() => {
+        applyCaret();
         replaceOnType.current = secureTextEntry && text.length > 0;
         setFocused(true);
         onFocus?.();
@@ -146,7 +163,6 @@ export const TextInput = ({
         onBlur?.();
       }}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      onScroll={multiline ? (event) => setScrollY(event.nativeEvent.contentOffset.y) : undefined}
       onChangeText={(next) => {
         if (replaceOnType.current) {
           replaceOnType.current = false;
@@ -168,8 +184,9 @@ export const TextInput = ({
         styles.text,
         { fontSize: size, lineHeight: line, color: colors.text },
         reserved !== undefined ? { height: reserved } : null,
-        own,
+        styled,
         mask,
+        dropped ? styles.drop : null,
         row ? null : (style as object),
       ]}
     />
@@ -196,31 +213,28 @@ export const TextInput = ({
               width: dots.size * dotScale,
               height: dots.size * dotScale,
               borderRadius: (dots.size * dotScale) / 2,
-              backgroundColor: own?.color ?? colors.text,
+              backgroundColor: styled?.color ?? colors.text,
             }}
           />
         </View>
       ))}
     </View>
   ) : null;
-  const fontSize = own?.fontSize ?? size;
   const caret =
-    caretHidden || (editable ?? !readOnly) === false ? null : (
+    !secureTextEntry || caretHidden || !canEdit ? null : (
       <Caret
-        text={text}
+        count={text.length}
         at={focused && selection.start === selection.end ? Math.min(selection.end, text.length) : null}
         width={width}
-        font={{ fontSize, fontWeight: own?.fontWeight, fontFamily: own?.fontFamily }}
-        lineHeight={own?.lineHeight ?? line}
+        lineHeight={line}
         align={alignOf(textAlign, secureTextEntry)}
-        multiline={multiline}
-        origin={{ x: -dotsShift, y: -scrollY }}
-        pitch={masked ? pitch : undefined}
+        shift={dotsShift}
+        pitch={pitch}
         color={cursorColor ?? accent}
       />
     );
   const shown = (
-    <View style={[styles.clip, row ? null : (style as object)]}>
+    <View style={[secureTextEntry ? styles.clip : null, row ? null : (style as object)]}>
       {fieldView}
       {dotted}
       {caret}
@@ -245,11 +259,13 @@ const dotsAlign = (align: TextInputProps['textAlign']) =>
   align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start';
 
 const styles = StyleSheet.create({
-  // The cursor stays inside the field when the text scrolls.
+  // A secure field's dots and cursor stay inside it when the dots scroll; a selection's handles reach past any field.
   clip: { overflow: 'hidden' },
   // Left to right whatever the app's direction, as a password's text is.
   dots: { flexDirection: 'row', alignItems: 'center', direction: 'ltr' },
   // No padding of its own: Android's field pads its text, iOS's doesn't.
   text: { padding: 0, margin: 0, includeFontPadding: false },
+  // Body text's baseline where UIKit's is (a size of the app's own already sits there); the cursor's placed as iOS's.
+  drop: { transform: [{ translateY: field.baselineDrop }] },
   separator: { position: 'absolute', bottom: 0, end: 0 },
 });

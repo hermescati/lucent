@@ -7,14 +7,6 @@ const pink = '#FF375F';
  * only the ones it takes (`fieldKinds`).
  */
 export const fieldSettings = {
-  value: {
-    label: 'Text',
-    values: [
-      { key: 'empty', label: 'Empty' },
-      { key: 'short', label: 'Short' },
-      { key: 'long', label: 'Long' },
-    ],
-  },
   placeholder: {
     label: 'placeholder',
     values: [
@@ -170,7 +162,6 @@ export const fieldKinds: Record<FieldKind, { name: string; summary: string; opti
     name: 'TextField',
     summary: 'One line of text',
     options: [
-      'value',
       'placeholder',
       ...typing,
       'returnKeyType',
@@ -188,7 +179,6 @@ export const fieldKinds: Record<FieldKind, { name: string; summary: string; opti
     name: 'SecureField',
     summary: 'secureTextEntry: a password, drawn as dots',
     options: [
-      'value',
       'placeholder',
       'returnKeyType',
       'autoComplete',
@@ -203,7 +193,6 @@ export const fieldKinds: Record<FieldKind, { name: string; summary: string; opti
     name: 'Multiline',
     summary: 'multiline: grows a line at a time as you type',
     options: [
-      'value',
       'placeholder',
       'numberOfLines',
       ...typing,
@@ -220,15 +209,9 @@ export const fieldKinds: Record<FieldKind, { name: string; summary: string; opti
   editor: {
     name: 'TextEditor',
     summary: 'A box of text that scrolls inside, for longer writing',
-    options: ['value', 'height', ...typing, 'editable', 'maxLength', 'autoFocus', ...look],
+    options: ['height', ...typing, 'editable', 'maxLength', 'autoFocus', ...look],
   },
 };
-
-export const fieldTexts = {
-  empty: '',
-  short: 'Summer sale',
-  long: 'Summer sale for returning customers in Europe, with the new landing page and a daily budget cap',
-} as const;
 
 export const fieldHref = (kind: FieldKind) => `/components/fields/${kind}` as Href;
 export const aloneHref = (kind: FieldKind, params: FieldParams) =>

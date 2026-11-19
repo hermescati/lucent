@@ -5,6 +5,9 @@
 export const field = {
   // A form row is the text's line and 15 above and below it: 52 at Large, 95 at the largest accessibility size.
   rowPadding: 15,
+  // How much lower UIKit sets the body text style's baseline in its line than Android sets Roboto's in one as tall
+  // (iOS 27.2 vs Android 16: 1.7 at 17, 1.0 at 33, 1.7 at 53). A font at a size of its own lines up already (22: 0).
+  baselineDrop: 1.5,
   // `numberOfLines` reserves its lines from the start, each a little short of a typed line (3 lines: 94.3 for 96).
   reservedLine: 0.975,
   // A SecureField's dots at 17pt, growing with the text: 7.3 across, one every 10, the first 1.7 in. Android masks with a

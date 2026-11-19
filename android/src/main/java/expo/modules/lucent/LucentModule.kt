@@ -3,6 +3,9 @@ package expo.modules.lucent
 import android.graphics.Color
 import android.os.Build
 import android.view.RoundedCorner
+import android.widget.EditText
+import com.facebook.react.bridge.ReactContext
+import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.PointerEvents
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -43,6 +46,22 @@ class LucentModule : Module() {
 
     Function("setGlassFallback") { level: Int ->
       android.os.Handler(android.os.Looper.getMainLooper()).post { GlassSupport.setFallback(level) }
+    }
+
+    // iOS's text cursor and selection handles, drawn in a text field itself (TextCaret); `shiftY`, how far the field's
+    // drawn off its line, and `lineHeight` in dp.
+    Function("setTextCaret") { tag: Int, color: Double, handleColor: Double, enabled: Boolean, shiftY: Double, lineHeight: Double ->
+      val context = appContext.reactContext as? ReactContext ?: return@Function
+      android.os.Handler(android.os.Looper.getMainLooper()).post {
+        val view = try {
+          UIManagerHelper.getUIManagerForReactTag(context, tag)?.resolveView(tag)
+        } catch (_: Exception) {
+          null
+        }
+        val input = view as? EditText ?: return@post
+        val density = input.resources.displayMetrics.density
+        TextCaret.set(input, color.toLong().toInt(), handleColor.toLong().toInt(), enabled, (shiftY * density).toFloat(), (lineHeight * density).toFloat())
+      }
     }
 
     Function("renderVectorIcon") { key: String, viewBox: List<Double>, layers: List<VectorLayer>, size: Double, scale: Double ->

@@ -16,3 +16,25 @@ export const textCategory = (fontScale: number) => {
 export const bodyType: [number, number][] = [
   [14, 19], [15, 20], [16, 21], [17, 22], [19, 24], [21, 26], [23, 29], [28, 34], [33, 40], [40, 48], [47, 56], [53, 62],
 ];
+
+// UIKit's text styles at the Large size, and the body's other sizes: each font size with the line UIKit gives it.
+// prettier-ignore
+const leading: [number, number][] = [
+  [11, 13], [12, 16], [13, 18], [14, 19], [15, 20], [16, 21], [17, 22], [19, 24], [20, 25], [21, 26], [22, 28], [23, 29],
+  [28, 34], [33, 40], [34, 41], [40, 48], [47, 56], [53, 62],
+];
+
+/**
+ * The line UIKit gives the system font at a size, for text an app sizes itself (iOS 27.2: a field at 22 is 28 a line,
+ * its row 58): from the table, between two sizes in proportion, and past its ends at the nearest end's ratio.
+ */
+export const lineHeightFor = (size: number) => {
+  const first = leading[0];
+  const last = leading[leading.length - 1];
+  if (size <= first[0]) return (size * first[1]) / first[0];
+  if (size >= last[0]) return (size * last[1]) / last[0];
+  const above = leading.findIndex(([at]) => at >= size);
+  const [lowSize, lowLine] = leading[above - 1];
+  const [highSize, highLine] = leading[above];
+  return lowLine + ((size - lowSize) / (highSize - lowSize)) * (highLine - lowLine);
+};
