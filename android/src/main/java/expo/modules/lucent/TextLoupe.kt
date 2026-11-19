@@ -68,6 +68,7 @@ class TextLoupe(private val input: EditText) : Choreographer.FrameCallback {
   // Where the copy sits in the layer: the part of it past the window's edge isn't copied.
   private var ready = false
   private var frontAt = Rect()
+  private var highContrast = false
 
   // The lens grows out of its bottom's centre and shrinks back into it (iOS 27.2 recordings): from 23% on a spring,
   // damping 0.76 at 19.4 rad/s (2.5% over at 250ms), and away in 55ms, accelerating. Either starts from where the other
@@ -129,6 +130,8 @@ class TextLoupe(private val input: EditText) : Choreographer.FrameCallback {
       stepAt = SystemClock.uptimeMillis()
       // Drawn once there's a copy of this drag's text, not the last one's.
       ready = false
+      // Plain with high-contrast text, as Lucent's glass is drawn solid then; read as it appears.
+      highContrast = android.provider.Settings.Secure.getInt(input.context.contentResolver, HIGH_TEXT_CONTRAST, 0) == 1
       view.pivotX = layerWidth / 2f
       view.pivotY = pad + lensHeight
       window.showAtLocation(input, Gravity.NO_GRAVITY, left, top)
@@ -372,7 +375,7 @@ class TextLoupe(private val input: EditText) : Choreographer.FrameCallback {
       val source = front
       val glass = shader
       if (glass != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated &&
-        GlassSupport.refracts
+        GlassSupport.refracts && !highContrast
       ) {
         // The copy placed where it was taken from in the layer, as the shader's content: one shader per copy, the two
         // copies taking turns, made again only when one is.
