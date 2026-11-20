@@ -18,8 +18,15 @@ export const alert = {
   title: { weight: '600' as const },
   message: { weight: '400' as const },
   single: { weight: '400' as const },
-  // Dark, the preferred button's accent is lifted this much a channel, as iOS's fills are.
-  preferredLift: 28,
+  // The preferred button's accent on the card, as iOS 27.2 draws it (system blue, over white and over black): light, it
+  // darkens as the card does (0,131,248 over a 236 card, 0,103,212 over 136: 0.3 a level under 236); dark, it's lifted
+  // as the card lightens (19,164,255 over a 32 card, 70,215,255 over 118: 28, then 0.59 a level over 32). Before the
+  // card's colour is known, dark lifts it 28. Held, the accent fades toward the card: to 36% of itself light (150,199,244
+  // over 236), 50% dark.
+  preferred: {
+    light: { at: 236, per: 0.3, lift: 0, press: 0.36 },
+    dark: { at: 32, per: 0.59, lift: 28, press: 0.5 },
+  },
   button: { gap: 8, labelWeight: '600' as const, paddingX: 16 },
   // A prompt's fields sit where the buttons would, 20 above them; each row is a 48 capsule, two share a rounded group
   // (24, round as the capsules' ends). Only the card has Apple's continuous corner; these trace as circles on iOS 27.2.

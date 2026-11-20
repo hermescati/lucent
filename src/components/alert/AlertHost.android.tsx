@@ -78,12 +78,11 @@ const ordered = (buttons: AlertButton[], stacked: boolean) =>
       ]
     : buttons;
 
-// Dark, iOS lifts the preferred button's accent as it does every fill on the card (plus-lighter, ≈+28 a channel):
-// (19,164,255) for the system blue.
+// The preferred button's accent moved this much a channel, lighter or darker (alert.preferred).
 const lifted = (color: string, by: number) => {
   const argb = processColor(color);
   if (typeof argb !== 'number') return color;
-  const channel = (shift: number) => Math.min(255, ((argb >>> shift) & 0xff) + by);
+  const channel = (shift: number) => Math.round(Math.max(0, Math.min(255, ((argb >>> shift) & 0xff) + by)));
   return `rgba(${channel(16)}, ${channel(8)}, ${channel(0)}, ${((argb >>> 24) & 0xff) / 255})`;
 };
 
@@ -199,8 +198,21 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
     : undefined;
   const messageColor = solid ? solidColors.message : vibrant ? offsetFrom(vibrant, vibrancy.message) : colors.message;
   const separatorColor = vibrant ? offsetFrom(vibrant, vibrancy.fill + vibrancy.separator) : colors.separator;
-  const preferred =
-    theme.scheme === 'dark' && !solid ? lifted(theme.color.tint, alert.preferredLift) : theme.color.tint;
+  // The preferred button's accent follows the card, as iOS's does: darker over a darker card in light mode, lighter over a
+  // lighter one in dark (alert.preferred). Held, it fades toward the card.
+  const preferredFit = alert.preferred[theme.scheme];
+  const cardLevel = vibrant ? (vibrant[0] + vibrant[1] + vibrant[2]) / 3 : preferredFit.at;
+  const preferred = solid
+    ? theme.color.tint
+    : lifted(
+        theme.color.tint,
+        preferredFit.lift +
+          preferredFit.per *
+            (theme.scheme === 'dark' ? cardLevel - preferredFit.at : -Math.max(0, preferredFit.at - cardLevel)),
+      );
+  const heldCard = vibrant
+    ? `rgb(${vibrant.map((value) => Math.round(value + (255 - value) * alert.cardLift)).join(', ')})`
+    : undefined;
   const material = useGlassMaterial('regular');
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight, fontScale } = useWindowDimensions();
@@ -471,9 +483,21 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
                       button={button}
                       stacked={stacked}
                       fill={button.isPreferred ? preferred : fillColor}
-                      pressedFill={button.isPreferred || solid ? 1 : pressedColor ? 0 : colors.pressedFill}
-                      pressedColor={button.isPreferred ? undefined : pressedColor}
-                      highlight={solid ? solidColors.pressed : button.isPreferred ? colors.pressed : undefined}
+                      pressedFill={
+                        solid
+                          ? 1
+                          : button.isPreferred
+                            ? heldCard
+                              ? preferredFit.press
+                              : 1
+                            : pressedColor
+                              ? 0
+                              : colors.pressedFill
+                      }
+                      pressedColor={button.isPreferred ? heldCard : pressedColor}
+                      highlight={
+                        solid ? solidColors.pressed : button.isPreferred && !heldCard ? colors.pressed : undefined
+                      }
                       type={type}
                       color={
                         button.isPreferred
@@ -539,8 +563,8 @@ const keyboardCurve = Easing.bezier(0.2, 0, 0, 1);
 /**
  * A button as iOS 27.2's is pressed: its fill fades toward the card (to `pressedFill` of itself) within ≈70ms, and
  * the whole card grows with any touch on it; the button itself keeps its size. Off it again, the fill settles back.
- * Drawn solid, it shades instead, as One UI's surfaces do (`highlight`). The preferred button, not measured pressed,
- * lightens instead.
+ * Drawn solid, it shades instead, as One UI's surfaces do (`highlight`). The preferred button fades toward the card
+ * too, less far (alert.preferred).
  */
 const AlertButtonView = ({
   button,
