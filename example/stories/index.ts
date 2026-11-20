@@ -1,6 +1,5 @@
 import type { Href } from 'expo-router';
 
-import button from './button';
 import contentUnavailable from './content-unavailable';
 import glass from './glass';
 import glassContainer from './glass-container';
@@ -18,7 +17,6 @@ export const stories: Story[] = [
   switchStory,
   slider,
   segmentedControl,
-  button,
   progressView,
   stepper,
   contentUnavailable,
@@ -63,6 +61,12 @@ const screens: Entry[] = [
     name: 'Text Fields',
     summary: 'TextInput and TextEditor: text, secure and multiline fields, in a form or on their own',
     href: '/components/fields',
+    group: 'controls',
+  },
+  {
+    name: 'Buttons',
+    summary: 'Button: filled, outlined, text, borderless and glass, with roles, sizes, shapes and loading',
+    href: '/components/buttons',
     group: 'controls',
   },
   {

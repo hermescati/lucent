@@ -1,4 +1,3 @@
-import button from './button';
 import contentUnavailable from './content-unavailable';
 import glass from './glass';
 import glassContainer from './glass-container';
@@ -19,7 +18,6 @@ export const comparisons: Comparison[] = [
   switchComparison,
   slider,
   segmentedControl,
-  button,
   navigation,
   toolbar,
   progressView,

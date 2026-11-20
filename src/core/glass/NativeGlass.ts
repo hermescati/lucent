@@ -176,6 +176,8 @@ export interface NativeGlassViewProps extends ViewProps {
   // and a pull from where the finger went down [stretch per its own length dragged, shift per point].
   pressSpring?: number[];
   pressLean?: number;
+  // How far the press's light follows the finger from the middle (0 to 1; 0.35 unset).
+  pressFollow?: number;
   pressPull?: number[];
 }
 

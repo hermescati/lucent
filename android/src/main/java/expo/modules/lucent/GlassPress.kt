@@ -152,12 +152,26 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
     return false
   }
 
+  // The view drawn on a pressed shape: the child laid out on it, matched by its corner and its width, so a layer that
+  // fills the whole glass (it shares the first shape's corner) isn't taken for the first button, whose label then
+  // stayed put while its glass grew. Failing that, the smallest child under the shape's middle.
   private fun childAt(rect: RectF): View? {
+    var fallback: View? = null
+    var fallbackArea = Float.MAX_VALUE
     for (c in 0 until childCount) {
       val child = getChildAt(c)
-      if (kotlin.math.abs(child.left / density - rect.left) < 1f && kotlin.math.abs(child.top / density - rect.top) < 1f) return child
+      val left = child.left / density
+      val top = child.top / density
+      val width = child.width / density
+      val height = child.height / density
+      if (abs(left - rect.left) < 1f && abs(top - rect.top) < 1f && abs(width - rect.width()) < 1.5f) return child
+      val inside = rect.centerX() in left..(left + width) && rect.centerY() in top..(top + height)
+      if (inside && width <= rect.width() + 1.5f && width * height < fallbackArea) {
+        fallback = child
+        fallbackArea = width * height
+      }
     }
-    return null
+    return fallback
   }
 
   private fun resetChild(child: View) {
@@ -200,9 +214,15 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
   }
 
   // How far the finger is past the pressed glass along one axis, signed, in points, eased in and out with the press.
+  // How much of a drag's pull is still on: the press, but not past rest. Let go, the press's spring swings below rest and
+  // back; the pull goes with it to rest and stops there, as iOS 27.2's glass does (a dragged button let go dips 30% of
+  // its stretch past rest, where the pull swinging too made it 44%).
+  private val pullShare: Float
+    get() = press.coerceAtLeast(0f)
+
   private fun pullOf(follow: Float, low: Float, high: Float): Float {
     val past = if (follow < low) follow - low else if (follow > high) follow - high else 0f
-    return past.coerceIn(-PULL_REACH, PULL_REACH) * press
+    return past.coerceIn(-PULL_REACH, PULL_REACH) * pullShare
   }
 
   protected val shapePullX: Float
@@ -215,13 +235,13 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
   private val pullX: Float
     get() =
       if (pressGrow <= 0f || pressesShapes || pressesSolid) 0f
-      else if (pressPull != null) (glowFollowX - downX).coerceIn(-PULL_REACH, PULL_REACH) * press
+      else if (pressPull != null) (glowFollowX - downX).coerceIn(-PULL_REACH, PULL_REACH) * pullShare
       else pullOf(glowFollowX, 0f, width / density)
 
   private val pullY: Float
     get() =
       if (pressGrow <= 0f || pressesShapes || pressesSolid) 0f
-      else if (pressPull != null) (glowFollowY - downY).coerceIn(-PULL_REACH, PULL_REACH) * press
+      else if (pressPull != null) (glowFollowY - downY).coerceIn(-PULL_REACH, PULL_REACH) * pullShare
       else pullOf(glowFollowY, 0f, height / density)
 
   private val shapeHalf: Float
@@ -235,7 +255,7 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
 
   protected fun shapeLight(follow: Float, center: Float): Float {
     val half = shapeHalf
-    return if (half <= 0f) center else center + half * kotlin.math.tanh((follow - center) / half) * LIGHT_FOLLOW
+    return if (half <= 0f) center else center + half * kotlin.math.tanh((follow - center) / half) * pressFollow
   }
 
   // Along a capsule holding several buttons, the light is on the one pressed, as iOS 27's is, not near the middle, which
@@ -269,7 +289,7 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
   protected fun lightOf(follow: Float, extent: Float): Float {
     val half = max(width, height) * 0.5f / density
     val center = extent * 0.5f / density
-    return if (half <= 0f) center else center + half * kotlin.math.tanh((follow - center) / half) * LIGHT_FOLLOW
+    return if (half <= 0f) center else center + half * kotlin.math.tanh((follow - center) / half) * pressFollow
   }
 
   private fun leanOf(offset: Float, half: Float): Float =

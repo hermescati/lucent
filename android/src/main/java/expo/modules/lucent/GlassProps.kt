@@ -208,6 +208,8 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
   var pressSpring: FloatArray? = null
   var pressLean = 1f
   var pressPull: FloatArray? = null
+  // How far the press's light follows the finger from the glass's middle: 0.35 as the bar buttons, 1 as a Button's.
+  var pressFollow = LIGHT_FOLLOW
 
   protected val density = resources.displayMetrics.density
 

@@ -103,6 +103,10 @@ class LucentModule : Module() {
       Events("onReady")
     }
 
+    View(SidewaysTouchView::class) {
+      Name("LucentSidewaysTouchView")
+    }
+
     View(WindowKeyboardView::class) {
       Name("LucentWindowKeyboardView")
       Events("onKeyboard")
@@ -307,6 +311,7 @@ class LucentModule : Module() {
       Prop("pressGlowSpread") { view: GlassView, value: Float? -> view.pressGlowSpread = value ?: 0f }
       Prop("pressSpring") { view: GlassView, value: FloatArray? -> view.pressSpring = value?.takeIf { it.size >= 4 } }
       Prop("pressLean") { view: GlassView, value: Float? -> view.pressLean = value ?: 1f }
+      Prop("pressFollow") { view: GlassView, value: Float? -> view.pressFollow = value ?: LIGHT_FOLLOW }
       Prop("pressPull") { view: GlassView, value: FloatArray? -> view.pressPull = value?.takeIf { it.size >= 2 } }
       Prop("pressShapes") { view: GlassView, value: FloatArray? -> view.pressShapes = value }
 

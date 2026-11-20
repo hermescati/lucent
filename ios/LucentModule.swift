@@ -24,6 +24,9 @@ public class LucentModule: Module {
       }.runOnQueue(.main)
     }
 
+    // Holds a sideways drag that starts on a control for it, not the stack's swipe back: `SidewaysTouchView`.
+    View(SidewaysTouchView.self) {}
+
     // Named after its class on iOS: `NavigationItemView`.
     View(NavigationItemView.self) {
       Prop("largeTitleInline") { (view: NavigationItemView, value: Bool?) in view.largeTitleInline = value ?? false }
