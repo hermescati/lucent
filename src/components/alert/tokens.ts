@@ -21,8 +21,9 @@ export const alert = {
   // Dark, the preferred button's accent is lifted this much a channel, as iOS's fills are.
   preferredLift: 28,
   button: { gap: 8, labelWeight: '600' as const, paddingX: 16 },
-  // A prompt's fields sit where the buttons would, 20 above them; each row is a 48 capsule, two share a rounded group.
-  field: { height: 48, groupRadius: 26, toButtons: 20, paddingX: 16, size: 17 },
+  // A prompt's fields sit where the buttons would, 20 above them; each row is a 48 capsule, two share a rounded group
+  // (24, round as the capsules' ends). Only the card has Apple's continuous corner; these trace as circles on iOS 27.2.
+  field: { height: 48, groupRadius: 24, toButtons: 20, paddingX: 16, size: 17 },
   // Larger text (iOS 27.2, Large through the third accessibility size; smaller sizes draw as Large, larger as the
   // third). Measured from the card's top: the title's baseline, its baseline to the message's, the message's (or a
   // lone title's) to the buttons, and the buttons' height. The spacing grows faster than the text. At the accessibility
@@ -44,6 +45,9 @@ export const alert = {
   // While a button is held the card lightens, as if 3.5% white were over it (+5 over black light, +7 dark, +5 dark
   // over white), with Reduce Motion too.
   cardLift: 0.035,
+  // And brightest where the finger went down: a glow ≈+8 levels at its centre over the lift (+10–11 under the finger,
+  // +4–5 at the card's far edges, iOS 27.2).
+  glow: 0.065,
   saturation: { light: 1, dark: 1.3 },
   // Motion, fitted to iOS 27.2 recordings at 60fps: one critically damped spring, ω 23 (the sheet's is 21), its first
   // frame already a frame in. Appearing, the card from 1.19 times and opacity 0 (0.045, 0.17, 0.31, 0.45… a frame) and
@@ -59,9 +63,21 @@ export const alert = {
     pressTime: 130,
     // The pressed fill's share of the press reached: full at ≈0.77 of it (≈70ms).
     pressLift: 1.3,
-    // The whole card while a finger that pressed a button is down: 320 → 325.3 wide over ≈130ms, close to linearly, in
-    // both schemes; dragged off the button it stays grown till the finger lifts.
-    cardGrow: 0.017,
+    // The whole card while a finger is down on it: 320 → 324.7 wide (peaking at 325.2 on the way), and back through 319.4
+    // when it lifts, on a spring of damping 0.6 at ω 19 each way, in both schemes; dragged off a button it stays grown
+    // till the finger lifts.
+    cardGrow: 0.0147,
+    holdRate: 19,
+    holdDamping: 0.6,
+    // Dragged, from where the finger went down, the card stretches along the drag and narrows across it as much, by
+    // this much a length of itself dragged, and moves after it this far a point, without letting up (iOS 27.2: 430
+    // down, 152 → 156 tall and back to 320 wide, 2.3 lower; 318 across, 325 → 326.6 wide, 1.6 over). No lean: pressed
+    // off its centre, it grows evenly.
+    pull: { stretch: 0.005, shift: 0.005 },
+    // The touch's glow: how far it reaches, and how far the finger travels before it's gone (iOS's fades as a drag
+    // goes, the card staying lightened).
+    glowRadius: 160,
+    glowTravel: 120,
     // With a prompt, the card moves above the keyboard with it: the system's keyboard slide, 285ms (InsetsController's
     // ANIMATION_DURATION_SYNC_IME_MS; the emulator's keyboard edge follows it), when the window isn't told.
     keyboard: 285,

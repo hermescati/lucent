@@ -1,6 +1,6 @@
 # Theming
 
-`LucentProvider` sets the colour scheme, accent colour and glass opacity for the whole app. It's optional: without it, Lucent follows the system scheme and uses system blue.
+`LucentProvider` sets the colour scheme, accent colour and glass opacity for the whole app. It's optional: without it, Lucent follows the system scheme and uses system blue. On Android it also hosts Lucent's [alert](components/alert.md): without it, `Alert.alert` falls back to Android's own dialog.
 
 > Try it: in the [playground](../example), open the **Settings** tab.
 

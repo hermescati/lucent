@@ -22,6 +22,8 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
   protected var glowLevel = 0f
   private var touchX = 0f
   private var touchY = 0f
+  private var downX = 0f
+  private var downY = 0f
   protected var glowFollowX = 0f
   protected var glowFollowY = 0f
   private var lastFrame = 0L
@@ -54,6 +56,8 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
         touchY = event.y / density
         glowFollowX = touchX
         glowFollowY = touchY
+        downX = touchX
+        downY = touchY
         pressTarget = 1f
         invalidate()
         return true
@@ -92,8 +96,9 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
     }
     val dt = if (elapsed > IDLE_GAP) FRAME_STEP else elapsed.coerceAtMost(MAX_STEP)
     val pressing = pressTarget > 0.5f
-    val omega = if (pressing) PRESS_IN_OMEGA else PRESS_OUT_OMEGA
-    val damping = if (pressing) PRESS_IN_DAMPING else PRESS_OUT_DAMPING
+    val spring = pressSpring
+    val omega = if (spring != null) spring[if (pressing) 0 else 2] else if (pressing) PRESS_IN_OMEGA else PRESS_OUT_OMEGA
+    val damping = if (spring != null) spring[if (pressing) 1 else 3] else if (pressing) PRESS_IN_DAMPING else PRESS_OUT_DAMPING
     val steps = kotlin.math.ceil(dt / SUB_STEP).toInt().coerceAtLeast(1)
     val h = dt / steps
     repeat(steps) {
@@ -206,11 +211,18 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
   protected val shapePullY: Float
     get() = if (pressedShape < 0 || pressesSolid) 0f else pullOf(glowFollowY, pressedRect.top, pressedRect.bottom)
 
+  // With pressPull, from where the finger went down; otherwise past the glass's edge.
   private val pullX: Float
-    get() = if (pressGrow > 0f && !pressesShapes && !pressesSolid) pullOf(glowFollowX, 0f, width / density) else 0f
+    get() =
+      if (pressGrow <= 0f || pressesShapes || pressesSolid) 0f
+      else if (pressPull != null) (glowFollowX - downX).coerceIn(-PULL_REACH, PULL_REACH) * press
+      else pullOf(glowFollowX, 0f, width / density)
 
   private val pullY: Float
-    get() = if (pressGrow > 0f && !pressesShapes && !pressesSolid) pullOf(glowFollowY, 0f, height / density) else 0f
+    get() =
+      if (pressGrow <= 0f || pressesShapes || pressesSolid) 0f
+      else if (pressPull != null) (glowFollowY - downY).coerceIn(-PULL_REACH, PULL_REACH) * press
+      else pullOf(glowFollowY, 0f, height / density)
 
   private val shapeHalf: Float
     get() = max(pressedRect.width(), pressedRect.height()) * 0.5f
@@ -263,49 +275,52 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
   private fun leanOf(offset: Float, half: Float): Float =
     if (half <= 0f) 0f else kotlin.math.tanh(offset / half) * press
 
+  private fun plainLean(offset: Float): Float {
+    if (pressGrow <= 0f || pressesShapes || pressesSolid || pressLean == 0f) return 0f
+    return leanOf(offset, max(width, height) * 0.5f / density) * pressLean
+  }
+
   private val leanX: Float
-    get() = if (pressGrow > 0f && !pressesShapes && !pressesSolid) leanOf(glowFollowX - width * 0.5f / density, max(width, height) * 0.5f / density) else 0f
+    get() = plainLean(glowFollowX - width * 0.5f / density)
 
   private val leanY: Float
-    get() = if (pressGrow > 0f && !pressesShapes && !pressesSolid) leanOf(glowFollowY - height * 0.5f / density, max(width, height) * 0.5f / density) else 0f
+    get() = plainLean(glowFollowY - height * 0.5f / density)
 
-  protected fun applyPress(canvas: Canvas) {
+  // Plain pressable glass's press: [x, y] moved, [x, y] scaled about its centre.
+  private val pressMove = FloatArray(4)
+
+  private fun pressMove(): Boolean {
     val scale = currentScale
     val lx = leanX
     val ly = leanY
     val px = pullX
     val py = pullY
-    if (lx != 0f || ly != 0f || px != 0f || py != 0f) {
-      canvas.translate((lx * PRESS_LEAN + px * PULL_SHIFT) * density, (ly * PRESS_LEAN + py * PULL_SHIFT) * density)
-    }
-    if (scale != 1f || lx != 0f || ly != 0f || px != 0f || py != 0f) {
-      val pull = PULL_STRETCH * (kotlin.math.abs(px) - kotlin.math.abs(py))
-      canvas.scale(
-        scale * (1f + PRESS_STRETCH * kotlin.math.abs(lx) - PRESS_STRETCH * kotlin.math.abs(ly)) * (1f + pull),
-        scale * (1f + PRESS_STRETCH * kotlin.math.abs(ly) - PRESS_STRETCH * kotlin.math.abs(lx)) * (1f - pull),
-        width * 0.5f,
-        height * 0.5f,
-      )
-    }
+    if (scale == 1f && lx == 0f && ly == 0f && px == 0f && py == 0f) return false
+    val pulled = pressPull
+    val shift = pulled?.get(1) ?: PULL_SHIFT
+    // Along the drag it grows and across it narrows as much: per point past the edge, or per its own length dragged.
+    val pull =
+      if (pulled != null) {
+        val w = width / density
+        val h = height / density
+        pulled[0] * ((if (w > 0f) abs(px) / w else 0f) - (if (h > 0f) abs(py) / h else 0f))
+      } else PULL_STRETCH * (abs(px) - abs(py))
+    pressMove[0] = (lx * PRESS_LEAN + px * shift) * density
+    pressMove[1] = (ly * PRESS_LEAN + py * shift) * density
+    pressMove[2] = scale * (1f + PRESS_STRETCH * abs(lx) - PRESS_STRETCH * abs(ly)) * (1f + pull)
+    pressMove[3] = scale * (1f + PRESS_STRETCH * abs(ly) - PRESS_STRETCH * abs(lx)) * (1f - pull)
+    return true
+  }
+
+  protected fun applyPress(canvas: Canvas) {
+    if (!pressMove()) return
+    canvas.translate(pressMove[0], pressMove[1])
+    canvas.scale(pressMove[2], pressMove[3], width * 0.5f, height * 0.5f)
   }
 
   protected fun applyPress(matrix: Matrix) {
-    val scale = currentScale
-    val lx = leanX
-    val ly = leanY
-    val px = pullX
-    val py = pullY
-    if (lx != 0f || ly != 0f || px != 0f || py != 0f) {
-      matrix.preTranslate((lx * PRESS_LEAN + px * PULL_SHIFT) * density, (ly * PRESS_LEAN + py * PULL_SHIFT) * density)
-    }
-    if (scale != 1f || lx != 0f || ly != 0f || px != 0f || py != 0f) {
-      val pull = PULL_STRETCH * (kotlin.math.abs(px) - kotlin.math.abs(py))
-      matrix.preScale(
-        scale * (1f + PRESS_STRETCH * kotlin.math.abs(lx) - PRESS_STRETCH * kotlin.math.abs(ly)) * (1f + pull),
-        scale * (1f + PRESS_STRETCH * kotlin.math.abs(ly) - PRESS_STRETCH * kotlin.math.abs(lx)) * (1f - pull),
-        width * 0.5f,
-        height * 0.5f,
-      )
-    }
+    if (!pressMove()) return
+    matrix.preTranslate(pressMove[0], pressMove[1])
+    matrix.preScale(pressMove[2], pressMove[3], width * 0.5f, height * 0.5f)
   }
 }

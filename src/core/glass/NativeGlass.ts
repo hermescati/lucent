@@ -172,6 +172,11 @@ export interface NativeGlassViewProps extends ViewProps {
   pressGlow?: number;
   pressGlowSpread?: number;
   pressShapes?: number[];
+  // Per surface: the press spring [in ω, in damping, out ω, out damping], how much it leans toward the finger (1, or 0),
+  // and a pull from where the finger went down [stretch per its own length dragged, shift per point].
+  pressSpring?: number[];
+  pressLean?: number;
+  pressPull?: number[];
 }
 
 interface NativeGlassBlurProps extends ViewProps {

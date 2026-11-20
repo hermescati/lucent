@@ -201,6 +201,13 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
   var pressGlow = 0f
   var pressGlowSpread = 0f
   var pressShapes: FloatArray? = null
+  // Per surface (unset, the bar buttons' measured values): the press spring [in ω, in damping, out ω, out damping]; how
+  // much the press leans and stretches toward where the finger is on it (1 as the buttons, 0 as an alert's card); and a
+  // pull from where the finger went down rather than past the glass's edge [stretch per its own length dragged, shift
+  // per point], as an alert's card follows a finger dragged across and off it.
+  var pressSpring: FloatArray? = null
+  var pressLean = 1f
+  var pressPull: FloatArray? = null
 
   protected val density = resources.displayMetrics.density
 

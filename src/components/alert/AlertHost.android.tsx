@@ -10,6 +10,7 @@ import {
   processColor,
   useWindowDimensions,
   type AlertButton,
+  type GestureResponderEvent,
   type KeyboardTypeOptions,
   type TextInputInstance,
   type ViewProps,
@@ -20,6 +21,7 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -224,13 +226,34 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
   const reduceMotion = useReducedMotion();
   const appear = useSharedValue(0);
   const leave = useSharedValue(0);
-  // While a finger that pressed a button is down, the whole card grows and lightens, as iOS's does: close to linearly,
-  // over ≈130ms each way, the lightening full within a third of it. It follows the touch, not the button: dragged off,
-  // the card stays so until the finger lifts. With Reduce Motion it only lightens; drawn solid, neither.
+  // While a finger is down on the card, a button or not, the whole card grows and lightens, as iOS's does: on iOS's
+  // bouncy spring each way (overshooting a tenth and settling), the lightening full within a third of it, brightest in a
+  // glow where the finger went down, which fades as the finger travels. It follows the touch: dragged off a button, the
+  // card stays so until the finger lifts. The growing, and the card stretching after a dragged finger, are the glass's
+  // own press (pressGrow, pressPull) on the same spring; the lightening is drawn here. With Reduce Motion it only
+  // lightens; drawn solid, neither.
   const held = useSharedValue(0);
+  const glowX = useSharedValue(0);
+  const glowY = useSharedValue(0);
+  const glowLeft = useSharedValue(1);
+  const touchStart = useRef({ x: 0, y: 0 });
   const hold = (on: boolean) => {
     if (solid) return;
-    held.set(withTiming(on ? 1 : 0, { duration: motion.pressTime, easing: Easing.linear, ...always }));
+    // A spring, as iOS's: from wherever the card is, keeping its speed when the finger lifts mid-bounce.
+    held.set(withSpring(on ? 1 : 0, holdSpring));
+  };
+  const touchDown = (event: GestureResponderEvent) => {
+    const { pageX, pageY } = event.nativeEvent;
+    touchStart.current = { x: pageX, y: pageY };
+    glowX.set(pageX - (cardFrame?.x ?? 0));
+    glowY.set(pageY - (cardFrame?.y ?? 0));
+    glowLeft.set(1);
+    hold(true);
+  };
+  const touchMove = (event: GestureResponderEvent) => {
+    const { pageX, pageY } = event.nativeEvent;
+    const travel = Math.hypot(pageX - touchStart.current.x, pageY - touchStart.current.y);
+    glowLeft.set(Math.max(0, 1 - travel / motion.glowTravel));
   };
   const started = ready && measured;
   useEffect(() => {
@@ -263,6 +286,10 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
     );
   };
   const liftStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, held.get() * 3) }));
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, held.get() * 3) * glowLeft.get(),
+    transform: [{ translateX: glowX.get() - motion.glowRadius }, { translateY: glowY.get() - motion.glowRadius }],
+  }));
   const dimStyle = useAnimatedStyle(() => ({ opacity: appear.get() * (1 - leave.get()) }));
   const cardStyle = useAnimatedStyle(() => {
     const shown = appear.get();
@@ -270,9 +297,7 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
       opacity: shown * (1 - leave.get()),
       transform: [
         {
-          scale:
-            (reduceMotion ? 1 : 1 + (motion.fromScale - 1) * (1 - shown)) *
-            (1 + (reduceMotion ? 0 : motion.cardGrow) * held.get()),
+          scale: reduceMotion ? 1 : 1 + (motion.fromScale - 1) * (1 - shown),
         },
       ],
     };
@@ -331,6 +356,8 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
                 const { x, y, width: w, height: h } = event.nativeEvent.layout;
                 setCardFrame({ x, y: y + centreShift, width: w, height: h });
               }}
+              onTouchStart={touchDown}
+              onTouchMove={touchMove}
               onTouchEnd={() => hold(false)}
               onTouchCancel={() => hold(false)}>
               <NativeGlassView
@@ -348,9 +375,21 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
                 levelLean={0}
                 tint={tintAt(colors.tint, theme.glassOpacity)}
                 cornerRadius={alert.radius}
+                // Apple's continuous corner, as UIKit's alert card has.
+                continuous={1}
+                // Pressed, the glass's own press: grown evenly, not leaning toward the finger, and stretched after it
+                // as it's dragged, on iOS's alert spring.
+                interactive={!solid && !reduceMotion}
+                pressGrow={motion.cardGrow * Math.max(width, cardFrame?.height ?? 0)}
+                pressLean={0}
+                pressPull={[motion.pull.stretch, motion.pull.shift]}
+                pressSpring={[motion.holdRate, motion.holdDamping, motion.holdRate, motion.holdDamping]}
                 accessibilityViewIsModal
                 style={[styles.card, { width }]}>
-                <Animated.View pointerEvents="none" style={[styles.lift, liftStyle]} />
+                <View pointerEvents="none" style={styles.liftClip}>
+                  <Animated.View style={[styles.lift, liftStyle]} />
+                  <Animated.View style={[styles.glow, glowStyle]} />
+                </View>
                 {title !== undefined || message !== undefined ? (
                   <View
                     style={{
@@ -435,7 +474,6 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
                       pressedFill={button.isPreferred || solid ? 1 : pressedColor ? 0 : colors.pressedFill}
                       pressedColor={button.isPreferred ? undefined : pressedColor}
                       highlight={solid ? solidColors.pressed : button.isPreferred ? colors.pressed : undefined}
-                      onTouch={() => hold(true)}
                       type={type}
                       color={
                         button.isPreferred
@@ -485,12 +523,22 @@ const alertSpring = (x: number) => {
 
 const always = { reduceMotion: ReduceMotion.Never };
 
+// The card's press: iOS 27.2's spring, damping 0.6 at ω 19 (fitted to the press and the release within 0.14pt), as
+// physics so it's interrupted from where it is, at the speed it's moving.
+const holdSpring = {
+  mass: 1,
+  stiffness: alert.motion.holdRate * alert.motion.holdRate,
+  damping: 2 * alert.motion.holdDamping * alert.motion.holdRate,
+  overshootClamping: false,
+  ...always,
+};
+
 // Android's keyboard: the system's insets curve (InsetsController's SYNC_IME_INTERPOLATOR), as the IME slides.
 const keyboardCurve = Easing.bezier(0.2, 0, 0, 1);
 
 /**
  * A button as iOS 27.2's is pressed: its fill fades toward the card (to `pressedFill` of itself) within ≈70ms, and
- * the whole card starts to grow (`onTouch`); the button itself keeps its size. Off it again, the fill settles back.
+ * the whole card grows with any touch on it; the button itself keeps its size. Off it again, the fill settles back.
  * Drawn solid, it shades instead, as One UI's surfaces do (`highlight`). The preferred button, not measured pressed,
  * lightens instead.
  */
@@ -502,7 +550,6 @@ const AlertButtonView = ({
   pressedColor,
   highlight,
   color,
-  onTouch,
   onPress,
   type,
 }: {
@@ -513,7 +560,6 @@ const AlertButtonView = ({
   pressedColor?: string;
   highlight?: string;
   color: string;
-  onTouch: () => void;
   onPress: () => void;
   type: AlertType;
 }) => {
@@ -530,13 +576,11 @@ const AlertButtonView = ({
       accessibilityRole="button"
       // iOS's alert buttons make no sound (Android's click also held this emulator's display for ≈470ms).
       android_disableSound
-      onPressIn={() => {
-        to(1);
-        onTouch();
-      }}
+      onPressIn={() => to(1)}
       onPressOut={() => to(0)}
       onPress={onPress}
       style={[styles.button, { height: type.buttonHeight }, stacked ? null : styles.half]}>
+      {/* Round ends, not continuous: iOS 27.2's alert buttons trace as semicircles. */}
       {pressedColor ? (
         <View
           pointerEvents="none"
@@ -605,14 +649,33 @@ const Field = ({
 
 const styles = StyleSheet.create({
   // Over the card, under what's on it: the lightening while it's held.
-  lift: {
+  liftClip: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
     borderRadius: alert.radius,
+    overflow: 'hidden',
+  },
+  lift: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: `rgba(255, 255, 255, ${alert.cardLift})`,
+  },
+  // Soft and round, its centre ≈+8 levels over the lift, half that ≈70 out, gone by its radius.
+  glow: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: alert.motion.glowRadius * 2,
+    height: alert.motion.glowRadius * 2,
+    backgroundImage: `radial-gradient(circle closest-side, rgba(255, 255, 255, ${alert.glow}) 0%, rgba(255, 255, 255, ${
+      alert.glow * 0.6
+    }) 30%, rgba(255, 255, 255, ${alert.glow * 0.2}) 60%, rgba(255, 255, 255, 0) 100%)`,
   },
   none: { position: 'absolute', width: 0, height: 0 },
   centre: { position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center', justifyContent: 'center' },

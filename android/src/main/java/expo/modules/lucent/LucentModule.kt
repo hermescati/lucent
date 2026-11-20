@@ -305,6 +305,9 @@ class LucentModule : Module() {
       Prop("pressGrow") { view: GlassView, value: Float? -> view.pressGrow = value ?: 0f }
       Prop("pressGlow") { view: GlassView, value: Float? -> view.pressGlow = value ?: 0f }
       Prop("pressGlowSpread") { view: GlassView, value: Float? -> view.pressGlowSpread = value ?: 0f }
+      Prop("pressSpring") { view: GlassView, value: FloatArray? -> view.pressSpring = value?.takeIf { it.size >= 4 } }
+      Prop("pressLean") { view: GlassView, value: Float? -> view.pressLean = value ?: 1f }
+      Prop("pressPull") { view: GlassView, value: FloatArray? -> view.pressPull = value?.takeIf { it.size >= 2 } }
       Prop("pressShapes") { view: GlassView, value: FloatArray? -> view.pressShapes = value }
 
       OnViewDidUpdateProps { view: GlassView ->
