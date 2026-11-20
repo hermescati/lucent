@@ -1,13 +1,24 @@
 import type { ButtonSize, ButtonVariant } from './types';
 
-// iOS 26's controlSize metrics, measured on the simulator: capsule height, label, side padding, icon-only circle.
+// iOS 26's controlSize metrics, measured on the simulator: capsule height, label, side padding, icon-only circle, and
+// `roundedRectangle`'s corner when no radius is given (iOS 27.2: 5 small and mini, 7 regular, 9 large and extra large,
+// continuous).
 export const buttonMetrics: Record<
   Exclude<ButtonSize, 'mini' | 'extraLarge'>,
-  { height: number; circle: number; padding: number; fontSize: number; lineHeight: number; icon: number; gap: number }
+  {
+    height: number;
+    circle: number;
+    padding: number;
+    fontSize: number;
+    lineHeight: number;
+    icon: number;
+    gap: number;
+    corner: number;
+  }
 > = {
-  small: { height: 28, circle: 25, padding: 11, fontSize: 15, lineHeight: 20, icon: 18, gap: 9 },
-  regular: { height: 34, circle: 31, padding: 14, fontSize: 17, lineHeight: 22, icon: 21, gap: 9 },
-  large: { height: 50, circle: 47, padding: 22, fontSize: 17, lineHeight: 22, icon: 21, gap: 9 },
+  small: { height: 28, circle: 27, padding: 11, fontSize: 15, lineHeight: 20, icon: 18, gap: 9, corner: 5 },
+  regular: { height: 34, circle: 33, padding: 14, fontSize: 17, lineHeight: 22, icon: 21, gap: 9, corner: 7 },
+  large: { height: 50, circle: 49, padding: 22, fontSize: 17, lineHeight: 22, icon: 21, gap: 9, corner: 9 },
 };
 
 /**
@@ -44,14 +55,18 @@ export const buttonPressed: Record<ButtonVariant, { light: PressedLook; dark: Pr
 export const buttonGlassPress = { clear: 0.22, prominent: 0.33, spread: 54, follow: 1 } as const;
 
 /**
- * Disabled, measured on iOS 27.2 light over the grouped page (242): prominent glass turns grey glass (223, label 142),
- * clear glass keeps its look with a grey label (170 over 248), the filled styles grey (222, label 186: buttonDisabled).
- * The labels are the ink at these alphas; dark mode not measured yet (the same alphas of the light ink).
+ * Disabled, measured on iOS 27.2 over the grouped page (242 light, black dark). Prominent glass turns grey glass (light
+ * 216, label 140; dark 51, label 103); clear glass keeps its look with a grey label (light 167 over 243, dark 83 over
+ * 31); the filled styles grey (light 222, label 186; dark 38, label 82: the theme's buttonDisabled). The glass and
+ * borderless labels are the scheme's grey ink (60,60,67 light, 235,235,245 dark) at these alphas: borderless 188 light,
+ * 70 dark. A plain (text) button's label is its text colour at half (121 light, 128 dark).
  */
 export const buttonDisabled = {
-  prominentTint: { light: '#DCDCE0', dark: '#3A3A3D' },
-  glassLabel: 0.41,
-  prominentLabel: 0.5,
+  prominentTint: { light: '#DCDCE0', dark: '#333333' },
+  glassLabel: { light: 0.41, dark: 0.25 },
+  prominentLabel: { light: 0.5, dark: 0.28 },
+  borderlessLabel: 0.3,
+  plainLabel: 0.5,
 } as const;
 
 /**
@@ -61,6 +76,8 @@ export const buttonDisabled = {
 export const buttonSpinner = { size: 20 } as const;
 
 export const buttonMotion = {
-  pressIn: 60,
-  pressOut: 220,
+  // iOS 27.2 (large filled and bordered, recorded): the held look is on within a frame of the touch, and fades back over
+  // 400ms easing out once it lifts (half gone at 120ms, 90% at 270ms).
+  pressIn: 0,
+  pressOut: 400,
 } as const;

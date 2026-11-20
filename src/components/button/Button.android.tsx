@@ -1,14 +1,14 @@
 import { requireNativeView } from 'expo';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, type ViewProps } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
 import { ButtonColorContext } from './context';
 import { buttonDisabled, buttonGlassPress, buttonMetrics, buttonMotion, buttonPressed, buttonSpinner } from './tokens';
 import type { ButtonProps } from './types';
 import { NativeGlassView } from '../../core/glass/NativeGlass';
-import { continuousCapsule } from '../../core/glass/continuous';
+import { continuousCapsule, continuousRect } from '../../core/glass/continuous';
 import { useGlassMaterial } from '../../core/glass/material';
 import { glassPress } from '../../core/glass/presets';
 import { MaterialSymbol } from '../../core/icons/MaterialSymbol';
@@ -27,6 +27,8 @@ export const Button = ({
   variant = 'filled',
   icon,
   size = 'regular',
+  shape = 'automatic',
+  cornerRadius,
   loading = false,
   role = 'default',
   tintColor,
@@ -39,13 +41,18 @@ export const Button = ({
   style,
 }: ButtonProps) => {
   const { color, scheme } = useLucentTheme(tintColor);
-  // Until the redo measures them, mini and extra large draw as small and large.
+  // Mini and extra large draw as small and large, as iOS 27.2's do.
   const metrics = buttonMetrics[size === 'mini' ? 'small' : size === 'extraLarge' ? 'large' : size];
   const destructive = role === 'destructive';
   // Full width: the button fills what it's given, as \`buttonSizing(.flexible)\` on iOS.
   const flat = StyleSheet.flatten(style) ?? {};
   const full = flat.width === '100%' || flat.alignSelf === 'stretch';
-  const iconOnly = !label && !children && !!icon?.md;
+  // `close` and `confirm` with nothing in them are SwiftUI's role-only buttons: "Close" and "Done" in the button's style,
+  // as iOS 27.2 draws them outside a toolbar.
+  const bare = !label && !children && !icon?.md;
+  const title = label ?? (bare && role === 'close' ? 'Close' : bare && role === 'confirm' ? 'Done' : undefined);
+  const md = icon?.md;
+  const iconOnly = !title && !children && !!md;
   const glass = variant === 'glass' || variant === 'glassProminent';
   const accent = destructive ? color.buttonDestructive : color.tint;
   const material = useGlassMaterial('regular');
@@ -71,13 +78,19 @@ export const Button = ({
       : variant === 'outlined'
         ? color.buttonFill
         : undefined;
-  // Disabled glass keeps its glass with a grey label (greyer on prominent glass, which turns grey), as on iOS.
+  // Disabled: glass keeps its glass with a grey label (greyer on prominent glass, which turns grey), borderless a grey
+  // label and plain its text colour at half, as on iOS; the filled styles turn grey (the theme's buttonDisabled).
+  const greyInk = scheme === 'dark' ? 'rgba(235, 235, 245,' : 'rgba(60, 60, 67,';
   const disabledInk =
-    variant === 'glass' || variant === 'glassProminent'
-      ? `${scheme === 'dark' ? 'rgba(235, 235, 245,' : 'rgba(60, 60, 67,'} ${
-          variant === 'glass' ? buttonDisabled.glassLabel : buttonDisabled.prominentLabel
-        })`
-      : color.buttonDisabled;
+    variant === 'glass'
+      ? `${greyInk} ${buttonDisabled.glassLabel[scheme]})`
+      : variant === 'glassProminent'
+        ? `${greyInk} ${buttonDisabled.prominentLabel[scheme]})`
+        : variant === 'borderless'
+          ? `${greyInk} ${buttonDisabled.borderlessLabel})`
+          : variant === 'text'
+            ? `${scheme === 'dark' ? 'rgba(255, 255, 255,' : 'rgba(0, 0, 0,'} ${buttonDisabled.plainLabel})`
+            : color.buttonDisabled;
   const ink = disabled
     ? disabledInk
     : variant === 'filled' || variant === 'glassProminent'
@@ -94,21 +107,33 @@ export const Button = ({
   const labelStyle = useAnimatedStyle(() => ({ opacity: 1 - pressed.get() * (1 - look.label) }));
   // White mixed into the label: the label again in white over it, at that share.
   const liftStyle = useAnimatedStyle(() => ({ opacity: pressed.get() * look.labelLift }));
-  const pressTo = (value: number, duration: number) => pressed.set(withTiming(value, { duration }));
+  const pressTo = (value: number, duration: number) =>
+    pressed.set(duration > 0 ? withTiming(value, { duration, easing: Easing.out(Easing.quad) }) : value);
 
-  const height = iconOnly ? metrics.circle : metrics.height;
-  // iOS's plain buttons hug their label, as tall as its line; the others are capsules, or circles around a lone icon.
-  const shape =
-    variant === 'text' || variant === 'borderless'
-      ? null
-      : {
-          height,
-          // Until it's measured; then the continuous outline below draws it.
-          borderRadius: height / 2,
-          ...(iconOnly ? { width: metrics.circle } : { paddingHorizontal: metrics.padding }),
-        };
+  // SwiftUI's border shapes: automatic is a capsule, or a circle around a lone icon. A circle is as wide as it's tall,
+  // and cuts a label off at its edge as iOS's does; a rounded rectangle takes the size's corner unless given one.
+  const kind = shape === 'automatic' ? (iconOnly ? 'circle' : 'capsule') : shape;
+  const height = iconOnly && kind === 'circle' ? metrics.circle : metrics.height;
+  const corner = kind === 'roundedRectangle' ? Math.min(cornerRadius ?? metrics.corner, height / 2) : height / 2;
+  // iOS's plain buttons hug their label, as tall as its line; the others take the shape.
+  const plain = variant === 'text' || variant === 'borderless';
+  const shapeStyle = plain
+    ? null
+    : {
+        height,
+        // Until it's laid out; then the continuous outline below draws it.
+        borderRadius: corner,
+        ...(kind === 'circle'
+          ? { width: height, overflow: 'hidden' as const }
+          : { paddingHorizontal: metrics.padding }),
+      };
 
-  const outline = shape && body.width > 0 ? continuousCapsule(body.width, body.height) : null;
+  const outline =
+    shapeStyle && body.width > 0
+      ? kind === 'roundedRectangle'
+        ? continuousRect(body.width, body.height, corner)
+        : continuousCapsule(body.width, body.height)
+      : null;
 
   const textStyle = [styles.label, { fontSize: metrics.fontSize, lineHeight: metrics.lineHeight }];
   // Custom content reads the label colour from `useButtonColor()`; bare text gets it directly.
@@ -128,14 +153,14 @@ export const Button = ({
         {/* Loading, the spinner takes the icon's place in the label's colour, as UIKit's system button's does. */}
         {loading ? (
           <Spinner size={buttonSpinner.size} color={ink} />
-        ) : icon?.md ? (
-          <MaterialSymbol name={icon.md} size={metrics.icon} tintColor={ink} />
+        ) : md ? (
+          <MaterialSymbol name={md} size={metrics.icon} tintColor={ink} />
         ) : null}
-        {label ? (
+        {title ? (
           <Text
             numberOfLines={1}
-            style={[textStyle, { color: ink }, icon?.md || loading ? { marginLeft: metrics.gap } : null]}>
-            {label}
+            style={[textStyle, { color: ink }, md || loading ? { marginLeft: metrics.gap } : null]}>
+            {title}
           </Text>
         ) : null}
       </>
@@ -149,14 +174,14 @@ export const Button = ({
       onPressIn={() => pressTo(1, buttonMotion.pressIn)}
       onPressOut={() => pressTo(0, buttonMotion.pressOut)}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled }}
       testID={testID}
       onLayout={(event) => {
         const { width: w, height: h } = event.nativeEvent.layout;
         setBody({ width: w, height: h });
       }}
-      style={[styles.body, shape, full ? styles.grow : null, fill && !outline ? { backgroundColor: fill } : null]}>
+      style={[styles.body, shapeStyle, full ? styles.grow : null, fill && !outline ? { backgroundColor: fill } : null]}>
       {outline && fill ? (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, fillStyle]}>
           <Svg width={body.width} height={body.height}>
@@ -164,7 +189,7 @@ export const Button = ({
           </Svg>
         </Animated.View>
       ) : null}
-      {wash > 0 && shape ? (
+      {wash > 0 && shapeStyle ? (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, washStyle]}>
           {outline ? (
             <Svg width={body.width} height={body.height}>
@@ -180,7 +205,7 @@ export const Button = ({
           style={[
             StyleSheet.absoluteFill,
             styles.body,
-            shape ? { paddingHorizontal: iconOnly ? 0 : metrics.padding } : null,
+            shapeStyle && kind !== 'circle' ? { paddingHorizontal: metrics.padding } : null,
             liftStyle,
           ]}>
           {contentIn('#FFFFFF')}
@@ -198,7 +223,7 @@ export const Button = ({
           {...material}
           lift
           style={full ? styles.grow : undefined}
-          cornerRadius={height / 2}
+          cornerRadius={corner}
           continuous={1}
           glassTint={
             variant !== 'glassProminent' ? undefined : disabled ? buttonDisabled.prominentTint[scheme] : accent

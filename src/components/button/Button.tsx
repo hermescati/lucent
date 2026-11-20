@@ -62,13 +62,21 @@ export const Button = ({
 }: ButtonProps) => {
   const shown = isLiquidGlassAvailable() ? variant : (fallbacks[variant] ?? variant);
   const destructive = role === 'destructive';
-  const iconOnly = !label && !children && !!icon?.sf;
+  // `close` and `confirm` with nothing in them are SwiftUI's role-only buttons, which outside a toolbar are words in the
+  // button's style: "Close" and "Done" (iOS 27.2; an X and a checkmark only with an icon-only label style). @expo/ui
+  // reaches the close one through SwiftUI's role-only init when it's given no label; it has no confirm role, so that
+  // one is SwiftUI's word for it.
+  const bare = !label && !children && !icon?.sf;
+  const title = label ?? (bare && role === 'close' ? 'Close' : bare && role === 'confirm' ? 'Done' : undefined);
+  const sf = icon?.sf;
+  const iconOnly = !title && !children && !!sf;
   // Full width, as `buttonSizing(.flexible)`: the label takes all the room the button's given.
   const flat = StyleSheet.flatten(style) ?? {};
   const full = flat.width === '100%' || flat.alignSelf === 'stretch';
   const widen = full ? [frame({ maxWidth: 100000 })] : undefined;
   // The label as SwiftUI's would be, drawn by Lucent when it must be changed: widened, or loading.
   const ownLabel = !children && (full || loading);
+  const roleOnly = bare && role === 'close' && !ownLabel;
   // Loading, as UIKit's system button (`showsActivityIndicator`) and the HIG's iOS buttons: a spinner where the icon was,
   // the label kept, in the label's colour, at the regular size whatever the button's (about 20pt in UIKit's at every
   // size, iOS 27.2).
@@ -84,26 +92,26 @@ export const Button = ({
           : color.text;
   const spinner = <ProgressView modifiers={[controlSize('regular'), tint(spinnerInk)]} />;
   const labelView = loading ? (
-    label ? (
-      <Label title={label} icon={spinner} modifiers={widen} />
+    title ? (
+      <Label title={title} icon={spinner} modifiers={widen} />
     ) : (
       spinner
     )
-  ) : icon?.sf && label ? (
-    <Label title={label} systemImage={icon.sf} modifiers={widen} />
-  ) : icon?.sf ? (
-    <Image systemName={icon.sf} modifiers={widen} />
+  ) : sf && title ? (
+    <Label title={title} systemImage={sf} modifiers={widen} />
+  ) : sf ? (
+    <Image systemName={sf} modifiers={widen} />
   ) : (
-    <Text modifiers={widen}>{label ?? ''}</Text>
+    <Text modifiers={widen}>{title ?? ''}</Text>
   );
 
   return (
     <SidewaysTouch style={style}>
       <Host matchContents={full ? { vertical: true } : true}>
         <SwiftUIButton
-          label={children || ownLabel ? undefined : (label ?? accessibilityLabel ?? '')}
-          systemImage={children || ownLabel ? undefined : icon?.sf}
-          // @expo/ui has no confirm role yet; the redo gives it one.
+          label={children || ownLabel || roleOnly ? undefined : (title ?? accessibilityLabel ?? '')}
+          systemImage={children || ownLabel ? undefined : sf}
+          // @expo/ui has no confirm role: the confirm button is drawn as SwiftUI draws it, without the role.
           role={role === 'default' || role === 'confirm' ? undefined : role}
           // Loading ignores presses, keeping its look.
           onPress={loading ? undefined : onPress}
