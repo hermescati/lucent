@@ -8,6 +8,10 @@ alert on both platforms and React Native's docs apply.
 - **Android:** Lucent's recreation, measured against iOS 27.2 on the iPhone 18 Pro Max simulator: a liquid glass card
   in a window above the app, sheets included, moved by one spring on the UI thread.
 
+<p align="center">
+  <img src="../media/alert.webp" width="360" alt="Lucent's alert on Android over a night street photo: it appears over the dimmed page as a frosted glass card, is pressed and dragged down and sideways so it grows and stretches after the finger, closes with Cancel, then opens again and closes with OK" />
+</p>
+
 > Try it: in the [playground](../../example), open **Components → Alerts**. Every argument below has a row there, with
 > what to show behind the alert, and the page shows the code for what you set.
 
