@@ -1,7 +1,14 @@
 import { requireNativeView } from 'expo';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, type ViewProps } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
 import { ButtonColorContext } from './context';
@@ -60,6 +67,8 @@ export const Button = ({
   // 0.45pt; a semicircle misses by 1.8), which borderRadius can't draw.
   const [body, setBody] = useState({ width: 0, height: 0 });
   const pressed = useSharedValue(0);
+  // With Reduce Motion on, iOS 27.2's glass button still lights under the finger but neither grows nor stretches.
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     onAppear?.();
@@ -108,7 +117,12 @@ export const Button = ({
   // White mixed into the label: the label again in white over it, at that share.
   const liftStyle = useAnimatedStyle(() => ({ opacity: pressed.get() * look.labelLift }));
   const pressTo = (value: number, duration: number) =>
-    pressed.set(duration > 0 ? withTiming(value, { duration, easing: Easing.out(Easing.quad) }) : value);
+    pressed.set(
+      duration > 0
+        ? // A fade, not movement: it stays with Reduce Motion on.
+          withTiming(value, { duration, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.Never })
+        : value,
+    );
 
   // SwiftUI's border shapes: automatic is a capsule, or a circle around a lone icon. A circle is as wide as it's tall,
   // and cuts a label off at its edge as iOS's does; a rounded rectangle takes the size's corner unless given one.
@@ -229,7 +243,7 @@ export const Button = ({
             variant !== 'glassProminent' ? undefined : disabled ? buttonDisabled.prominentTint[scheme] : accent
           }
           interactive={!disabled}
-          pressGrow={glassPress.grow}
+          pressGrow={reduceMotion ? 0 : glassPress.grow}
           pressGlow={variant === 'glassProminent' ? buttonGlassPress.prominent : buttonGlassPress.clear}
           pressGlowSpread={buttonGlassPress.spread}
           pressFollow={buttonGlassPress.follow}>
