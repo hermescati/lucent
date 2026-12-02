@@ -135,7 +135,9 @@ export const ListScroll = ({
   useAnimatedReaction(
     () => finger.get() >= 0,
     (dragging, before) => {
-      if (dragging !== before) scheduleOnRN(scrolling.setActive, dragging);
+      // Not at the first run (before is null): the callback starts off, and turning it off before Reanimated has
+      // registered it on the UI thread throws in a debug build.
+      if (dragging !== before && (dragging || before)) scheduleOnRN(scrolling.setActive, dragging);
     },
   );
   // The list's index: its sections' labels where they sit in the content, in order down it.
