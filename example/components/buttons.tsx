@@ -43,7 +43,7 @@ export const buttonSettings = {
       { key: 'icon-text', label: 'Icon and label' },
       { key: 'icon', label: 'Icon only' },
       { key: 'long', label: 'Long label' },
-      { key: 'none', label: 'Nothing (for close)' },
+      { key: 'none', label: 'Nothing' },
     ],
   },
   shape: {
@@ -89,13 +89,28 @@ export const buttonSettings = {
 export type ButtonSettingKey = keyof typeof buttonSettings;
 export type ButtonParams = { [K in ButtonSettingKey]: string };
 
+/**
+ * The values a setting offers with the others as they are: a button with nothing in it only for the close and confirm
+ * roles, which SwiftUI fills with its own words ("Close", "Done"); with any other role it's an empty capsule.
+ */
+export const buttonValuesFor = (key: ButtonSettingKey, params: ButtonParams) =>
+  (buttonSettings[key].values as readonly { key: string; label: string }[]).filter(
+    (value) => key !== 'content' || value.key !== 'none' || params.role === 'close' || params.role === 'confirm',
+  );
+
+/** The settings with a value the others no longer allow set back to the first. */
+export const settleButtonParams = (params: ButtonParams): ButtonParams =>
+  buttonValuesFor('content', params).some((value) => value.key === params.content)
+    ? params
+    : { ...params, content: buttonSettings.content.values[0].key };
+
 export const defaultButtonParams = Object.fromEntries(
   Object.entries(buttonSettings).map(([key, setting]) => [key, setting.values[0].key]),
 ) as ButtonParams;
 
 const labels: Record<string, string | undefined> = {
   text: 'Continue',
-  'icon-text': 'Share',
+  'icon-text': 'Add',
   icon: undefined,
   long: 'Continue to Checkout and Payment',
   none: undefined,
@@ -107,9 +122,9 @@ export const buttonPropsOf = (params: ButtonParams): Omit<ButtonProps, 'onPress'
   const label = labels[params.content];
   if (label) props.label = label;
   if (params.content === 'icon' || params.content === 'icon-text') {
-    props.icon = { sf: 'square.and.arrow.up', md: 'share' };
+    props.icon = { sf: 'plus', md: 'add' };
   }
-  if (params.content === 'icon') props.accessibilityLabel = 'Share';
+  if (params.content === 'icon') props.accessibilityLabel = 'Add';
   if (params.variant !== 'filled') props.variant = params.variant as ButtonProps['variant'];
   if (params.role !== 'default') props.role = params.role as ButtonProps['role'];
   if (params.size !== 'regular') props.size = params.size as ButtonProps['size'];
@@ -126,7 +141,7 @@ export const buttonPropsOf = (params: ButtonParams): Omit<ButtonProps, 'onPress'
   return props;
 };
 
-// A value as an app writes it: `{ sf: 'square.and.arrow.up', md: 'share' }`.
+// A value as an app writes it: `{ sf: 'plus', md: 'add' }`.
 const literal = (value: unknown): string =>
   value !== null && typeof value === 'object'
     ? `{ ${Object.entries(value)

@@ -9,6 +9,8 @@ import {
   buttonCode,
   buttonPropsOf,
   buttonSettings,
+  buttonValuesFor,
+  settleButtonParams,
   defaultButtonParams,
   type ButtonParams,
   type ButtonSettingKey,
@@ -32,7 +34,7 @@ const about =
 const prose =
   'Glass is mostly what’s behind it. This paragraph runs under the button so its edges, its blur and its label can be read against text, as iOS’s buttons often sit over a list or an article. ';
 
-type Link = Partial<ButtonParams> & { behind?: string; glass?: string; fallback?: GlassFallback; swipeBack?: string };
+type Link = Partial<ButtonParams> & { behind?: string; glass?: string; fallback?: GlassFallback };
 
 // A link can set any setting and what's behind (for measuring). Each link, the first or one sent while the page is open,
 // opens the page afresh with what it names.
@@ -44,10 +46,12 @@ export default function ButtonsScreen() {
 const ButtonsPage = ({ link }: { link: Link }) => {
   const palette = usePalette();
   const headerHeight = useHeaderHeight();
-  const [params, setParams] = useState<ButtonParams>(() => ({
-    ...defaultButtonParams,
-    ...Object.fromEntries(Object.entries(link).filter(([key]) => key in buttonSettings)),
-  }));
+  const [params, setParams] = useState<ButtonParams>(() =>
+    settleButtonParams({
+      ...defaultButtonParams,
+      ...Object.fromEntries(Object.entries(link).filter(([key]) => key in buttonSettings)),
+    }),
+  );
   const [behind, setBehind] = useState(() =>
     Math.max(
       0,
@@ -55,7 +59,6 @@ const ButtonsPage = ({ link }: { link: Link }) => {
     ),
   );
   const [presses, setPresses] = useState(0);
-  const [swipeBack, setSwipeBack] = useState(link.swipeBack !== 'off');
   // `glass` sets the playground's glass level (0 Clear, 0.5 Default, 1 Tinted) and `fallback` the glass fallback.
   const { set } = useSettings();
   useEffect(() => {
@@ -66,9 +69,9 @@ const ButtonsPage = ({ link }: { link: Link }) => {
   const shown = behinds[behind].key;
   const cycle = (key: ButtonSettingKey) =>
     setParams((now) => {
-      const values = buttonSettings[key].values as readonly { key: string }[];
+      const values = buttonValuesFor(key, now);
       const at = values.findIndex((value) => value.key === now[key]);
-      return { ...now, [key]: values[(at + 1) % values.length].key };
+      return settleButtonParams({ ...now, [key]: values[(at + 1) % values.length].key });
     });
   const labelOf = (key: ButtonSettingKey) =>
     (buttonSettings[key].values as readonly { key: string; label: string }[]).find((value) => value.key === params[key])
@@ -77,8 +80,7 @@ const ButtonsPage = ({ link }: { link: Link }) => {
     // The button stays in view over the settings. iOS's list starts below it; Android's leaves room for the header
     // wherever it is, so it starts that much higher and scrolls under the button.
     <View style={[styles.page, ios && { paddingTop: headerHeight }]}>
-      {/* With the swipe back on, a sideways drag from the button goes back, as on iOS; off, it's the button's to stretch. */}
-      <Stack.Screen options={{ title: 'Buttons', headerLargeTitle: false, gestureEnabled: swipeBack }} />
+      <Stack.Screen options={{ title: 'Buttons', headerLargeTitle: false }} />
       <View
         style={[
           styles.stage,
@@ -103,9 +105,6 @@ const ButtonsPage = ({ link }: { link: Link }) => {
             <ListItem detail={presses === 0 ? '—' : `${presses}`}>Presses</ListItem>
             <ListItem detail={behinds[behind].label} onPress={() => setBehind((at) => (at + 1) % behinds.length)}>
               Behind the button
-            </ListItem>
-            <ListItem detail={swipeBack ? 'On' : 'Off'} onPress={() => setSwipeBack((on) => !on)}>
-              Swipe back
             </ListItem>
           </FieldGroup.Section>
           <FieldGroup.Section title="Button">
