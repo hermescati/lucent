@@ -1,12 +1,16 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useContext, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { StyleSheet } from 'react-native';
 import Animated, {
   makeMutable,
+  measure,
   scrollTo,
+  useAnimatedRef,
   useAnimatedScrollHandler,
   type AnimatedRef,
   type SharedValue,
 } from 'react-native-reanimated';
+
 
 import { createLucentContext } from '../../theme/context';
 
@@ -62,6 +66,8 @@ interface HeaderScroll {
   lift: SharedValue<number>;
   // The header sits over the content rather than above it, so scroll views inset themselves by its height.
   transparent: boolean;
+  // The screen's content, which a scroll view measures itself against to tell whether it reaches under the bar.
+  screenRef: AnimatedRef<Animated.View>;
   // How far a bottom toolbar reaches up from the screen's bottom edge, or 0 without one.
   toolbar: number;
   // The large title's block, which a scroll mustn't stop inside, or 0 without a large title that collapses.
@@ -102,6 +108,7 @@ export const HeaderScrollProvider = ({
     },
     [routeKey],
   );
+  const screenRef = useAnimatedRef<Animated.View>();
   // The same object while nothing in it changes: the navigator re-renders this on every options change, and a new
   // value would re-render the screen, whose Stack.Screen would set its options again, round and round.
   const value = useMemo(
@@ -110,13 +117,20 @@ export const HeaderScrollProvider = ({
       lift: searchLift(routeKey),
       reach: contentReach(routeKey),
       transparent,
+      screenRef,
       toolbar,
       snap,
       start,
     }),
-    [routeKey, transparent, toolbar, snap, start],
+    [routeKey, transparent, screenRef, toolbar, snap, start],
   );
-  return <HeaderScrollContext.Provider value={value}>{children}</HeaderScrollContext.Provider>;
+  return (
+    <HeaderScrollContext.Provider value={value}>
+      <Animated.View ref={screenRef} collapsable={false} style={styles.screen}>
+        {children}
+      </Animated.View>
+    </HeaderScrollContext.Provider>
+  );
 };
 
 // A release slower than this (pixels per millisecond) has no fling to follow, so the snap happens on release.
@@ -133,6 +147,18 @@ export const useHeaderScroll = (scrollRef?: AnimatedRef<Animated.ScrollView>) =>
   const scroll = useContext(HeaderScrollContext);
   const offset = scroll?.offset;
   const snap = scroll?.snap ?? 0;
+  const screenRef = scroll?.screenRef;
+  // Where the bar ends, from the screen's top: under a transparent bar the screen starts at the top of the window.
+  const barBottom = useHeaderInset();
+  // A scroll view that starts at or below the bar never takes content under it, so its scrolling neither brings in the
+  // scroll edge nor collapses the title: iOS 26 draws the edge where a scroll view meets the bar.
+  const belowBar = () => {
+    'worklet';
+    if (!scrollRef || !screenRef) return false;
+    const view = measure(scrollRef);
+    const screen = measure(screenRef);
+    return !!view && !!screen && view.pageY - screen.pageY >= barBottom - 0.5;
+  };
   const settle = (y: number, room: number) => {
     'worklet';
     if (!scrollRef || snap <= 0 || y <= 0 || y >= snap) return;
@@ -142,7 +168,7 @@ export const useHeaderScroll = (scrollRef?: AnimatedRef<Animated.ScrollView>) =>
   };
   return useAnimatedScrollHandler({
     onScroll: (event) => {
-      offset?.set(event.contentOffset.y);
+      offset?.set(belowBar() ? 0 : event.contentOffset.y);
     },
     onEndDrag: (event) => {
       if (Math.abs(event.velocity?.y ?? 0) > flingVelocity) return;
@@ -184,3 +210,7 @@ export const useContentReach = (): SharedValue<number> | undefined => useContext
 
 /** How far a scroll view's content has to end up from the bottom to clear a Lucent bottom toolbar, as iOS insets it. */
 export const useToolbarInset = (): number => useContext(HeaderScrollContext)?.toolbar ?? 0;
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+});
