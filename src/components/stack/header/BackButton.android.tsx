@@ -189,7 +189,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: barItem.fontSize,
     lineHeight: barItem.lineHeight,
-    fontWeight: barItem.labelWeight,
     includeFontPadding: false,
   },
 });

@@ -10,7 +10,15 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { I18nManager, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import {
+  I18nManager,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -50,7 +58,7 @@ import type { ListItemProps, SwipeAction } from './types';
 import { continuousRect } from '../../core/glass/continuous';
 import { MaterialSymbol } from '../../core/icons/MaterialSymbol';
 import { ScreenOverlayContext } from '../../core/overlay';
-import { useLucentTheme } from '../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
 const { Leading, Trailing, Supporting } = UniversalListItem;
 const mirrored = I18nManager.isRTL;
@@ -375,6 +383,8 @@ const ActionButton = ({
     return { transform: [{ translateX: towardRow * room * armed.get() }] };
   });
   const label = useAnimatedStyle(() => ({ opacity: outermost && !soft ? 1 - armed.get() : 1 }));
+  // Regular, as iOS 27.2 sets a swipe button's words.
+  const labelFont = useFontResolver()(list.swipe.labelSize, '400', useWindowDimensions().fontScale);
   const icon = action.icon?.md ? (
     <MaterialSymbol
       name={action.icon.md}
@@ -383,7 +393,7 @@ const ActionButton = ({
     />
   ) : null;
   const words = (style: object) => (
-    <Text numberOfLines={1} style={[styles.actionLabel, style]}>
+    <Text numberOfLines={1} style={[styles.actionLabel, labelFont, style]}>
       {action.label}
     </Text>
   );
@@ -426,7 +436,7 @@ const ActionButton = ({
           )}
         </Animated.View>
         {look === 'under' ? (
-          <Animated.Text numberOfLines={1} style={[styles.actionLabel, { color: colors.caption }, label]}>
+          <Animated.Text numberOfLines={1} style={[styles.actionLabel, labelFont, { color: colors.caption }, label]}>
             {action.label}
           </Animated.Text>
         ) : null}

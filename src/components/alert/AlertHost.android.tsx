@@ -33,7 +33,8 @@ import { InsideGlassBackdrop } from '../../core/glass/BackdropContext';
 import { NativeGlassBackdrop, NativeGlassView } from '../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../core/glass/material';
 import { bodyType, lineHeightFor, textCategory } from '../../core/textSize';
-import { LucentSchemeOverride, useLucentTheme } from '../../theme/LucentProvider';
+import { LucentSchemeOverride, useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
+import type { LucentFontStyle } from '../../theme/typography';
 
 // The alert's own glass group: in the default one, the app's glass (the tab bar) would take the alert's backdrop as
 // its own and see the alert's dimmed copy of the app.
@@ -163,7 +164,7 @@ const typeAt = (fontScale: number, screenWidth: number) => {
       : Math.min(alert.width, screenWidth - 2 * alert.sideMargin),
   };
 };
-type AlertType = ReturnType<typeof typeAt>;
+type AlertType = ReturnType<typeof typeAt> & { labelFont: LucentFontStyle };
 
 const AlertWindow = ({ request }: { request: AlertRequest }) => {
   const theme = useLucentTheme();
@@ -216,7 +217,16 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
   const material = useGlassMaterial('regular');
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight, fontScale } = useWindowDimensions();
-  const type = typeAt(fontScale, screenWidth);
+  const font = useFontResolver();
+  const sized = typeAt(fontScale, screenWidth);
+  // In the theme's typeface: Inter by default, tracked as SF is at each size.
+  const type = {
+    ...sized,
+    titleFont: font(sized.titleSize, alert.title.weight),
+    messageFont: font(sized.messageSize, alert.message.weight),
+    singleFont: font(sized.titleSize, alert.single.weight),
+    labelFont: font(sized.titleSize, alert.button.labelWeight),
+  };
   const { width } = type;
   const [ready, setReady] = useState(false);
   // Each label's own width, to see whether two fit side by side.
@@ -415,6 +425,7 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
                         textBreakStrategy="simple"
                         style={[
                           styles.single,
+                          type.singleFont,
                           { fontSize: type.titleSize, lineHeight: type.titleLine, color: colors.title },
                         ]}>
                         {title ?? message}
@@ -426,6 +437,7 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
                           textBreakStrategy="simple"
                           style={[
                             styles.title,
+                            type.titleFont,
                             { fontSize: type.titleSize, lineHeight: type.titleLine, color: colors.title },
                           ]}>
                           {title}
@@ -435,6 +447,7 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
                           textBreakStrategy="simple"
                           style={[
                             styles.message,
+                            type.messageFont,
                             {
                               marginTop: type.messageGap,
                               fontSize: type.messageSize,
@@ -520,7 +533,7 @@ const AlertWindow = ({ request }: { request: AlertRequest }) => {
                 key={at}
                 allowFontScaling={false}
                 textBreakStrategy="simple"
-                style={[styles.label, { fontSize: type.titleSize, lineHeight: type.titleLine }]}
+                style={[styles.label, type.labelFont, { fontSize: type.titleSize, lineHeight: type.titleLine }]}
                 onLayout={(event) => {
                   const measuredWidth = event.nativeEvent.layout.width;
                   setLabels((now) => (now[at] === measuredWidth ? now : { ...now, [at]: measuredWidth }));
@@ -625,7 +638,7 @@ const AlertButtonView = ({
         numberOfLines={1}
         allowFontScaling={false}
         textBreakStrategy="simple"
-        style={[styles.label, { fontSize: type.titleSize, lineHeight: type.titleLine, color }]}>
+        style={[styles.label, type.labelFont, { fontSize: type.titleSize, lineHeight: type.titleLine, color }]}>
         {button.text}
       </Text>
     </AnimatedPressable>
@@ -652,24 +665,27 @@ const Field = ({
   fill?: string;
   colors: (typeof alertColors)['light'];
   accent: string;
-}) => (
-  <View style={[styles.field, fill ? { backgroundColor: fill, borderRadius: alert.field.height / 2 } : null]}>
-    <NativeTextInput
-      ref={inputRef}
-      value={value}
-      onChangeText={onChangeText}
-      placeholder={placeholder}
-      placeholderTextColor={colors.placeholder}
-      secureTextEntry={secure}
-      keyboardType={keyboardType}
-      cursorColor={accent}
-      selectionColor={accent}
-      allowFontScaling={false}
-      textBreakStrategy="simple"
-      style={[styles.input, { color: colors.label }]}
-    />
-  </View>
-);
+}) => {
+  const font = useFontResolver()(alert.field.size, '400');
+  return (
+    <View style={[styles.field, fill ? { backgroundColor: fill, borderRadius: alert.field.height / 2 } : null]}>
+      <NativeTextInput
+        ref={inputRef}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.placeholder}
+        secureTextEntry={secure}
+        keyboardType={keyboardType}
+        cursorColor={accent}
+        selectionColor={accent}
+        allowFontScaling={false}
+        textBreakStrategy="simple"
+        style={[styles.input, font, { color: colors.label }]}
+      />
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   // Over the card, under what's on it: the lightening while it's held.
@@ -706,9 +722,9 @@ const styles = StyleSheet.create({
   card: { padding: alert.padding },
   shadow: { borderRadius: alert.radius, boxShadow: alert.shadow },
   // 'left' is the leading edge: React Native swaps it right to left, as UIKit's natural alignment does.
-  title: { fontWeight: alert.title.weight, textAlign: 'left' },
-  message: { fontWeight: alert.message.weight, textAlign: 'left' },
-  single: { fontWeight: alert.single.weight, textAlign: 'center' },
+  title: { textAlign: 'left' },
+  message: { textAlign: 'left' },
+  single: { textAlign: 'center' },
   fields: { borderRadius: alert.field.groupRadius, marginBottom: alert.field.toButtons, overflow: 'hidden' },
   field: { height: alert.field.height, justifyContent: 'center', paddingHorizontal: alert.field.paddingX },
   input: { padding: 0, margin: 0, fontSize: alert.field.size, includeFontPadding: false },
@@ -722,6 +738,6 @@ const styles = StyleSheet.create({
   },
   half: { flex: 1 },
   layer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  label: { fontWeight: alert.button.labelWeight },
+  label: {},
   measure: { position: 'absolute', left: 0, top: 0, opacity: 0, alignItems: 'flex-start' },
 });

@@ -50,7 +50,7 @@ import { SheetScrollContext } from '../../core/sheetScroll';
 import { SheetEntryContext } from '../../core/sheets';
 import { Spinner } from '../../core/spinner';
 import { useTabBarReach } from '../../core/tabs/TabBarReach';
-import { useLucentTheme } from '../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
 /** One of the index's letters: with `indexLens`, dimmed while the finger is on another. */
 const IndexLetter = ({
@@ -70,9 +70,10 @@ const IndexLetter = ({
     if (!touching || picked.get() === at) return { opacity: 1 };
     return { opacity: 1 - (1 - list.indexLens.dim) * Math.min(1, touching.get()) };
   });
+  const indexFont = useFontResolver()(list.index.fontSize, '600');
   // The index keeps its size at any text size, as iOS's does (measured on iOS 27.2: 11pt from Large to AX2).
   return (
-    <Animated.Text allowFontScaling={false} style={[styles.indexLabel, { color }, style]}>
+    <Animated.Text allowFontScaling={false} style={[styles.indexLabel, indexFont, { color }, style]}>
       {label}
     </Animated.Text>
   );
@@ -217,6 +218,7 @@ export const ListScroll = ({
       transform: [{ translateY: fingerAt.get() - lens.size / 2 }, { scale: lens.from + (1 - lens.from) * t }],
     };
   });
+  const lensFont = useFontResolver()(list.indexLens.fontSize, '600');
   const lensLetter = useAnimatedStyle(() => ({
     opacity: Math.min(1, touching.get()) * (0.3 + 0.7 * swap.get()),
     transform: [{ scale: 0.92 + 0.08 * swap.get() }],
@@ -271,7 +273,7 @@ export const ListScroll = ({
                   style={styles.lensGlass}>
                   <Animated.Text
                     allowFontScaling={false}
-                    style={[styles.lensLetter, { color: color.tint }, lensLetter]}>
+                    style={[styles.lensLetter, lensFont, { color: color.tint }, lensLetter]}>
                     {entries[Math.min(readAt, entries.length - 1)]?.[0]}
                   </Animated.Text>
                 </AnimatedNativeGlassView>
@@ -555,7 +557,6 @@ const styles = StyleSheet.create({
   lensLetter: {
     fontSize: list.indexLens.fontSize,
     lineHeight: list.indexLens.lineHeight,
-    fontWeight: '600',
     includeFontPadding: false,
   },
   indexLabel: {
@@ -563,7 +564,6 @@ const styles = StyleSheet.create({
     height: list.index.pitch,
     fontSize: list.index.fontSize,
     lineHeight: list.index.pitch,
-    fontWeight: '600',
     textAlign: 'center',
     includeFontPadding: false,
   },

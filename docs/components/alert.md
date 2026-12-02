@@ -94,8 +94,9 @@ Each `AlertButton`:
   on Android anything moving behind it pauses until the alert closes.
 - **Over a photo**, the vibrant colours use the average colour under the card. iOS works them out pixel by pixel; the
   frosting makes the two look alike.
-- **Text** is Android's system font, about 2–4% narrower than SF, so a long message can break its lines a word
-  differently.
+- **Text** is Inter, Lucent's Android typeface ([Theming](../theming.md#typeface)), tracked as SF is: within about 1.5%
+  of SF's widths (a lone "Cancel" 2.6% wider), so a long message breaks its lines where iOS's does, or rarely a word
+  apart. A `typeface` on `LucentProvider` reaches this alert; iOS's alert keeps the system font.
 - **The prompt's field** uses Android's own cursor and selection handles, not the ones Lucent's `TextInput` draws.
 - **The keyboard:** the card follows it about a frame behind.
 - **More than three buttons** work on Android, as on iOS. React Native's Android dialog shows at most three.

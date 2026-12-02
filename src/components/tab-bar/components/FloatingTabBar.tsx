@@ -18,6 +18,7 @@ import { TabIcon } from './TabIcon';
 import { TabItem } from './TabItem';
 import { AnimatedNativeGlassBlur, AnimatedNativeGlassView, NativeGlassBackdrop } from '../../../core/glass/NativeGlass';
 import { splitGlyph, splitScale } from '../../../core/motion/island';
+import { useFontResolver } from '../../../theme/LucentProvider';
 import { useSolidGlass } from '../../../theme/solid';
 import { glass } from '../../../theme/tokens';
 import {
@@ -49,6 +50,7 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 export const FloatingTabBar = (props: FloatingTabBarProps) => {
   const { badgeColor, badgeTextColor } = props;
   const state = useBarState(props);
+  const labelFont = useFontResolver()(layout.tabLabelSize, '500');
   const search = useSearchMorph(state);
   const {
     backIndex,
@@ -408,7 +410,7 @@ export const FloatingTabBar = (props: FloatingTabBarProps) => {
           {tabs.map((tab) => (
             <Text
               key={tab.name}
-              style={styles.measureLabel}
+              style={[styles.measureLabel, labelFont]}
               numberOfLines={1}
               allowFontScaling={false}
               onTextLayout={(event) => setLabelSize(tab.name, event.nativeEvent.lines[0]?.width ?? 0)}>
@@ -772,6 +774,5 @@ const styles = StyleSheet.create({
   measureLabel: {
     position: 'absolute',
     fontSize: layout.tabLabelSize,
-    fontWeight: '500',
   },
 });

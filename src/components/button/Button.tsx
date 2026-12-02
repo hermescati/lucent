@@ -19,6 +19,7 @@ import type { ReactElement } from 'react';
 import { StyleSheet, type ViewProps } from 'react-native';
 
 import type { ButtonProps, ButtonVariant } from './types';
+import { useTypefaceModifier } from '../../core/iosTypeface';
 import { useLucentTheme } from '../../theme/LucentProvider';
 
 // Holds a sideways drag that starts on the button for it, so the stack's swipe back doesn't take it (SidewaysTouchView).
@@ -81,6 +82,9 @@ export const Button = ({
   // the label kept, in the label's colour, at the regular size whatever the button's (about 20pt in UIKit's at every
   // size, iOS 27.2).
   const { color } = useLucentTheme(tintColor);
+  // LucentProvider's typeface, when it names one: the label at its text style's size, scaling with Dynamic Type.
+  const small = size === 'mini' || size === 'small';
+  const typeface = useTypefaceModifier()(small ? 'subheadline' : 'body', small ? 15 : 17);
   const spinnerInk = disabled
     ? color.buttonDisabled
     : shown === 'filled' || shown === 'glassProminent'
@@ -124,6 +128,7 @@ export const Button = ({
             // buttons turn tinted) and would override the destructive red.
             ...(tintColor && !destructive ? [tint(tintColor)] : []),
             ...(iconOnly ? [labelStyle('iconOnly')] : []),
+            ...(typeface ? [typeface] : []),
             ...(shape !== 'automatic'
               ? [buttonBorderShape(shape, cornerRadius)]
               : iconOnly

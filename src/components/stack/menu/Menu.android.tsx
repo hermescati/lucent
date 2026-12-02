@@ -8,7 +8,17 @@ import {
   type ComponentRef,
   type ReactNode,
 } from 'react';
-import { BackHandler, I18nManager, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  BackHandler,
+  I18nManager,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -26,8 +36,9 @@ import { useBackClaim } from '../../../core/back/claims';
 import { AnimatedNativeGlassView } from '../../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../../core/glass/material';
 import { MaterialSymbol } from '../../../core/icons/MaterialSymbol';
-import { useLucentTheme } from '../../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../../theme/LucentProvider';
 import { createLucentContext } from '../../../theme/context';
+import type { LucentFontStyle } from '../../../theme/typography';
 import { menu, menuColors, menuMotion, menuSolidColors } from '../tokens';
 
 /** A rectangle in the window's coordinates, as `measureInWindow` gives it. */
@@ -110,6 +121,7 @@ const layout = (nodes: MenuNode[], title: string | undefined, submenu?: SubmenuN
 
 interface RowContext {
   colors: Colors;
+  fonts: { label: LucentFontStyle; bold: LucentFontStyle; subtitle: LucentFontStyle; header: LucentFontStyle };
   checks: boolean;
   onAction: (item: MenuActionNode) => void;
   onSubmenu: (item: SubmenuNode, top: number) => void;
@@ -158,11 +170,11 @@ const Row = ({ entry, context }: { entry: Extract<Entry, { kind: 'row' }>; conte
                 right: submenu ? menu.chevron.right + menu.chevron.size : menu.trailing,
               },
             ]}>
-            <Text numberOfLines={1} style={[styles.label, { color }]}>
+            <Text numberOfLines={1} style={[styles.label, context.fonts.label, { color }]}>
               {item.label}
             </Text>
             {item.kind === 'action' && item.subtitle ? (
-              <Text numberOfLines={1} style={[styles.subtitle, { color: colors.secondary }]}>
+              <Text numberOfLines={1} style={[styles.subtitle, context.fonts.subtitle, { color: colors.secondary }]}>
                 {item.subtitle}
               </Text>
             ) : null}
@@ -203,7 +215,7 @@ const Palette = ({ entry, context }: { entry: Extract<Entry, { kind: 'palette' }
           ) : item.image ? (
             <Image source={item.image} style={[styles.image, { tintColor: color }]} />
           ) : (
-            <Text numberOfLines={1} style={[styles.label, { color }]}>
+            <Text numberOfLines={1} style={[styles.label, context.fonts.label, { color }]}>
               {item.label}
             </Text>
           )}
@@ -235,6 +247,7 @@ const Entries = ({ entries, context, onHeader }: { entries: Entry[]; context: Ro
               numberOfLines={1}
               style={[
                 styles.header,
+                context.fonts.header,
                 { top: entry.top + menu.header.top, color: context.colors.secondary },
                 { left: menu.text - (context.checks ? 0 : menu.checkColumn) },
               ]}>
@@ -261,7 +274,7 @@ const Entries = ({ entries, context, onHeader }: { entries: Entry[]; context: Ro
                     right: menu.chevron.right + menu.chevron.size,
                   },
                 ]}>
-                <Text numberOfLines={1} style={[styles.label, styles.bold, { color: context.colors.text }]}>
+                <Text numberOfLines={1} style={[styles.label, context.fonts.bold, { color: context.colors.text }]}>
                   {entry.item.label}
                 </Text>
               </View>
@@ -391,6 +404,14 @@ const OpenMenuView = ({
   onClosed: () => void;
 }) => {
   const { scheme, solid } = useLucentTheme();
+  const font = useFontResolver();
+  const { fontScale } = useWindowDimensions();
+  const fonts = {
+    label: font(menu.fontSize, '400', fontScale),
+    bold: font(menu.fontSize, '600', fontScale),
+    subtitle: font(menu.subtitleSize, '400', fontScale),
+    header: font(menu.header.fontSize, '400', fontScale),
+  };
   const colors = (solid ? menuSolidColors : menuColors)[scheme];
   const progress = useSharedValue(0);
   const subProgress = useSharedValue(0);
@@ -452,6 +473,7 @@ const OpenMenuView = ({
 
   const context: RowContext = {
     colors,
+    fonts,
     checks,
     onAction: (item) => {
       item.onPress?.();
@@ -599,7 +621,6 @@ const styles = StyleSheet.create({
   flipped: { transform: [{ scaleX: -1 }] },
   labels: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' },
   label: { fontSize: menu.fontSize, lineHeight: menu.lineHeight, includeFontPadding: false },
-  bold: { fontWeight: '600' },
   subtitle: { fontSize: menu.subtitleSize, lineHeight: menu.subtitleLineHeight - 2, includeFontPadding: false },
   separator: {
     position: 'absolute',

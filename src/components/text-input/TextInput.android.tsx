@@ -1,3 +1,4 @@
+import { requireNativeModule } from 'expo';
 import { useContext, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   I18nManager,
@@ -16,7 +17,7 @@ import { field, fieldColors } from './tokens';
 import type { TextInputProps } from './types';
 import { FormRowContext } from '../../core/hosted';
 import { bodyType, lineHeightFor, textCategory } from '../../core/textSize';
-import { useLucentTheme } from '../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 import { useHighTextContrast } from '../../theme/solid';
 
 // Right to left, a field's text sits at the right, as iOS 27.2's does (English typed in an Arabic app too); a password
@@ -37,6 +38,20 @@ const alignOf = (align: TextInputProps['textAlign'], secure: boolean) =>
  * it's a form row: the line and 15 above and below, the row's margin, a separator from the text's start. Elsewhere it's
  * the bare text, as SwiftUI's is.
  */
+const native = requireNativeModule<{ glyphInk(fontFamily: string, text: string): number[] }>('Lucent');
+
+// How far the field's own mask advances per character, as a fraction of the size: Android masks with a bullet, whose
+// width is the typeface's (Roboto's a third of the size), measured once per family.
+const advances = new Map<string, number>();
+const bulletAdvance = (family: string | undefined) => {
+  if (!family) return field.dots.nativeAdvance;
+  const known = advances.get(family);
+  if (known !== undefined) return known;
+  const advance = native.glyphInk(family, '\u2022')[2] ?? field.dots.nativeAdvance;
+  advances.set(family, advance);
+  return advance;
+};
+
 export const TextInput = ({
   ref,
   value,
@@ -75,6 +90,9 @@ export const TextInput = ({
   const styled = StyleSheet.flatten(textStyle as TextStyle | undefined);
   const size = styled?.fontSize ?? bodySize;
   const line = styled?.lineHeight ?? (styled?.fontSize !== undefined ? lineHeightFor(styled.fontSize) : bodyLine);
+  // The theme's typeface, at the text style's weight, unless the style names a family of its own.
+  const resolved = useFontResolver()(size, styled?.fontWeight);
+  const font = styled?.fontFamily ? null : resolved;
   const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState(() => (value ? value.get() : (defaultValue ?? '')));
   // A secure field focused again with text in it: the first key typed replaces the text, as iOS's SecureField does.
@@ -114,20 +132,22 @@ export const TextInput = ({
   const mask = masked
     ? {
         color: 'transparent',
-        letterSpacing: dots.pitch * dotScale - dots.nativeAdvance * size,
+        letterSpacing: dots.pitch * dotScale - bulletAdvance(font?.fontFamily) * size,
       }
     : null;
 
   const canEdit = editable ?? !readOnly;
   // Body text's drawn lower to sit where UIKit's does; the cursor stays on the line.
   const dropped = styled?.fontSize === undefined;
+  // Inter sets its baseline lower in a line than Roboto does, so it needs less of the drop.
+  const drop = font?.fontFamily?.startsWith('Lucent-Inter') ? field.baselineDropInter : field.baselineDrop;
   // A secure field's cursor follows the dots Lucent draws; any other's is drawn in the field, from its own layout.
   const applyCaret = useTextCaret(input, {
     color: cursorColor ?? accent,
     handleColor: selectionHandleColor ?? accent,
     lineHeight: line,
     enabled: !secureTextEntry && !caretHidden && canEdit,
-    shiftY: dropped ? -field.baselineDrop : 0,
+    shiftY: dropped ? -drop : 0,
   });
 
   const fieldView = (
@@ -183,10 +203,11 @@ export const TextInput = ({
       style={[
         styles.text,
         { fontSize: size, lineHeight: line, color: colors.text },
+        font,
         reserved !== undefined ? { height: reserved } : null,
         styled,
         mask,
-        dropped ? styles.drop : null,
+        dropped ? { transform: [{ translateY: drop }] } : null,
         row ? null : (style as object),
       ]}
     />
@@ -266,6 +287,5 @@ const styles = StyleSheet.create({
   // No padding of its own: Android's field pads its text, iOS's doesn't.
   text: { padding: 0, margin: 0, includeFontPadding: false },
   // Body text's baseline where UIKit's is (a size of the app's own already sits there); the cursor's placed as iOS's.
-  drop: { transform: [{ translateY: field.baselineDrop }] },
   separator: { position: 'absolute', bottom: 0, end: 0 },
 });

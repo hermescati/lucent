@@ -2,12 +2,12 @@ import { Slider, isLiquidGlassAvailable, setGlassFallback, type GlassFallback } 
 import { Stack } from 'expo-lucent/navigation';
 import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 
-import { accents, useSettings, type Scheme } from '@/components/settings';
+import { accents, serifFamily, useSettings, type Scheme, type TypefaceChoice } from '@/components/settings';
 import { Code, Options, Page, Row, Section, Swatches, prop, usePalette } from '@/components/ui';
 
 export default function SettingsScreen() {
   const palette = usePalette();
-  const { scheme, tint, glassOpacity, glassFallback, set, reset } = useSettings();
+  const { scheme, tint, glassOpacity, typeface, glassFallback, set, reset } = useSettings();
 
   return (
     <Page>
@@ -30,14 +30,30 @@ export default function SettingsScreen() {
         <Row
           label="glassOpacity"
           detail={`${glassOpacity.toFixed(2)}${Platform.OS === 'ios' ? ' · Android only; iOS uses the system setting' : ''}`}
+          stacked>
+          <Slider value={glassOpacity} onValueChange={(next) => set({ glassOpacity: next })} min={0} max={1} />
+        </Row>
+        <Row
+          label="typeface"
+          detail={
+            Platform.OS === 'ios' ? 'Bar titles, toolbar text and tab labels on iOS' : 'Inter by default on Android'
+          }
           stacked
           last>
-          <Slider value={glassOpacity} onValueChange={(next) => set({ glassOpacity: next })} min={0} max={1} />
+          <Options<TypefaceChoice>
+            options={[
+              { label: 'Default', value: 'default' },
+              { label: 'System', value: 'system' },
+              { label: 'Serif', value: 'serif' },
+            ]}
+            value={typeface}
+            onChange={(next) => set({ typeface: next })}
+          />
         </Row>
       </Section>
 
       <Code>
-        {`<LucentProvider${prop('colorScheme', scheme, 'auto')} tintColor="${tint}"${prop('glassOpacity', Number(glassOpacity.toFixed(2)), 0.5)}>
+        {`<LucentProvider${prop('colorScheme', scheme, 'auto')} tintColor="${tint}"${prop('glassOpacity', Number(glassOpacity.toFixed(2)), 0.5)}${typeface === 'default' ? '' : ` typeface="${typeface === 'system' ? 'system' : serifFamily}"`}>
   {children}
 </LucentProvider>`}
       </Code>

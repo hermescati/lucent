@@ -1,6 +1,6 @@
 import { requireNativeView } from 'expo';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, type ViewProps } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, type ViewProps } from 'react-native';
 import { GestureDetector, useManualGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -21,7 +21,7 @@ import { useGlassMaterial } from '../../core/glass/material';
 import { glassPress } from '../../core/glass/presets';
 import { MaterialSymbol } from '../../core/icons/MaterialSymbol';
 import { Spinner } from '../../core/spinner';
-import { useLucentTheme } from '../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
 const onAccent = '#FFFFFF';
 
@@ -49,6 +49,8 @@ export const Button = ({
   style,
 }: ButtonProps) => {
   const { color, scheme } = useLucentTheme(tintColor);
+  const font = useFontResolver();
+  const { fontScale } = useWindowDimensions();
   // Mini and extra large draw as small and large, as iOS 27.2's do.
   const metrics = buttonMetrics[size === 'mini' ? 'small' : size === 'extraLarge' ? 'large' : size];
   const destructive = role === 'destructive';
@@ -176,7 +178,11 @@ export const Button = ({
         : continuousCapsule(body.width, body.height)
       : null;
 
-  const textStyle = [styles.label, { fontSize: metrics.fontSize, lineHeight: metrics.lineHeight }];
+  const textStyle = [
+    styles.label,
+    { fontSize: metrics.fontSize, lineHeight: metrics.lineHeight },
+    font(metrics.fontSize, '400', fontScale),
+  ];
   // Custom content reads the label colour from `useButtonColor()`; bare text gets it directly.
   const contentIn = (ink: string): ReactNode =>
     children != null ? (

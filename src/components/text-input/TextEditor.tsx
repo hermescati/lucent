@@ -17,6 +17,7 @@ import { StyleSheet, type ColorValue, type ViewStyle } from 'react-native';
 
 import type { TextEditorProps } from './types';
 import { SwiftUIHostedContext } from '../../core/hosted';
+import { useTypefaceFamily, useTypefaceModifier } from '../../core/iosTypeface';
 
 interface NativeTextEditorRef {
   setText: (text: string) => Promise<void>;
@@ -89,6 +90,8 @@ export const TextEditor = ({
   textStyle,
 }: TextEditorProps) => {
   const hosted = useContext(SwiftUIHostedContext);
+  const typefaceModifier = useTypefaceModifier();
+  const typefaceFamily = useTypefaceFamily();
   const editor = useRef<NativeTextEditorRef>(null);
   const focusedRef = useRef(false);
   // Read once: the editor takes its starting text on mount, and every edit after from the user or `setText`.
@@ -126,10 +129,20 @@ export const TextEditor = ({
   if (textAlign === 'left') modifiers.push(multilineTextAlignment('leading'));
   else if (textAlign === 'right') modifiers.push(multilineTextAlignment('trailing'));
   else if (textAlign === 'center') modifiers.push(multilineTextAlignment('center'));
+  // LucentProvider's typeface, when it names one: as body text scaling with Dynamic Type, or at the text style's size.
+  const family = typefaceFamily('400')?.fontFamily;
   if (text?.fontSize || text?.fontWeight)
     modifiers.push(
-      font({ size: text.fontSize, weight: text.fontWeight ? weights[String(text.fontWeight)] : undefined }),
+      font({
+        family,
+        size: text.fontSize,
+        weight: text.fontWeight ? weights[String(text.fontWeight)] : undefined,
+      }),
     );
+  else {
+    const typeface = typefaceModifier('body', 17);
+    if (typeface) modifiers.push(typeface);
+  }
   if (text?.color) modifiers.push(foregroundStyle(text.color as string));
 
   const field = (

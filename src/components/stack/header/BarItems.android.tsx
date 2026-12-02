@@ -678,7 +678,7 @@ const ItemButton = ({
       allowFontScaling={false}
       // The toolbar's labels grow with the text; the navigation bar's stay their size, as on iOS 27 (simulator: "Edit"
       // 27pt wide at Large and at XXL, where its title and symbols grow).
-      style={[styles.label, bottom && [type.item, styles.labelBottom], { color: ink }]}>
+      style={[styles.label, bottom ? type.toolbarItem : type.label, { color: ink }]}>
       {item.label}
     </Text>
   );
@@ -1191,10 +1191,8 @@ const styles = StyleSheet.create({
   label: {
     fontSize: barItem.fontSize,
     lineHeight: barItem.lineHeight,
-    fontWeight: barItem.labelWeight,
     includeFontPadding: false,
   },
-  labelBottom: { fontWeight: toolbar.labelWeight },
   badge: {
     position: 'absolute',
     top: badgeMetrics.top,

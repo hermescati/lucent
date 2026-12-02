@@ -122,6 +122,8 @@ always starts a new line.
 
 ### Differences from iOS
 
+- **Text** is Inter, Lucent's Android typeface ([Theming](../theming.md#typeface)), set where UIKit sets SF in the line
+  (the placeholder's capitals level with iOS's, its baseline 0.4pt lower). A `textStyle.fontFamily` replaces it.
 - **Spell-check suggestions** are Android's own popup, a card with a list. iOS shows a one-line capsule under the word.
 - **The edit menu** (Cut, Copy, Paste) is Android's floating toolbar, not iOS's glass capsule.
 - **Scrolling** is Android's: no momentum after a flick, and no rubber band at the ends.

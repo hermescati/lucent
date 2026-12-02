@@ -16,7 +16,7 @@ import { field, fieldColors } from './tokens';
 import type { TextEditorProps } from './types';
 import { FormRowContext } from '../../core/hosted';
 import { bodyType, lineHeightFor, textCategory } from '../../core/textSize';
-import { useLucentTheme } from '../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
 /**
  * SwiftUI's `TextEditor` as iOS 27.2 draws it: a box of body text the size `style` gives it, scrolling inside, its text
@@ -47,6 +47,8 @@ export const TextEditor = ({
   const styled = StyleSheet.flatten(textStyle as TextStyle | undefined);
   const size = styled?.fontSize ?? bodySize;
   const line = styled?.lineHeight ?? (styled?.fontSize !== undefined ? lineHeightFor(styled.fontSize) : bodyLine);
+  const resolved = useFontResolver()(size, styled?.fontWeight);
+  const font = styled?.fontFamily ? null : resolved;
   const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState(() => (value ? value.get() : (defaultValue ?? '')));
   const [focused, setFocused] = useState(false);
@@ -111,6 +113,7 @@ export const TextEditor = ({
       style={[
         styles.text,
         { fontSize: size, lineHeight: line, color: colors.text },
+        font,
         styled,
         row ? null : { backgroundColor: colors.editor },
         box,

@@ -117,8 +117,9 @@ with `@expo/ui`. `tintColor` on the button overrides it for that button only.
 
 ### Differences from iOS
 
-- **Labels** are Android's system font, not SF, so a label's width differs a little from iOS's ("Continue" is about
-  2pt narrower).
+- **Labels** are Inter, not SF ([Theming](../theming.md#typeface)): "Continue" is 67.3pt of ink to iOS's 67.0, and the
+  padding is fitted to Inter's side bearings, so the button is as wide as iOS's within a pixel. An app's own `typeface`
+  keeps that padding, so its button can differ by its own bearings.
 - **A tall icon** keeps the size's height; iOS's button grows with a tall SF Symbol (a regular one is 36.7pt with the
   share symbol, 35.3pt with the trash can).
 - **`role="confirm"`** draws as iOS's does, but `@expo/ui` has no confirm role yet, so on iOS the button doesn't carry

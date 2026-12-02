@@ -1,9 +1,9 @@
 import { SymbolView } from 'expo-symbols';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { contentColors, description as descriptionText, layout, title as titleText } from './tokens';
 import type { ContentUnavailableViewProps } from './types';
-import { useLucentTheme } from '../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
 /** iOS's empty state: a grey symbol, a bold title, a grey description and the actions, centred in the space it fills. */
 export const ContentUnavailableView = ({
@@ -15,6 +15,8 @@ export const ContentUnavailableView = ({
   style,
 }: ContentUnavailableViewProps) => {
   const { scheme } = useLucentTheme();
+  const font = useFontResolver();
+  const { fontScale } = useWindowDimensions();
   const colors = contentColors[scheme];
   return (
     <View testID={testID} style={[styles.fill, !md && styles.lifted, style]}>
@@ -27,12 +29,20 @@ export const ContentUnavailableView = ({
         />
       ) : null}
       {title ? (
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.title, font(titleText.fontSize, '700', fontScale), { color: colors.text }]}>
           {title}
         </Text>
       ) : null}
       {description ? (
-        <Text style={[styles.description, title ? styles.belowTitle : null, { color: colors.secondary }]}>
+        <Text
+          style={[
+            styles.description,
+            font(descriptionText.fontSize, '400', fontScale),
+            title ? styles.belowTitle : null,
+            { color: colors.secondary },
+          ]}>
           {description}
         </Text>
       ) : null}
@@ -55,7 +65,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: titleText.fontSize,
     lineHeight: titleText.lineHeight,
-    fontWeight: '700',
     textAlign: 'center',
     includeFontPadding: false,
   },

@@ -4,6 +4,7 @@ import { Children, cloneElement, createElement, isValidElement, type FC, type Re
 import { SearchHostProvider } from './context/search';
 import { resolveTabIcon } from './helpers/svgIcon';
 import type { LucentNativeTabsProps, LucentNativeTabsTriggerIconProps, LucentNativeTabTriggerProps } from './types';
+import { useTypefaceFamily } from '../../core/iosTypeface';
 import { useLucentTheme } from '../../theme/LucentProvider';
 
 const Trigger = ExpoNativeTabs.Trigger as unknown as Omit<typeof ExpoNativeTabs.Trigger, 'Icon'> &
@@ -40,9 +41,11 @@ const withSearch = (child: React.ReactNode) => {
 const NativeTabsRoot = ({ children, tintColor, ...props }: LucentNativeTabsProps) => {
   // UIKit passes the tab bar's tint down to every screen, so LucentProvider's accent reaches the native controls too.
   const { color } = useLucentTheme();
+  // LucentProvider's typeface, when it names one, on the labels (medium, as iOS 27's): UIKit's own font otherwise.
+  const label = useTypefaceFamily()('500');
   return (
     <SearchHostProvider>
-      <ExpoNativeTabs tintColor={tintColor ?? color.tint} {...props}>
+      <ExpoNativeTabs tintColor={tintColor ?? color.tint} labelStyle={label} {...props}>
         {Children.map(children, withSearch)}
       </ExpoNativeTabs>
     </SearchHostProvider>

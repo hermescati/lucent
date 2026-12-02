@@ -378,7 +378,6 @@ const Caption = ({
 }) => {
   const colors = useListColors();
   const sized = useListType();
-  const type = kind === 'footer' ? list.footer : prominent ? list.prominent : list.header;
   const size = kind === 'footer' ? sized.footer : prominent ? sized.prominent : sized.header;
   if (typeof children !== 'string' && typeof children !== 'number') return <>{children}</>;
   return (
@@ -388,7 +387,6 @@ const Caption = ({
         styles.caption,
         size,
         {
-          fontWeight: type.fontWeight,
           // An increased header is in the primary colour, as SwiftUI's.
           color: prominent ? colors.text : colors.caption,
         },

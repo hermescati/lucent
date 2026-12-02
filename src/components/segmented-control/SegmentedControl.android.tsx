@@ -10,7 +10,7 @@ import { changeEvent, type SegmentedControlProps } from './types';
 import { Lens } from '../../core/lens/Lens';
 import { lensMotion } from '../../core/lens/tokens';
 import { useLens, type LensBounds } from '../../core/lens/useLens';
-import { useLucentTheme } from '../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
 const { height, inset, insetX, grow, label, weight, dragFrom } = segmentedMetrics;
 const thumbHeight = height - inset * 2;
@@ -52,6 +52,7 @@ export const SegmentedControl = ({
   testID,
 }: SegmentedControlProps) => {
   const { color, solid } = useLucentTheme();
+  const font = useFontResolver();
   const knob = tintColor ?? color.segmentedThumb;
   const count = values.length;
   const [selected, setSelected] = useState(selectedIndex);
@@ -238,7 +239,7 @@ export const SegmentedControl = ({
             numberOfLines={1}
             style={[
               styles.label,
-              { color: color.text, fontWeight: index === bold ? weight.selected : weight.normal },
+              { color: color.text, ...font(label.fontSize, index === bold ? weight.selected : weight.normal) },
               index === bold && glowStyle,
             ]}>
             {value}
