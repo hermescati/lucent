@@ -11,7 +11,7 @@ button on both platforms.
   continuous capsules and rounded rectangles, held colours and timing, and real Lucent glass for the glass styles.
 
 <p align="center">
-  <img src="../media/button.webp" width="540" alt="Lucent's button on Android in dark mode over a photo: pressing a glass button, switching to the tinted glass style, adding a share icon and turning it into a circle" />
+  <img src="../media/button.webp" width="540" alt="Lucent's button on Android in dark mode over a photo: a clear glass button held and dragged, growing and leaning after the finger, then switched to prominent glass and pressed, given a plus beside Add, and turned into a circle around the plus alone and pressed" />
 </p>
 
 > Try it: in the [playground](../../example), open **Components → Buttons**. Every prop below has a row there, with
