@@ -244,7 +244,7 @@ export const Button = ({
           }
           interactive={!disabled}
           pressGrow={reduceMotion ? 0 : glassPress.grow}
-          pressGlow={variant === 'glassProminent' ? buttonGlassPress.prominent : buttonGlassPress.clear}
+          pressGlow={variant === 'glassProminent' ? buttonGlassPress.prominent[scheme] : buttonGlassPress.clear}
           pressGlowSpread={buttonGlassPress.spread}
           pressFollow={buttonGlassPress.follow}>
           {pressable}

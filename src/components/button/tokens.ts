@@ -52,7 +52,15 @@ export const buttonPressed: Record<ButtonVariant, { light: PressedLook; dark: Pr
  * Clear glass +22% under the finger, 17% 39pt off, 8% 79pt off (133 → 188 over black); prominent +37–41%, 28%, 10%
  * (9,129,251 → 100,188,254; red 252,53,57 → 254,135,137).
  */
-export const buttonGlassPress = { clear: 0.22, prominent: 0.33, spread: 54, follow: 1 } as const;
+export const buttonGlassPress = {
+  clear: 0.22,
+  // Over a light page iOS lights prominent glass about 0.55 as much (iOS 27.2, regular, held still in the middle over the
+  // grouped page: 5,126,249 → 48,165,253 at the ends and 87,181,252 by the finger, where 0.33 reached 76,198,255 and
+  // 110,217,255).
+  prominent: { light: 0.19, dark: 0.33 },
+  spread: 54,
+  follow: 1,
+} as const;
 
 /**
  * Disabled, measured on iOS 27.2 over the grouped page (242 light, black dark). Prominent glass turns grey glass (light
