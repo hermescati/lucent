@@ -94,7 +94,7 @@ const baseColors: Record<LucentScheme, Omit<LucentColors, Derived>> = {
     sliderThumb: '#FFFFFF',
     sliderShadow: 'rgba(0, 0, 0, 0.13)',
     segmentedTrack: 'rgba(118, 118, 128, 0.24)',
-    segmentedThumb: '#7B7B81',
+    segmentedThumb: 'rgba(235, 235, 245, 0.3)',
     segmentedShadow: 'rgba(0, 0, 0, 0)',
     buttonFill: 'rgba(120, 120, 128, 0.32)',
     buttonDestructive: '#FF4245',

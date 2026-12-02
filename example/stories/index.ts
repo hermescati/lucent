@@ -4,23 +4,13 @@ import contentUnavailable from './content-unavailable';
 import glass from './glass';
 import glassContainer from './glass-container';
 import progressView from './progress-view';
-import segmentedControl from './segmented-control';
 import slider from './slider';
 import stepper from './stepper';
 import switchStory from './switch';
 import type { Group, Story } from './types';
 
 /** Every story, in catalogue order. To add a component, write its story file and list it here. */
-export const stories: Story[] = [
-  glass,
-  glassContainer,
-  switchStory,
-  slider,
-  segmentedControl,
-  progressView,
-  stepper,
-  contentUnavailable,
-];
+export const stories: Story[] = [glass, glassContainer, switchStory, slider, progressView, stepper, contentUnavailable];
 
 export const findStory = (slug: string) => stories.find((story) => story.slug === slug);
 
@@ -67,6 +57,12 @@ const screens: Entry[] = [
     name: 'Buttons',
     summary: 'Button: filled, outlined, text, borderless and glass, with roles, sizes, shapes and loading',
     href: '/components/buttons',
+    group: 'controls',
+  },
+  {
+    name: 'Segmented Controls',
+    summary: 'SegmentedControl: tap or drag the thumb, with sizes, symbols, tint and appearance',
+    href: '/components/segmented-controls',
     group: 'controls',
   },
   {

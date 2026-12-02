@@ -1,2 +1,7 @@
 export { SegmentedControl } from './SegmentedControl';
-export type { SegmentedControlChangeEvent, SegmentedControlProps } from './types';
+export type {
+  SegmentedControlChangeEvent,
+  SegmentedControlIcon,
+  SegmentedControlProps,
+  SegmentedControlSize,
+} from './types';

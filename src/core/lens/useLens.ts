@@ -1,4 +1,13 @@
-import { useFrameCallback, useSharedValue, withDelay, withSpring, type SharedValue } from 'react-native-reanimated';
+import {
+  useFrameCallback,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+  withTiming,
+  type SharedValue,
+  type WithSpringConfig,
+} from 'react-native-reanimated';
 
 import { lensMotion } from './tokens';
 
@@ -41,6 +50,23 @@ export interface LensOptions {
   slideAt?: number;
   landBumpAt?: number;
   liftHaze?: { duration: number; dampingRatio: number };
+  /**
+   * How far past its bounds a held lens follows the finger, in points: it eases toward this much past the end as the
+   * finger goes on (iOS 27.2's segmented control: about 9pt). 0 stops it at the bounds.
+   */
+  pull?: number;
+  /**
+   * How long a landed lens stays glass before it turns solid, in ms. A press within it lifts the glass again from
+   * where it is, with no solid flash between (iOS 27.2's segmented control: about 150ms after the drop). 0 turns it
+   * solid as it lands.
+   */
+  solidDelay?: number;
+  /** With `solidDelay`, how solid the landed lens turns at once (80ms), before the rest after the delay. */
+  solidHold?: number;
+  /** The shrink back to the thumb when a held lens is let go (`release`); `shrink` otherwise. */
+  releaseShrink?: { duration: number; dampingRatio: number };
+  /** The spring a held lens follows the finger on; the shared `lensMotion.springs.follow` otherwise. */
+  follow?: WithSpringConfig;
 }
 
 export interface LensState {
@@ -56,6 +82,8 @@ export interface LensState {
   landSquash: number;
   frostUntil: SharedValue<number>;
   anchor: SharedValue<number>;
+  /** The lens's travel, end to end: drawn solid, the thumb stops at them (there's no glass to pull past them). */
+  bounds: SharedValue<LensBounds>;
   press: (finger: number) => void;
   move: (finger: number) => void;
   release: (target: number) => void;
@@ -122,6 +150,11 @@ export const useLens = (
     slideAt = lensMotion.formedAt,
     landBumpAt,
     liftHaze,
+    pull = 0,
+    solidDelay = 0,
+    solidHold = 0,
+    releaseShrink,
+    follow = lensMotion.springs.follow,
   }: LensOptions = {},
 ): LensState => {
   const x = useSharedValue(initial);
@@ -146,6 +179,7 @@ export const useLens = (
   const trail = useSharedValue(initial);
   const trailVelocity = useSharedValue(0);
   const sliding = useSharedValue(false);
+  const fromRelease = useSharedValue(false);
   const shrinking = useSharedValue(false);
   const landed = useSharedValue(false);
   const heading = useSharedValue(1);
@@ -212,11 +246,16 @@ export const useLens = (
     }
     const { min, max } = bounds.get();
     const offset = grab.get() * Math.exp(-Math.abs(finger - start.get()) / lensMotion.grabFade);
-    x.set(withSpring(clamp(finger + offset, min, max), lensMotion.springs.follow));
+    const want = finger + offset;
+    // Past an end, it eases toward `pull` beyond it rather than stopping there.
+    const past = want < min ? want - min : want > max ? want - max : 0;
+    const eased = pull > 0 && past !== 0 ? Math.sign(past) * pull * (1 - Math.exp(-Math.abs(past) / pull)) : 0;
+    x.set(withSpring(clamp(want, min, max) + eased, follow));
   };
 
   const release = (to: number) => {
     'worklet';
+    fromRelease.set(true);
     held.set(false);
     releasedFor.set(0);
     if (form.get() < slideAt) {
@@ -229,6 +268,7 @@ export const useLens = (
 
   const slide = (to: number, formTo = 1) => {
     'worklet';
+    fromRelease.set(false);
     held.set(false);
     releasedFor.set(0);
     sliding.set(false);
@@ -285,7 +325,7 @@ export const useLens = (
       if (!shrinking.get() && Math.abs(lead.get() - to) < arriveWithin && releasedFor.get() >= holdAfterRelease) {
         shrinking.set(true);
         frostUntil.set(lensMotion.frostUntil);
-        form.set(withSpring(0, shrink));
+        form.set(withSpring(0, fromRelease.get() && releaseShrink ? releaseShrink : shrink));
         if (frostOnArrive) {
           haze.set(withDelay(hazeDelay, withSpring(1, hazeSpring)));
           if (whiten) {
@@ -295,7 +335,14 @@ export const useLens = (
       }
       if (shrinking.get() && !landed.get() && Math.abs(trail.get() - to) < settleWithin && form.get() < solidAt) {
         landed.set(true);
-        solid.set(withSpring(1, solidSpring));
+        solid.set(
+          solidDelay > 0
+            ? withSequence(
+                withTiming(solidHold, { duration: lensMotion.solidHoldIn }),
+                withDelay(solidDelay, withSpring(1, solidSpring)),
+              )
+            : withSpring(1, solidSpring),
+        );
         if (!frostOnArrive) {
           haze.set(0);
         }
@@ -343,7 +390,8 @@ export const useLens = (
     speed.set(speed.get() + (raw - speed.get()) * (1 - Math.exp(-dt * lensMotion.stretch.smoothing)));
     if (brake > 0 && held.get() && !sliding.get()) {
       peak.set(Math.max(peak.get() * Math.exp(-dt / lensMotion.peakFade), speed.get()));
-      if (speed.get() >= lensMotion.stopBelow) {
+      // The raw speed too, so a lens easing back a hair as it settles doesn't turn the squash round.
+      if (speed.get() >= lensMotion.stopBelow && raw >= lensMotion.stopBelow) {
         travel.set(Math.sign(velocity.get()));
       }
       if (before >= lensMotion.stopBelow && speed.get() < lensMotion.stopBelow) {
@@ -398,6 +446,7 @@ export const useLens = (
     landSquash,
     frostUntil,
     anchor,
+    bounds,
     press,
     move,
     release,
