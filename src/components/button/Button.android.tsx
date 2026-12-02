@@ -1,6 +1,7 @@
 import { requireNativeView } from 'expo';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, type ViewProps } from 'react-native';
+import { GestureDetector, useManualGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -116,13 +117,33 @@ export const Button = ({
   const labelStyle = useAnimatedStyle(() => ({ opacity: 1 - pressed.get() * (1 - look.label) }));
   // White mixed into the label: the label again in white over it, at that share.
   const liftStyle = useAnimatedStyle(() => ({ opacity: pressed.get() * look.labelLift }));
-  const pressTo = (value: number, duration: number) =>
+  const pressTo = (value: number, duration: number) => {
+    'worklet';
     pressed.set(
       duration > 0
         ? // A fade, not movement: it stays with Reduce Motion on.
           withTiming(value, { duration, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.Never })
         : value,
     );
+  };
+  // The held look starts as the finger lands and fades as it lifts, on the UI thread, as the glass's own press does:
+  // from the press handlers it waited on the JS thread, and lagged the glass whenever JS was busy. Watched without
+  // taking the touch, so the Pressable keeps the press, its accessibility, and a finger dragged off it (its press-out).
+  const touch = useManualGesture({
+    enabled: !disabled && !hidden,
+    onTouchesDown: () => {
+      'worklet';
+      pressTo(1, buttonMotion.pressIn);
+    },
+    onTouchesUp: () => {
+      'worklet';
+      pressTo(0, buttonMotion.pressOut);
+    },
+    onTouchesCancel: () => {
+      'worklet';
+      pressTo(0, buttonMotion.pressOut);
+    },
+  });
 
   // SwiftUI's border shapes: automatic is a capsule, or a circle around a lone icon. A circle is as wide as it's tall,
   // and cuts a label off at its edge as iOS's does; a rounded rectangle takes the size's corner unless given one.
@@ -130,8 +151,11 @@ export const Button = ({
   const height = iconOnly && kind === 'circle' ? metrics.circle : metrics.height;
   // iOS's padding runs to what's drawn: 14 to an icon, less to a label's text, which has bearings of its own.
   const sidePadding =
-    title && !children && !loading
-      ? { paddingStart: md ? metrics.padding : metrics.textPadding, paddingEnd: metrics.textPadding }
+    title && !children
+      ? {
+          paddingStart: loading ? metrics.padding - buttonSpinner.inset : md ? metrics.padding : metrics.textPadding,
+          paddingEnd: metrics.textPadding,
+        }
       : { paddingHorizontal: metrics.padding };
   const corner = kind === 'roundedRectangle' ? Math.min(cornerRadius ?? metrics.corner, height / 2) : height / 2;
   // iOS's plain buttons hug their label, as tall as its line; the others take the shape.
@@ -180,7 +204,11 @@ export const Button = ({
             style={[
               textStyle,
               { color: ink },
-              loading ? { marginLeft: metrics.gap } : md ? { marginLeft: metrics.iconGap } : null,
+              loading
+                ? { marginLeft: metrics.gap - buttonSpinner.gapLess }
+                : md
+                  ? { marginLeft: metrics.iconGap }
+                  : null,
             ]}>
             {title}
           </Text>
@@ -193,6 +221,8 @@ export const Button = ({
     <Pressable
       onPress={loading ? undefined : onPress}
       disabled={disabled || hidden}
+      // iOS's buttons are silent; Android's click also held the emulator's frames mid-fade.
+      android_disableSound
       onPressIn={() => pressTo(1, buttonMotion.pressIn)}
       onPressOut={() => pressTo(0, buttonMotion.pressOut)}
       accessibilityRole="button"
@@ -255,10 +285,10 @@ export const Button = ({
           pressGlow={variant === 'glassProminent' ? buttonGlassPress.prominent[scheme] : buttonGlassPress.clear}
           pressGlowSpread={buttonGlassPress.spread}
           pressFollow={buttonGlassPress.follow}>
-          {pressable}
+          <GestureDetector gesture={touch}>{pressable}</GestureDetector>
         </NativeGlassView>
       ) : (
-        pressable
+        <GestureDetector gesture={touch}>{pressable}</GestureDetector>
       )}
     </SidewaysTouch>
   );

@@ -120,7 +120,10 @@ export const buttonDisabled = {
  * A loading button, as UIKit's system button draws it (`showsActivityIndicator`, the HIG's iOS buttons): the spinner
  * where the icon was, the label kept, both in the label's colour; the spinner about 20pt at every size (iOS 27.2).
  */
-export const buttonSpinner = { size: 20 } as const;
+// Laid out as iOS 27.2's (regular, measured to what's drawn): 14.7 from the edge to the spinner's drawing, 9.3 from it to
+// the label's and the label's own padding after it, where the icon's 14 and the old 9 left the button 4pt wider. The
+// spinner's drawing sits inside its box, so it starts `inset` closer to the edge than an icon's.
+export const buttonSpinner = { size: 20, inset: 2, gapLess: 0.7 } as const;
 
 export const buttonMotion = {
   // iOS 27.2 (large filled and bordered, recorded): the held look is on within a frame of the touch, and fades back over
