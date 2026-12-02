@@ -11,7 +11,7 @@ with a thumb under the selected one. Same API as
   Lucent glass while it's held and dragged.
 
 <p align="center">
-  <img src="../media/segmented-control.webp" width="540" alt="Lucent's segmented control on Android in dark mode: tapping from Day to Week to Month, then dragging the glass lens back to Day" />
+  <img src="../media/segmented-control.webp" width="540" alt="Lucent's segmented control on Android in dark mode over a photo: tapping from Day to Week to Month, the thumb gliding in glass; pressing Week, its label dimming, and dragging the dim to Day to choose it; then holding the thumb and dragging the glass lens across to Month and a little past the end" />
 </p>
 
 > Try it: in the [playground](../../example), open **Components → Segmented Controls**. Every prop below has a row
