@@ -107,7 +107,8 @@ export const Button = ({
 
   return (
     <SidewaysTouch style={style}>
-      <Host matchContents={full ? { vertical: true } : true}>
+      {/* Full width reaches the button through the wrapper: the host fills it, and SwiftUI the host. */}
+      <Host matchContents={full ? { vertical: true } : true} style={full ? styles.full : undefined}>
         <SwiftUIButton
           label={children || ownLabel || roleOnly ? undefined : (title ?? accessibilityLabel ?? '')}
           systemImage={children || ownLabel ? undefined : sf}
@@ -141,3 +142,7 @@ export const Button = ({
     </SidewaysTouch>
   );
 };
+
+const styles = StyleSheet.create({
+  full: { alignSelf: 'stretch' },
+});

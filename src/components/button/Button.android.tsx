@@ -128,6 +128,11 @@ export const Button = ({
   // and cuts a label off at its edge as iOS's does; a rounded rectangle takes the size's corner unless given one.
   const kind = shape === 'automatic' ? (iconOnly ? 'circle' : 'capsule') : shape;
   const height = iconOnly && kind === 'circle' ? metrics.circle : metrics.height;
+  // iOS's padding runs to what's drawn: 14 to an icon, less to a label's text, which has bearings of its own.
+  const sidePadding =
+    title && !children && !loading
+      ? { paddingStart: md ? metrics.padding : metrics.textPadding, paddingEnd: metrics.textPadding }
+      : { paddingHorizontal: metrics.padding };
   const corner = kind === 'roundedRectangle' ? Math.min(cornerRadius ?? metrics.corner, height / 2) : height / 2;
   // iOS's plain buttons hug their label, as tall as its line; the others take the shape.
   const plain = variant === 'text' || variant === 'borderless';
@@ -137,9 +142,7 @@ export const Button = ({
         height,
         // Until it's laid out; then the continuous outline below draws it.
         borderRadius: corner,
-        ...(kind === 'circle'
-          ? { width: height, overflow: 'hidden' as const }
-          : { paddingHorizontal: metrics.padding }),
+        ...(kind === 'circle' ? { width: height, overflow: 'hidden' as const } : sidePadding),
       };
 
   const outline =
@@ -168,12 +171,17 @@ export const Button = ({
         {loading ? (
           <Spinner size={buttonSpinner.size} color={ink} />
         ) : md ? (
-          <MaterialSymbol name={md} size={metrics.icon} tintColor={ink} />
+          // Laid out by its drawing beside a label, as iOS lays out an SF Symbol: a Material Symbol's box has margins of its own.
+          <MaterialSymbol name={md} size={metrics.icon} tintColor={ink} trim={!!title} />
         ) : null}
         {title ? (
           <Text
             numberOfLines={1}
-            style={[textStyle, { color: ink }, md || loading ? { marginLeft: metrics.gap } : null]}>
+            style={[
+              textStyle,
+              { color: ink },
+              loading ? { marginLeft: metrics.gap } : md ? { marginLeft: metrics.iconGap } : null,
+            ]}>
             {title}
           </Text>
         ) : null}
@@ -219,7 +227,7 @@ export const Button = ({
           style={[
             StyleSheet.absoluteFill,
             styles.body,
-            shapeStyle && kind !== 'circle' ? { paddingHorizontal: metrics.padding } : null,
+            shapeStyle && kind !== 'circle' ? sidePadding : null,
             liftStyle,
           ]}>
           {contentIn('#FFFFFF')}

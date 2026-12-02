@@ -64,6 +64,23 @@ class LucentModule : Module() {
       }
     }
 
+    // Where a glyph drawn in a loaded font starts and ends, as fractions of the font size: [left, right, advance]. iOS
+    // lays an SF Symbol out by its drawing, where a Material Symbol's box has margins of its own that differ per symbol,
+    // so a button measures the drawing to place it as iOS would. Empty if the font isn't loaded.
+    Function("glyphInk") { fontFamily: String, text: String ->
+      val context = appContext.reactContext ?: return@Function emptyList<Double>()
+      val typeface = com.facebook.react.common.assets.ReactFontManager.getInstance()
+        .getTypeface(fontFamily, android.graphics.Typeface.NORMAL, context.assets)
+      val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        this.typeface = typeface
+        textSize = 1000f
+      }
+      val bounds = android.graphics.Rect()
+      paint.getTextBounds(text, 0, text.length, bounds)
+      if (bounds.isEmpty) return@Function emptyList<Double>()
+      listOf(bounds.left / 1000.0, bounds.right / 1000.0, paint.measureText(text) / 1000.0)
+    }
+
     Function("renderVectorIcon") { key: String, viewBox: List<Double>, layers: List<VectorLayer>, size: Double, scale: Double ->
       val cacheDirectory = appContext.cacheDirectory
       VectorIconRenderer.render(cacheDirectory, key, viewBox, layers, size, scale)

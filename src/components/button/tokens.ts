@@ -1,6 +1,10 @@
 import type { ButtonSize, ButtonVariant } from './types';
 
-// iOS 26's controlSize metrics, measured on the simulator: capsule height, label, side padding, icon-only circle, and
+// iOS 26's controlSize metrics, measured on the simulator: capsule height, label, side padding, icon-only circle, the
+// spinner's gap (`gap`). Measured to what's drawn, as the eye sees it (iOS 27.2, regular): 14 from the edge to an icon's
+// drawing (`padding`), 12.3–12.7 to a label's (`textPadding`, less Roboto's own side bearings), and 11.3–11.7 from an
+// icon's drawing to its label's (`iconGap`, less Roboto's bearing); small 11–12, 11.3 and 10.7–11.3; large 21.3–22,
+// 20.7–21.3 and 11.3. And
 // `roundedRectangle`'s corner when no radius is given (iOS 27.2: 5 small and mini, 7 regular, 9 large and extra large,
 // continuous).
 export const buttonMetrics: Record<
@@ -9,16 +13,51 @@ export const buttonMetrics: Record<
     height: number;
     circle: number;
     padding: number;
+    textPadding: number;
     fontSize: number;
     lineHeight: number;
     icon: number;
     gap: number;
+    iconGap: number;
     corner: number;
   }
 > = {
-  small: { height: 28, circle: 27, padding: 11, fontSize: 15, lineHeight: 20, icon: 18, gap: 9, corner: 5 },
-  regular: { height: 34, circle: 33, padding: 14, fontSize: 17, lineHeight: 22, icon: 21, gap: 9, corner: 7 },
-  large: { height: 50, circle: 49, padding: 22, fontSize: 17, lineHeight: 22, icon: 21, gap: 9, corner: 9 },
+  small: {
+    height: 28,
+    circle: 27,
+    padding: 11,
+    textPadding: 10.4,
+    fontSize: 15,
+    lineHeight: 20,
+    icon: 18,
+    gap: 9,
+    iconGap: 9.9,
+    corner: 5,
+  },
+  regular: {
+    height: 34,
+    circle: 33,
+    padding: 14,
+    textPadding: 12.2,
+    fontSize: 17,
+    lineHeight: 22,
+    icon: 21,
+    gap: 9,
+    iconGap: 10.4,
+    corner: 7,
+  },
+  large: {
+    height: 50,
+    circle: 49,
+    padding: 22,
+    textPadding: 20.5,
+    fontSize: 17,
+    lineHeight: 22,
+    icon: 21,
+    gap: 9,
+    iconGap: 10.3,
+    corner: 9,
+  },
 };
 
 /**
