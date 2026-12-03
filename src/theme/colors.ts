@@ -127,7 +127,7 @@ const baseColors: Record<LucentScheme, Omit<LucentColors, Derived>> = {
     badgeText: '#FFFFFF',
     clearButton: '#000000',
     switchOn: '#34C759',
-    switchOff: 'rgba(120, 120, 128, 0.44)',
+    switchOff: 'rgba(60, 60, 67, 0.29)',
     switchThumb: '#FFFFFF',
     sliderTrack: 'rgba(120, 120, 128, 0.2)',
     sliderThumb: '#FFFFFF',
