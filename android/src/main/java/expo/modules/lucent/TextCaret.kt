@@ -48,6 +48,10 @@ class TextCaret private constructor(val input: EditText) :
   var shiftY = 0f
   // The text's line height in px: an empty field's line is the font's own height, shorter than the text's.
   var lineHeight = 0f
+  // A multiline field that grows a line at a time with its text, as iOS's does in one frame. Its new height comes back
+  // through React Native's layout a moment after Android has wrapped the text, and Android scrolls to the new line in
+  // the meantime, jumping the first line out of sight; such a field never scrolls, so the new line shows as it grows.
+  var grows = false
 
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val density = input.resources.displayMetrics.density
@@ -83,6 +87,7 @@ class TextCaret private constructor(val input: EditText) :
     input.overlay.add(this)
     input.addOnAttachStateChangeListener(this)
     input.addTextChangedListener(this)
+    input.setOnScrollChangeListener { _, _, y, _, _ -> if (grows && y != 0) input.scrollTo(input.scrollX, 0) }
     if (input.isAttachedToWindow) onViewAttachedToWindow(input)
   }
 
@@ -654,9 +659,10 @@ class TextCaret private constructor(val input: EditText) :
     private val carets = WeakHashMap<EditText, TextCaret>()
 
     // A field that scrolls shows iOS's scroll indicator while it does (iOS 27.2): a 3pt rounded bar, 3pt in from the
-    // field's right edge, black at 35% (white in dark mode), held 1.1s after the text stops and fading over 0.2s.
-    private fun scrollIndicator(input: EditText) {
-      val multiline = (input.inputType and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+    // field's right edge, black at 35% (white in dark mode), held 1.1s after the text stops and fading over 0.2s. A field
+    // that grows with its text never scrolls, so it has none.
+    private fun scrollIndicator(input: EditText, grows: Boolean) {
+      val multiline = (input.inputType and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0 && !grows
       input.isVerticalScrollBarEnabled = multiline
       if (!multiline || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
       val density = input.resources.displayMetrics.density
@@ -676,9 +682,19 @@ class TextCaret private constructor(val input: EditText) :
       input.scrollBarFadeDuration = 200
     }
 
-    fun set(input: EditText, color: Int, handleColor: Int, enabled: Boolean, shiftY: Float, lineHeight: Float) {
+    fun set(
+      input: EditText,
+      color: Int,
+      handleColor: Int,
+      enabled: Boolean,
+      shiftY: Float,
+      lineHeight: Float,
+      grows: Boolean,
+    ) {
       val caret = carets.getOrPut(input) { TextCaret(input) }
       caret.enabled = enabled
+      caret.grows = grows
+      if (grows && input.scrollY != 0) input.scrollTo(input.scrollX, 0)
       caret.shiftY = shiftY
       caret.lineHeight = lineHeight
       caret.color = color
@@ -695,7 +711,7 @@ class TextCaret private constructor(val input: EditText) :
         input.setTextSelectHandleRight(empty())
       }
       caret.watchMenu()
-      scrollIndicator(input)
+      scrollIndicator(input, grows)
       input.invalidate()
     }
   }

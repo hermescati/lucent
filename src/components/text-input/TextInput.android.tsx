@@ -142,12 +142,16 @@ export const TextInput = ({
   // Inter sets its baseline lower in a line than Roboto does, so it needs less of the drop.
   const drop = font?.fontFamily?.startsWith('Lucent-Inter') ? field.baselineDropInter : field.baselineDrop;
   // A secure field's cursor follows the dots Lucent draws; any other's is drawn in the field, from its own layout.
+  // A multiline field without `numberOfLines` or a height of its own grows with its text and never scrolls.
+  const box = StyleSheet.flatten(style as TextStyle | undefined);
+  const grows = multiline && reserved === undefined && box?.height === undefined && box?.maxHeight === undefined;
   const applyCaret = useTextCaret(input, {
     color: cursorColor ?? accent,
     handleColor: selectionHandleColor ?? accent,
     lineHeight: line,
     enabled: !secureTextEntry && !caretHidden && canEdit,
     shiftY: dropped ? -drop : 0,
+    grows,
   });
 
   const fieldView = (

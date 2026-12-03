@@ -10,13 +10,15 @@ const native = requireNativeModule<{
     enabled: boolean,
     shiftY: number,
     lineHeight: number,
+    grows: boolean,
   ): void;
 }>('Lucent');
 
 /**
  * iOS's cursor and a selection's handles, drawn in the field natively from its own layout so they keep up with fast
  * typing, the handles dragged natively too. `shiftY` is how far the field's text is drawn off its line, which they don't
- * follow. `enabled` is the cursor's; a selection always has its handles.
+ * follow. `enabled` is the cursor's; a selection always has its handles. `grows` is a multiline field that grows with its
+ * text: it never scrolls, so the line it wraps onto doesn't jump the text before the field's new height arrives.
  */
 export const useTextCaret = (
   input: RefObject<TextInputInstance | null>,
@@ -26,16 +28,24 @@ export const useTextCaret = (
     enabled,
     lineHeight,
     shiftY = 0,
-  }: { color: ColorValue; handleColor: ColorValue; enabled: boolean; lineHeight: number; shiftY?: number },
+    grows = false,
+  }: {
+    color: ColorValue;
+    handleColor: ColorValue;
+    enabled: boolean;
+    lineHeight: number;
+    shiftY?: number;
+    grows?: boolean;
+  },
 ) => {
   const argb = processColor(color);
   const handles = processColor(handleColor);
   useEffect(
-    () => setCaret(input.current, argb, handles, enabled, shiftY, lineHeight),
-    [input, argb, handles, enabled, shiftY, lineHeight],
+    () => setCaret(input.current, argb, handles, enabled, shiftY, lineHeight, grows),
+    [input, argb, handles, enabled, shiftY, lineHeight, grows],
   );
   // Again on focus: the field's native view may not have been mounted yet when the effect ran.
-  return () => setCaret(input.current, argb, handles, enabled, shiftY, lineHeight);
+  return () => setCaret(input.current, argb, handles, enabled, shiftY, lineHeight, grows);
 };
 
 const setCaret = (
@@ -45,10 +55,11 @@ const setCaret = (
   enabled: boolean,
   shiftY: number,
   lineHeight: number,
+  grows: boolean,
 ) => {
   const tag = findNodeHandle(input);
   if (tag != null && typeof argb === 'number' && typeof handles === 'number') {
-    native.setTextCaret(tag, argb, handles, enabled, shiftY, lineHeight);
+    native.setTextCaret(tag, argb, handles, enabled, shiftY, lineHeight, grows);
   }
 };
 
