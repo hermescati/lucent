@@ -10,7 +10,7 @@ with Lucent's additions, so one call draws the same switch on both platforms.
   outside fitted frame by frame to iOS's recordings.
 
 <p align="center">
-  <img src="../media/switch.webp" width="540" alt="Lucent's switch on Android in dark mode: tapping it on, holding and dragging the glass lens, then dragging it off" />
+  <img src="../media/switch.webp" width="540" alt="Lucent's switch on Android in dark mode over a photo: tapped on, its thumb held and the glass lens dragged across and back, let go to land off, then held and let go to turn it on" />
 </p>
 
 > Try it: in the [playground](../../example), open **Components → Switches**. Every prop below has a row there, with
