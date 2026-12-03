@@ -1,8 +1,8 @@
-import { requireNativeModule } from 'expo';
+import { requireNativeModule, requireNativeView } from 'expo';
 import { loadAsync, useFonts } from 'expo-font';
 import type { AndroidSymbol } from 'expo-symbols';
 import regular from 'expo-symbols/androidWeights/regular';
-import { Platform, Text, View, type ColorValue, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Text, View, type ColorValue, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
 interface Props {
   name: AndroidSymbol;
@@ -23,6 +23,16 @@ loadAsync(fonts).catch(() => {});
 const native =
   Platform.OS === 'android'
     ? requireNativeModule<{ glyphInk(fontFamily: string, text: string): number[] }>('Lucent')
+    : null;
+
+// The symbol as a filled shape (android/.../SymbolGlyphView.kt): Android's high-contrast text redraws text black or
+// white on a box of its own, which iOS never does to an SF Symbol.
+const Glyph =
+  Platform.OS === 'android'
+    ? requireNativeView<ViewProps & { fontFamily: string; glyph: string; color?: ColorValue }>(
+        'Lucent',
+        'LucentSymbolGlyphView',
+      )
     : null;
 
 // Where each symbol's drawing starts and ends across its box, as fractions of the size; measured once per symbol.
@@ -49,7 +59,16 @@ export const MaterialSymbol = ({ name, size, tintColor, style, trim }: Props) =>
   const width = ink ? (ink[1] - ink[0]) * size : size;
   return (
     <View collapsable={false} style={[{ width, height: size }, ink ? { overflow: 'visible' } : null, style]}>
-      {loaded ? (
+      {loaded && Glyph ? (
+        // Drawn as a shape on Android, where high-contrast text would box it as it does text.
+        <Glyph
+          aria-hidden
+          fontFamily={regular.name}
+          glyph={name}
+          color={tintColor}
+          style={[{ width: size, height: size }, ink ? { marginLeft: -ink[0] * size } : null]}
+        />
+      ) : loaded ? (
         <Text
           aria-hidden
           allowFontScaling={false}

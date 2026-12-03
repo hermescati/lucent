@@ -124,6 +124,13 @@ class LucentModule : Module() {
       Name("LucentSidewaysTouchView")
     }
 
+    View(SymbolGlyphView::class) {
+      Name("LucentSymbolGlyphView")
+      Prop("fontFamily") { view: SymbolGlyphView, value: String? -> view.fontFamily = value ?: "" }
+      Prop("glyph") { view: SymbolGlyphView, value: String? -> view.glyph = value ?: "" }
+      Prop("color") { view: SymbolGlyphView, value: Color? -> view.color = value?.toArgb() ?: 0xFF000000.toInt() }
+    }
+
     View(WindowKeyboardView::class) {
       Name("LucentWindowKeyboardView")
       Events("onKeyboard")
