@@ -21,6 +21,9 @@ export const bodyType: [number, number][] = [
 // UIKit's subheadline size at each text size (iOS 27.2: a small button's label, read from its height at every size).
 export const subheadline = [12, 13, 14, 15, 17, 19, 21, 25, 30, 36, 42, 49];
 
+// UIKit's title3 size at each text size (iOS 27.2: ContentUnavailableView's title and description, by their widths).
+export const title3 = [17, 18, 19, 20, 22, 24, 26, 31, 37, 43, 49, 55];
+
 // UIKit's text styles at the Large size, and the body's other sizes: each font size with the line UIKit gives it.
 // prettier-ignore
 const leading: [number, number][] = [

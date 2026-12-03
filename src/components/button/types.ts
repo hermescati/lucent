@@ -34,7 +34,7 @@ export interface ButtonProps extends Omit<ExpoButtonProps, 'variant' | 'style'> 
   role?: ButtonRole;
   /** Lucent. Shown before the label; without a label the button is a circle. */
   icon?: ButtonIcon;
-  /** Lucent. @default 'regular' */
+  /** Lucent. @default 'regular', or `small` in a `ContentUnavailableView`'s actions, as SwiftUI's there */
   size?: ButtonSize;
   /** Lucent. @default 'automatic' */
   shape?: ButtonShape;

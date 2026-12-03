@@ -15,10 +15,11 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { requireNativeView } from 'expo';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
-import type { ReactElement } from 'react';
+import { useContext, type ReactElement } from 'react';
 import { StyleSheet, type ViewProps } from 'react-native';
 
 import type { ButtonProps, ButtonVariant } from './types';
+import { ControlSizeContext } from '../../core/controlSize';
 import { useTypefaceModifier } from '../../core/iosTypeface';
 import { useLucentTheme } from '../../theme/LucentProvider';
 
@@ -46,7 +47,7 @@ export const Button = ({
   onPress,
   variant = 'filled',
   icon,
-  size = 'regular',
+  size: givenSize,
   role = 'default',
   shape = 'automatic',
   cornerRadius,
@@ -61,6 +62,8 @@ export const Button = ({
   modifiers,
   style,
 }: ButtonProps) => {
+  const sizeAround = useContext(ControlSizeContext);
+  const size = givenSize ?? sizeAround;
   const shown = isLiquidGlassAvailable() ? variant : (fallbacks[variant] ?? variant);
   const destructive = role === 'destructive';
   // `close` and `confirm` with nothing in them are SwiftUI's role-only buttons, which outside a toolbar are words in the

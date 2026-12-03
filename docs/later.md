@@ -54,3 +54,11 @@ the suggestions one. Built together with the spell-check capsule, which shares i
 On iOS in a right-to-left language, the navigation bar's large title is drawn mirrored: its letters are flipped and
 read backwards. Found on iOS 27.2 with the app in Arabic, while checking the SegmentedControl's right to left. The
 title should sit at the right and read normally, as UIKit's does. Android's mirrored bar is unaffected.
+
+## No lone last word
+
+UIKit sets multi-line text so its last line isn't a single word: it pushes a word down to keep the last one company.
+In a ContentUnavailableView at a larger text size, iOS 27.2 wraps "Campaigns you create / appear here." where Android
+leaves "here." alone. It's how iOS sets all its text, so it belongs to Lucent's text as a whole (titles, alerts,
+descriptions), not one component. Android has no such setting; a text's layout would have to be checked and a line
+break placed before the last line's word.

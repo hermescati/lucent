@@ -24,6 +24,9 @@ public class LucentModule: Module {
       }.runOnQueue(.main)
     }
 
+    // SwiftUI's ContentUnavailableView with its search variant: `LucentContentUnavailableView`.
+    ExpoUIView(LucentContentUnavailableView.self)
+
     // Holds a sideways drag that starts on a control for it, not the stack's swipe back: `SidewaysTouchView`.
     View(SidewaysTouchView.self) {}
 

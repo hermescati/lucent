@@ -1,6 +1,5 @@
 import type { Href } from 'expo-router';
 
-import contentUnavailable from './content-unavailable';
 import glass from './glass';
 import glassContainer from './glass-container';
 import progressView from './progress-view';
@@ -9,7 +8,7 @@ import stepper from './stepper';
 import type { Group, Story } from './types';
 
 /** Every story, in catalogue order. To add a component, write its story file and list it here. */
-export const stories: Story[] = [glass, glassContainer, slider, progressView, stepper, contentUnavailable];
+export const stories: Story[] = [glass, glassContainer, slider, progressView, stepper];
 
 export const findStory = (slug: string) => stories.find((story) => story.slug === slug);
 
@@ -81,6 +80,12 @@ const screens: Entry[] = [
     summary: 'Stack screens presented as sheets: detents, grabber, dimming and swipe to dismiss',
     href: '/components/sheets',
     group: 'navigation',
+  },
+  {
+    name: 'Content Unavailable',
+    summary: 'ContentUnavailableView: an empty state with a symbol, a title, what to do and search’s “No Results”',
+    href: '/components/content-unavailable',
+    group: 'views',
   },
   {
     name: 'Tab Bar',

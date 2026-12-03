@@ -1,5 +1,5 @@
 import { requireNativeView } from 'expo';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, type ViewProps } from 'react-native';
 import { GestureDetector, useManualGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -24,6 +24,7 @@ import {
   buttonSpinner,
 } from './tokens';
 import type { ButtonProps } from './types';
+import { ControlSizeContext } from '../../core/controlSize';
 import { NativeGlassView } from '../../core/glass/NativeGlass';
 import { continuousCapsule, continuousRect } from '../../core/glass/continuous';
 import { useGlassMaterial } from '../../core/glass/material';
@@ -44,7 +45,7 @@ export const Button = ({
   onPress,
   variant = 'filled',
   icon,
-  size = 'regular',
+  size: givenSize,
   shape = 'automatic',
   cornerRadius,
   loading = false,
@@ -58,6 +59,8 @@ export const Button = ({
   testID,
   style,
 }: ButtonProps) => {
+  const sizeAround = useContext(ControlSizeContext);
+  const size = givenSize ?? sizeAround;
   const { color, scheme } = useLucentTheme(tintColor);
   const font = useFontResolver();
   const { fontScale } = useWindowDimensions();
