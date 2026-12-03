@@ -133,7 +133,11 @@ On Android, as on iOS:
   `confirm` button is "Close" or "Done".
 - **Reduce Motion** ("Remove animations"): a glass button still lights under the finger but neither grows nor
   stretches, as iOS 27.2's doesn't. The held look still fades, and a loading spinner keeps turning, as iOS's does.
-- **High contrast text** stands for iOS's Increase Contrast and draws the solid look below.
+- **Larger text:** the label steps through iOS's text sizes (subheadline at the small size, body otherwise) and the
+  button grows with it, as iOS 27.2's does: its height by 1.196 points per point of label, and from the first
+  accessibility size its sides pad a little more each step. Within a point of iOS at all twelve text sizes.
+- **High contrast text** stands for iOS's Increase Contrast and draws the solid look below. An icon keeps its colour,
+  as an SF Symbol does, where Android boxes text.
 
 ## Solid fallback
 
