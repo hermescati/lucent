@@ -61,6 +61,18 @@ export const buttonMetrics: Record<
 };
 
 /**
+ * How much a button grows per point its label grows with the user's text size: SF's line. iOS 27.2, every control size
+ * from extra small to the largest accessibility size, within 0.3pt (small 24.3 → 28 → 35.3 → 68.7 tall).
+ */
+export const buttonGrowth = 1.196;
+
+/**
+ * What iOS adds to a button's side padding at each text size, extra small to the largest accessibility size: nothing
+ * through XXXL, then the same at every control size (iOS 27.2: small 11 → 22, large 21.3 → 32.3 at the largest).
+ */
+export const buttonSidesGrow = [0, 0, 0, 0, 0, 0, 0, 2.2, 4.2, 6.5, 8.7, 11];
+
+/**
  * What a held button looks like, measured on iOS 27.2 (the simulator, held 1.4s, over the grouped page): `fill` is the
  * fill's opacity (light mode fades it toward what's behind), `wash` a white layer over it (dark mode lightens it),
  * `label` the label's opacity and `labelLift` white mixed into it. Filled light: 10,132,255 → 68,159,253 over 242;

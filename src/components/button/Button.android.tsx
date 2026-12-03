@@ -13,7 +13,16 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 
 import { ButtonColorContext } from './context';
-import { buttonDisabled, buttonGlassPress, buttonMetrics, buttonMotion, buttonPressed, buttonSpinner } from './tokens';
+import {
+  buttonDisabled,
+  buttonGlassPress,
+  buttonGrowth,
+  buttonSidesGrow,
+  buttonMetrics,
+  buttonMotion,
+  buttonPressed,
+  buttonSpinner,
+} from './tokens';
 import type { ButtonProps } from './types';
 import { NativeGlassView } from '../../core/glass/NativeGlass';
 import { continuousCapsule, continuousRect } from '../../core/glass/continuous';
@@ -21,6 +30,7 @@ import { useGlassMaterial } from '../../core/glass/material';
 import { glassPress } from '../../core/glass/presets';
 import { MaterialSymbol } from '../../core/icons/MaterialSymbol';
 import { Spinner } from '../../core/spinner';
+import { bodyType, large, subheadline, textCategory } from '../../core/textSize';
 import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
 const onAccent = '#FFFFFF';
@@ -150,15 +160,23 @@ export const Button = ({
   // SwiftUI's border shapes: automatic is a capsule, or a circle around a lone icon. A circle is as wide as it's tall,
   // and cuts a label off at its edge as iOS's does; a rounded rectangle takes the size's corner unless given one.
   const kind = shape === 'automatic' ? (iconOnly ? 'circle' : 'capsule') : shape;
-  const height = iconOnly && kind === 'circle' ? metrics.circle : metrics.height;
+  // iOS sizes the label from its text style at the user's text size (subheadline small, body otherwise), and the
+  // button grows with the label's line: 1.196 × the size it gained, SF's own line (27.2, every size, within 0.3pt).
+  const category = textCategory(fontScale);
+  const labelSize = metrics.fontSize === subheadline[large] ? subheadline[category] : bodyType[category][0];
+  const grown = buttonGrowth * (labelSize - metrics.fontSize);
+  const height = (iconOnly && kind === 'circle' ? metrics.circle : metrics.height) + grown;
   // iOS's padding runs to what's drawn: 14 to an icon, less to a label's text, which has bearings of its own.
+  // Past the largest standard text size, iOS pads every size's sides a little more at each step.
+  const more = buttonSidesGrow[category];
   const sidePadding =
     title && !children
       ? {
-          paddingStart: loading ? metrics.padding - buttonSpinner.inset : md ? metrics.padding : metrics.textPadding,
-          paddingEnd: metrics.textPadding,
+          paddingStart:
+            more + (loading ? metrics.padding - buttonSpinner.inset : md ? metrics.padding : metrics.textPadding),
+          paddingEnd: more + metrics.textPadding,
         }
-      : { paddingHorizontal: metrics.padding };
+      : { paddingHorizontal: more + metrics.padding };
   const corner = kind === 'roundedRectangle' ? Math.min(cornerRadius ?? metrics.corner, height / 2) : height / 2;
   // iOS's plain buttons hug their label, as tall as its line; the others take the shape.
   const plain = variant === 'text' || variant === 'borderless';
@@ -180,15 +198,15 @@ export const Button = ({
 
   const textStyle = [
     styles.label,
-    { fontSize: metrics.fontSize, lineHeight: metrics.lineHeight },
-    font(metrics.fontSize, '400', fontScale),
+    { fontSize: labelSize, lineHeight: metrics.lineHeight + grown },
+    font(labelSize, '400'),
   ];
   // Custom content reads the label colour from `useButtonColor()`; bare text gets it directly.
   const contentIn = (ink: string): ReactNode =>
     children != null ? (
       <ButtonColorContext.Provider value={ink}>
         {typeof children === 'string' || typeof children === 'number' ? (
-          <Text numberOfLines={1} style={[textStyle, { color: ink }]}>
+          <Text numberOfLines={1} allowFontScaling={false} style={[textStyle, { color: ink }]}>
             {children}
           </Text>
         ) : (
@@ -202,11 +220,17 @@ export const Button = ({
           <Spinner size={buttonSpinner.size} color={ink} />
         ) : md ? (
           // Laid out by its drawing beside a label, as iOS lays out an SF Symbol: a Material Symbol's box has margins of its own.
-          <MaterialSymbol name={md} size={metrics.icon} tintColor={ink} trim={!!title} />
+          <MaterialSymbol
+            name={md}
+            size={(metrics.icon * labelSize) / metrics.fontSize}
+            tintColor={ink}
+            trim={!!title}
+          />
         ) : null}
         {title ? (
           <Text
             numberOfLines={1}
+            allowFontScaling={false}
             style={[
               textStyle,
               { color: ink },

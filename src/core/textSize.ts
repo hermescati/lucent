@@ -1,6 +1,7 @@
 // UIKit's body sizes, extra small to the largest accessibility size: the scale Android's font scale is matched against.
 const body = [14, 15, 16, 17, 19, 21, 23, 28, 33, 40, 47, 53];
-const large = 3;
+/** Large, the default text size, as an index into these tables. */
+export const large = 3;
 
 /**
  * The iOS text size nearest Android's font scale, as an index from extra small (0) through Large (3) to the largest
@@ -16,6 +17,9 @@ export const textCategory = (fontScale: number) => {
 export const bodyType: [number, number][] = [
   [14, 19], [15, 20], [16, 21], [17, 22], [19, 24], [21, 26], [23, 29], [28, 34], [33, 40], [40, 48], [47, 56], [53, 62],
 ];
+
+// UIKit's subheadline size at each text size (iOS 27.2: a small button's label, read from its height at every size).
+export const subheadline = [12, 13, 14, 15, 17, 19, 21, 25, 30, 36, 42, 49];
 
 // UIKit's text styles at the Large size, and the body's other sizes: each font size with the line UIKit gives it.
 // prettier-ignore
