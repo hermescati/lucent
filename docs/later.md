@@ -48,3 +48,9 @@ capsule and replace the word on a pick; and draw iOS's dotted and blue underline
 
 The Cut / Copy / Paste bar over a selection. Android's is the system's floating toolbar; iOS's is a glass capsule like
 the suggestions one. Built together with the spell-check capsule, which shares its shape and placement.
+
+## Large title in right to left on iOS
+
+On iOS in a right-to-left language, the navigation bar's large title is drawn mirrored: its letters are flipped and
+read backwards. Found on iOS 27.2 with the app in Arabic, while checking the SegmentedControl's right to left. The
+title should sit at the right and read normally, as UIKit's does. Android's mirrored bar is unaffected.
