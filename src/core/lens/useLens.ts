@@ -1,5 +1,4 @@
 import {
-  useFrameCallback,
   useSharedValue,
   withDelay,
   withSequence,
@@ -10,6 +9,7 @@ import {
 } from 'react-native-reanimated';
 
 import { lensMotion } from './tokens';
+import { useSteadyFrameCallback } from '../frameCallback';
 
 export interface LensBounds {
   min: number;
@@ -423,7 +423,8 @@ export const useLens = (
     pending.set(to);
   };
 
-  useFrameCallback((frame) => {
+  useSteadyFrameCallback((frame) => {
+    'worklet';
     const resting =
       !sliding.get() &&
       pending.get() === null &&

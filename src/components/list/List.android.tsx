@@ -10,7 +10,6 @@ import Animated, {
   scrollTo,
   useAnimatedRef,
   useAnimatedScrollHandler,
-  useFrameCallback,
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -36,6 +35,7 @@ import {
 } from './section.android';
 import { list } from './tokens';
 import type { ListProps } from './types';
+import { useSteadyFrameCallback } from '../../core/frameCallback';
 import { AnimatedNativeGlassView } from '../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../core/glass/material';
 import {
@@ -118,13 +118,19 @@ export const ListScroll = ({
   );
   const toolbar = useToolbarInset();
   const tabBar = useTabBarReach();
-  const scrolling = useFrameCallback((frame) => {
+  // The bar's reach alone, which stays the same shared value: the context around it is new whenever the bar changes.
+  const tabReach = tabBar?.reach;
+  // Runs while the list is up, idle until a row is dragged: turned on and off from a worklet, its handle was frozen with
+  // a stale id once the callback was registered again, and the switch threw in Reanimated's registry.
+  useSteadyFrameCallback((frame) => {
+    'worklet';
     const y = finger.get();
+    if (y < 0) return;
     const box = measure(scrollRef);
-    if (y < 0 || !box) return;
+    if (!box) return;
     const { zone, speed } = list.edit.autoScroll;
     const top = box.pageY + barTop;
-    const bottom = box.pageY + box.height - Math.max(tabBar?.reach.get() ?? 0, toolbar);
+    const bottom = box.pageY + box.height - Math.max(tabReach?.get() ?? 0, toolbar);
     const deep = y > bottom - zone ? (y - bottom + zone) / zone : y < top + zone ? (y - top - zone) / zone : 0;
     if (deep === 0) return;
     const step = Math.max(-1, Math.min(1, deep)) * speed * ((frame.timeSincePreviousFrame ?? 16) / 1000);
@@ -132,15 +138,7 @@ export const ListScroll = ({
     if (Math.abs(next - scrollY.get()) < 0.01) return;
     scrollY.set(next);
     scrollTo(scrollRef, 0, next, false);
-  }, false);
-  useAnimatedReaction(
-    () => finger.get() >= 0,
-    (dragging, before) => {
-      // Not at the first run (before is null): the callback starts off, and turning it off before Reanimated has
-      // registered it on the UI thread throws in a debug build.
-      if (dragging !== before && (dragging || before)) scheduleOnRN(scrolling.setActive, dragging);
-    },
-  );
+  });
   // The list's index: its sections' labels where they sit in the content, in order down it.
   const [indexed, setIndexed] = useState<Record<string, number>>({});
   const report = useCallback((label: string, y: number | null) => {
