@@ -629,8 +629,7 @@ export const Stack = Object.assign(StackRoot, {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  // Above native-stack's own header box (zIndex 1), as the bar inside it is, which would otherwise take its touches.
-  page: { flex: 1, zIndex: 2 },
+  page: { flex: 1 },
   dim: { backgroundColor: '#000000' },
   frame: { flex: 1, overflow: 'hidden' },
   enter: { position: 'absolute', width: 0, height: 0 },

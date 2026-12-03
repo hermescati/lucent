@@ -11,7 +11,6 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-
 import { createLucentContext } from '../../theme/context';
 
 /**
@@ -212,5 +211,6 @@ export const useContentReach = (): SharedValue<number> | undefined => useContext
 export const useToolbarInset = (): number => useContext(HeaderScrollContext)?.toolbar ?? 0;
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
+  // Above native-stack's own header box (zIndex 1), which would otherwise take the bar's touches: the bar is inside.
+  screen: { flex: 1, zIndex: 2 },
 });
