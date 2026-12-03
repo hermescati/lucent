@@ -14,6 +14,10 @@ Both are form rows in a `List` or `FieldGroup.Section`, and bare text anywhere e
 - **Android:** Lucent's recreation on React Native's text input, measured against iOS 27.2 on the iPhone 18 Pro Max
   simulator: iOS's type, cursor, selection handles, loupe and line breaking, drawn natively.
 
+<p align="center">
+  <img src="../media/text-fields.webp" width="540" alt="Lucent's multiline text field on Android in dark mode, in a form row: tapped at the end of its text, typed into until it grows a line, then the cursor held up into the glass loupe and dragged along the text to where it's let go" />
+</p>
+
 > Try it: in the [playground](../../example), open **Components → Text Fields**. Each field has a page with its
 > options, the field in a form row, and the same field on its own a tap away.
 
