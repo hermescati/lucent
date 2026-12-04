@@ -85,6 +85,9 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   private var motionVelocity = 0f // px per ms
   private var springEdge = 0f
   private var springOmega = SPRING_OMEGA
+  // Whether JS was told momentum began: a fling, or a release past an edge (UIKit decelerates back from one), but not a
+  // refresh's rest coming or going.
+  private var momentumReported = false
 
   override fun onViewAdded(child: View?) {
     super.onViewAdded(child)
@@ -291,6 +294,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     val bottom = range()
     val top = top()
     val lead = lead()
+    if (position < top || position > bottom) reportMomentum(v)
     when {
       // Past an edge the content moves slower than the finger, by the band's slope (1:1 within a refresh's lead).
       position < top -> spring(top, v * if (top - position <= lead) 1f else bandSlope(top - position - lead))
@@ -305,8 +309,15 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     motionFrom = position
     motionVelocity = v
     motionStart = System.nanoTime()
-    scrollView?.let { ReactScrollViewHelper.emitScrollMomentumBeginEvent(it, 0, Math.round(v * 1000f)) }
+    reportMomentum(v)
     Choreographer.getInstance().postFrameCallback(frame)
+  }
+
+  private fun reportMomentum(v: Float) {
+    val view = scrollView ?: return
+    if (momentumReported) return
+    momentumReported = true
+    ReactScrollViewHelper.emitScrollMomentumBeginEvent(view, 0, Math.round(v * 1000f))
   }
 
   // Back to `edge` from where the content is, moving at `v`. UIKit's spring starts toward the edge at ω times the
@@ -338,7 +349,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     if (motion == Motion.NONE) return
     motion = Motion.NONE
     Choreographer.getInstance().removeFrameCallback(frame)
-    scrollView?.let { ReactScrollViewHelper.emitScrollMomentumEndEvent(it) }
+    if (momentumReported) scrollView?.let { ReactScrollViewHelper.emitScrollMomentumEndEvent(it) }
+    momentumReported = false
   }
 
   private val frame: Choreographer.FrameCallback =
