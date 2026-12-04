@@ -754,13 +754,13 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     const val NORMAL_RATE = 0.998f
     const val FAST_RATE = 0.99f
     // Points the finger goes before a drag scrolls (measured: a 500pt drag moves the content 490).
-    private const val SLOP_PT = 10f
+    internal const val SLOP_PT = 10f
     // Points a sideways drag goes before a horizontal scroll view claims it from the swipe back (SidewaysTouchView's 4).
     private const val CLAIM_PT = 4f
     // UIKit's rubber band constant.
-    private const val BAND = 0.55f
+    internal const val BAND = 0.55f
     // The bounce: a critically damped spring, ω in rad/s (measured 10.5).
-    private const val SPRING_OMEGA = 10.5f
+    internal const val SPRING_OMEGA = 10.5f
     // A refresh's rest coming and going: the list's measured spring, 420ms with no bounce (ω = 2π / 0.42).
     private const val REFRESH_OMEGA = 14.96f
     // A page settling: a spring just under critical damping, ω in rad/s (iOS 27.2: ω 15.1–16.5, ζ 0.84–0.88).
@@ -769,14 +769,14 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     // An animated scrollTo's length, in ms (UIKit's setContentOffset(animated:), measured on 27.2 at 290 and 540pt).
     private const val SCROLL_TO_MS = 291L
     // A release slower than this doesn't fling; a fling stops when it drops under STOP (points per second).
-    private const val MIN_FLING_PT_S = 50f
-    private const val STOP_PT_S = 10f
+    internal const val MIN_FLING_PT_S = 50f
+    internal const val STOP_PT_S = 10f
     // The scroll indicator (measured on iOS 27.2): points, and milliseconds still before it fades and fading.
-    private const val INDICATOR_WIDTH = 3f
-    private const val INDICATOR_INSET = 3f
-    private const val INDICATOR_MIN = 36f
-    private const val INDICATOR_STRETCHED_MIN = 7f
-    private const val INDICATOR_HOLD_MS = 1080L
-    private const val INDICATOR_FADE_MS = 190L
+    internal const val INDICATOR_WIDTH = 3f
+    internal const val INDICATOR_INSET = 3f
+    internal const val INDICATOR_MIN = 36f
+    internal const val INDICATOR_STRETCHED_MIN = 7f
+    internal const val INDICATOR_HOLD_MS = 1080L
+    internal const val INDICATOR_FADE_MS = 190L
   }
 }
