@@ -17,6 +17,10 @@ interface PhysicsProps extends ViewProps {
   snapToAlignment?: 'start' | 'center' | 'end';
   snapToStart?: boolean;
   snapToEnd?: boolean;
+  contentInsetTop?: number;
+  contentInsetBottom?: number;
+  contentInsetLeft?: number;
+  contentInsetRight?: number;
   refreshLead?: number;
   refreshRest?: number;
   refreshing?: boolean;
@@ -72,6 +76,7 @@ export const PhysicsScrollView = ({
   snapToAlignment,
   snapToStart,
   snapToEnd,
+  contentInset,
   refreshLead,
   refreshRest,
   refreshing,
@@ -106,6 +111,7 @@ export const PhysicsScrollView = ({
         snapToAlignment={snapToAlignment}
         snapToStart={snapToStart}
         snapToEnd={snapToEnd}
+        contentInset={contentInset}
         showsVerticalScrollIndicator={showsVerticalScrollIndicator}
         showsHorizontalScrollIndicator={showsHorizontalScrollIndicator}
       />
@@ -127,6 +133,11 @@ export const PhysicsScrollView = ({
       snapToAlignment={snapToAlignment ?? 'start'}
       snapToStart={snapToStart ?? true}
       snapToEnd={snapToEnd ?? true}
+      // Room around the content, reached at either end, with iOS's negative offsets before it.
+      contentInsetTop={contentInset?.top ?? 0}
+      contentInsetBottom={contentInset?.bottom ?? 0}
+      contentInsetLeft={contentInset?.left ?? 0}
+      contentInsetRight={contentInset?.right ?? 0}
       refreshLead={refreshLead}
       refreshRest={refreshRest}
       refreshing={refreshing}

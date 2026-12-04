@@ -84,13 +84,19 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   var snapToStart = true
   var snapToEnd = true
 
+  // UIScrollView's contentInset, in points: room before and after the content, reached by scrolling to either end.
+  var contentInsetTop = 0f
+  var contentInsetBottom = 0f
+  var contentInsetLeft = 0f
+  var contentInsetRight = 0f
+
   var refreshLead = 0f
   var refreshRest = 0f
   var refreshing = false
     set(value) {
       if (field == value) return
       field = value
-      if (!dragging && scrollView != null && (position < top() || (!value && position < 0f))) {
+      if (!dragging && scrollView != null && (position < top() || (!value && position < -startInset()))) {
         settle(top(), REFRESH_OMEGA)
       }
     }
@@ -210,8 +216,10 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     val view = scrollView ?: return
     val content = content ?: return
     if (!showsIndicator) return
-    val bottom = range()
-    if (bottom <= 0f) return
+    // Over the whole range, insets included: from -startInset to the far edge.
+    val lo = -startInset()
+    val bottom = bottom()
+    if (bottom - lo <= 0f) return
     val drawn = offset() + shownStretch()
     val now = SystemClock.uptimeMillis()
     if (drawn != indicatorSeenAt) {
@@ -234,14 +242,15 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
       else view.bottom - (indicatorInsetBottom + INDICATOR_INSET) * density
     val track = end - start
     if (track <= 0f) return
-    val full = min(track, max(INDICATOR_MIN * density, track * viewLength() / contentLength()))
-    val stretch = if (drawn < 0f) -drawn else if (drawn > bottom) drawn - bottom else 0f
+    val whole = contentLength() + startInset() + endInset()
+    val full = min(track, max(INDICATOR_MIN * density, track * viewLength() / whole))
+    val stretch = if (drawn < lo) lo - drawn else if (drawn > bottom) drawn - bottom else 0f
     val length = max(INDICATOR_STRETCHED_MIN * density, full - stretch)
     val from =
       when {
-        drawn < 0f -> start
+        drawn < lo -> start
         drawn > bottom -> end - length
-        else -> start + (track - full) * (drawn / bottom)
+        else -> start + (track - full) * ((drawn - lo) / (bottom - lo))
       }
     val width = INDICATOR_WIDTH * density
     val edge = INDICATOR_INSET * density
@@ -263,9 +272,17 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     return max(0f, (contentLength() - viewLength()).toFloat())
   }
 
+  // The content inset before the content and after it, along the scroll, in px.
+  private fun startInset(): Float = (if (horizontal) contentInsetLeft else contentInsetTop) * density
+
+  private fun endInset(): Float = (if (horizontal) contentInsetRight else contentInsetBottom) * density
+
+  // The far edge: the end of the scroll range, plus the inset after the content.
+  private fun bottom(): Float = max(-startInset(), range() + endInset())
+
   private fun extent(): Float = viewLength().toFloat()
 
-  private fun canBounce(): Boolean = bounces && (alwaysBounce || range() > 0f)
+  private fun canBounce(): Boolean = bounces && (alwaysBounce || bottom() + startInset() > 0f)
 
   // UIKit's rubber band: how far the content goes for a pull of `pull` past the edge.
   private fun stretch(pull: Float): Float {
@@ -280,8 +297,9 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     return d / BAND * (b / (d - b))
   }
 
-  // The top edge: 0, or above it the refresh's rest while a refresh runs.
-  private fun top(): Float = if (refreshing) -refreshRest * density else 0f
+  // The top edge: above the content by its inset, and by the refresh's rest while a refresh runs (UIKit adds the
+  // refresh control's height to the inset).
+  private fun top(): Float = -startInset() - if (refreshing) refreshRest * density else 0f
 
   // How far a pull from the top follows the finger 1:1 before the band: a refresh's lead, until it runs.
   private fun lead(): Float = if (refreshing) 0f else refreshLead * density
@@ -299,7 +317,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   // The content where the finger's travel puts it: 1:1 in bounds, through the rubber band past either edge.
   private fun positionFor(unstretched: Float): Float {
     val top = top()
-    val bottom = range()
+    val bottom = bottom()
     return when {
       unstretched < top -> if (canBounce()) top - topStretch(top - unstretched) else top
       unstretched > bottom -> if (canBounce()) bottom + stretch(unstretched - bottom) else bottom
@@ -310,7 +328,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   // The finger's travel that puts the content at `drawn`: the inverse of positionFor.
   private fun unstretchedFor(drawn: Float): Float {
     val top = top()
-    val bottom = range()
+    val bottom = bottom()
     return when {
       drawn < top -> top - topPull(top - drawn)
       drawn > bottom -> bottom + pullFor(drawn - bottom)
@@ -463,7 +481,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   }
 
   private fun release(v: Float) {
-    val bottom = range()
+    val bottom = bottom()
     val top = top()
     val lead = lead()
     if (position < top || position > bottom) reportMomentum(v)
@@ -498,7 +516,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     val target: Float
     if (snapToOffsets.isNotEmpty()) {
       val offsets = snapToOffsets.map { it * density }
-      val max = range()
+      val max = bottom()
       var smaller = 0f
       var larger = max
       for (o in offsets) {
@@ -521,7 +539,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
         if (abs(v) * 1000f / density > MIN_FLING_PT_S) fling(v) else motion = Motion.NONE
         return
       }
-      to = to.coerceIn(0f, max)
+      to = to.coerceIn(top(), max)
       target = to
     } else {
       val step = snapToInterval * density
@@ -631,7 +649,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
           // x(t) = x0 + v0·(rate^t − 1)/ln(rate); v(t) = v0·rate^t.
           val x = motionFrom + motionVelocity * (rate.pow(t) - 1f) / k
           val v = motionVelocity * rate.pow(t)
-          val bottom = range()
+          val bottom = bottom()
           val top = top()
           if ((x < top || x > bottom) && canBounce()) {
             // Crossed an edge: the spring takes it from the edge with the velocity it has there.

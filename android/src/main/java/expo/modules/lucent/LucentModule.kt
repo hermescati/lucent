@@ -149,6 +149,10 @@ class LucentModule : Module() {
       Prop("snapToAlignment") { view: ScrollPhysicsView, value: String? -> view.snapToAlignment = value ?: "start" }
       Prop("snapToStart") { view: ScrollPhysicsView, value: Boolean? -> view.snapToStart = value ?: true }
       Prop("snapToEnd") { view: ScrollPhysicsView, value: Boolean? -> view.snapToEnd = value ?: true }
+      Prop("contentInsetTop") { view: ScrollPhysicsView, value: Float? -> view.contentInsetTop = value ?: 0f }
+      Prop("contentInsetBottom") { view: ScrollPhysicsView, value: Float? -> view.contentInsetBottom = value ?: 0f }
+      Prop("contentInsetLeft") { view: ScrollPhysicsView, value: Float? -> view.contentInsetLeft = value ?: 0f }
+      Prop("contentInsetRight") { view: ScrollPhysicsView, value: Float? -> view.contentInsetRight = value ?: 0f }
       Prop("refreshLead") { view: ScrollPhysicsView, value: Float? -> view.refreshLead = value ?: 0f }
       Prop("refreshRest") { view: ScrollPhysicsView, value: Float? -> view.refreshRest = value ?: 0f }
       Prop("refreshing") { view: ScrollPhysicsView, value: Boolean? -> view.refreshing = value ?: false }
