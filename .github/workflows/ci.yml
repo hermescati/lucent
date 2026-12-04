@@ -19,24 +19,34 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
+      android: ${{ steps.plan.outputs.android }}
       ios: ${{ steps.plan.outputs.ios }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      # The iOS build, the slowest by far, runs only when the pull request changes something it reads: the Swift, the pod
-      # and module setup, the dependencies, the example app's config or the iOS workflow. The JavaScript isn't bundled
-      # into a debug build, so a change to it alone can't break it.
+      # Each build runs only when the pull request changes something it reads: its native code and workflow, the module
+      # setup, the dependencies, the example app's config or the shared setup action. The JavaScript isn't bundled into
+      # a debug build, so a change to it, the docs or a package.json's scripts alone can't break either. release.yml
+      # always runs both.
       - id: plan
         env:
           BASE: origin/${{ github.base_ref }}
         run: |
           changed=$(git diff --name-only "$BASE...HEAD")
-          pattern='^(ios/|Lucent\.podspec$|expo-module\.config\.json$|package(-lock)?\.json$|example/(app|package(-lock)?)\.json$|\.nvmrc$|\.github/(workflows/_ios\.yml|actions/setup/))'
-          if grep -Eq "$pattern" <<<"$changed"; then ios=true; else ios=false; fi
-          echo "iOS build: $([[ $ios == true ]] && echo runs || echo "skipped, nothing it reads changed")"
-          echo "ios=$ios" >> "$GITHUB_OUTPUT"
+          for f in package.json example/package.json; do
+            if grep -qx "$f" <<<"$changed" &&
+              cmp -s <(git show "$BASE:$f" | jq -S 'del(.scripts)') <(jq -S 'del(.scripts)' "$f"); then
+              changed=$(grep -vx "$f" <<<"$changed" || true)
+            fi
+          done
+          shared='expo-module\.config\.json$|package(-lock)?\.json$|example/(app|package(-lock)?)\.json$|\.nvmrc$|\.github/actions/setup/'
+          for build in android ios; do
+            if grep -Eq "^($build/|\.github/workflows/_$build\.yml$|$shared)" <<<"$changed"; then run=true; else run=false; fi
+            echo "$build build: $([[ $run == true ]] && echo runs || echo "skipped, nothing it reads changed")"
+            echo "$build=$run" >> "$GITHUB_OUTPUT"
+          done
 
   checks:
     if: ${{ !github.event.pull_request.draft }}
@@ -62,6 +72,7 @@ jobs:
 
   android:
     needs: plan
+    if: needs.plan.outputs.android == 'true'
     uses: ./.github/workflows/_android.yml
 
   ios:
