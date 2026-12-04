@@ -5,6 +5,14 @@ import type { ScrollViewProps } from 'react-native';
  * values to cycle through. The settings page opens the scroll view they make, as a link with them as its params.
  */
 export const scrollSettings = {
+  component: {
+    label: 'Component',
+    values: [
+      { key: 'scroll', label: 'ScrollView' },
+      { key: 'flat', label: 'FlatList' },
+      { key: 'section', label: 'SectionList' },
+    ],
+  },
   content: {
     label: 'Content',
     values: [
