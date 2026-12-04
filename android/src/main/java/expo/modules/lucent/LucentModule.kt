@@ -329,10 +329,12 @@ class LucentModule : Module() {
       Prop("tintDarken") { view: GlassView, value: Float? -> view.tintDarken = value ?: 0f }
       Prop("tintMix") { view: GlassView, value: Float? -> view.tintMix = value ?: 0f }
       Prop("interactive") { view: GlassView, value: Boolean? -> view.interactive = value ?: false }
+      Prop("holdPress") { view: GlassView, value: Boolean? -> view.holdPress = value ?: false }
       Prop("pressScale") { view: GlassView, value: Float? -> view.pressScale = value ?: 1f }
       Prop("pressGrow") { view: GlassView, value: Float? -> view.pressGrow = value ?: 0f }
       Prop("pressGlow") { view: GlassView, value: Float? -> view.pressGlow = value ?: 0f }
       Prop("pressGlowSpread") { view: GlassView, value: Float? -> view.pressGlowSpread = value ?: 0f }
+      Prop("pressGlowOver") { view: GlassView, value: Boolean? -> view.pressGlowOver = value ?: false }
       Prop("pressSpring") { view: GlassView, value: FloatArray? -> view.pressSpring = value?.takeIf { it.size >= 4 } }
       Prop("pressLean") { view: GlassView, value: Float? -> view.pressLean = value ?: 1f }
       Prop("pressFollow") { view: GlassView, value: Float? -> view.pressFollow = value ?: LIGHT_FOLLOW }

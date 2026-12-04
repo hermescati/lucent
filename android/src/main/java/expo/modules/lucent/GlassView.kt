@@ -6,6 +6,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
@@ -28,6 +32,7 @@ import com.facebook.react.uimanager.style.BorderRadiusProp
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -290,6 +295,46 @@ class GlassView(context: Context, appContext: AppContext) : GlassPlain(context, 
     canvas.save()
     applyPress(canvas)
     drawChildren(canvas)
+    drawGlowOver(canvas)
+    canvas.restore()
+  }
+
+  // The press's light over the children (pressGlowOver): white added in a Gaussian round the finger, inside the glass's
+  // corners.
+  private val glowOverPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
+  private val glowOverPath = Path()
+  private val glowOverRadii = FloatArray(8)
+  private var glowOverSpread = -1f
+  private var glowOverStrength = -1f
+
+  private fun drawGlowOver(canvas: Canvas) {
+    if (!pressGlowOver || !interactive || pressesSolid) return
+    val strength = pressGlow * glowLevel
+    if (strength <= 0f || pressGlowSpread <= 0f || width <= 0 || height <= 0) return
+    val sigma = pressGlowSpread * density
+    if (sigma != glowOverSpread || strength != glowOverStrength) {
+      // A Gaussian out to three spreads, in eight steps, centred at 0 and moved with the canvas.
+      val stops = FloatArray(GLOW_OVER_STOPS) { it / (GLOW_OVER_STOPS - 1f) }
+      val colors = IntArray(GLOW_OVER_STOPS) {
+        val r = stops[it] * 3f
+        val a = (strength * exp(-0.5f * r * r) * 255f).roundToInt().coerceIn(0, 255)
+        Color.argb(a, 255, 255, 255)
+      }
+      glowOverPaint.shader = RadialGradient(0f, 0f, sigma * 3f, colors, stops, Shader.TileMode.CLAMP)
+      glowOverSpread = sigma
+      glowOverStrength = strength
+    }
+    val top = cornerRadius * density
+    val bottom = (if (radiusBottom > 0f) radiusBottom else cornerRadius) * density
+    for (k in 0 until 4) glowOverRadii[k] = top
+    for (k in 4 until 8) glowOverRadii[k] = bottom
+    glowOverPath.rewind()
+    glowOverPath.addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), glowOverRadii, Path.Direction.CW)
+    canvas.save()
+    canvas.clipPath(glowOverPath)
+    // Right under the finger, as iOS's sheet's is, not drawn in toward the middle as a button's.
+    canvas.translate(glowFollowX * density, glowFollowY * density)
+    canvas.drawCircle(0f, 0f, sigma * 3f, glowOverPaint)
     canvas.restore()
   }
 
@@ -510,6 +555,7 @@ class GlassView(context: Context, appContext: AppContext) : GlassPlain(context, 
       applyPress(recording)
       drawGlass(recording)
       drawChildren(recording)
+      drawGlowOver(recording)
       recording.restore()
     } finally {
       drawingLifted = false

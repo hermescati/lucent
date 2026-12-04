@@ -90,6 +90,12 @@ All are `Stack.Screen` options, the same on both platforms.
   the detent nearest where the release's speed would carry it, or away, carrying the finger's speed. A tap on the
   dimming sends it down in 105ms, easing in for two frames and then dropping, on iOS's curve. The dimming follows the
   sheet's position.
+- A finger on a floating sheet in dark mode presses it as a glass button is pressed, as iOS 27.2's is: anywhere on
+  it, a row or a bar button too, the sheet grows about 2pt at each edge and lights up under the finger, over its rows
+  and background. It stays pressed while the touch drags the sheet and lets go when the finger lifts. The large sheet
+  doesn't press, and neither does a light one, as on iOS.
+- A bar button whose touch drags the sheet stays pressed until the finger lifts, as on iOS, and stretches with the
+  finger's travel: dragged 275 down, iOS's Done goes 9% narrower and 8% taller, and Lucent's matches it.
 - A drag on the dimming does nothing, as on iOS: the page under it doesn't scroll.
 - Scrolling content and the sheet share a drag as on iOS: with `sheetExpandsWhenScrolledToEdge`, an upward scroll at a
   smaller detent moves the sheet, and the content scrolls once the sheet is at its largest; scrolled to its top, a
@@ -136,4 +142,5 @@ On Android, as on iOS:
 
 Below Android 13, with high-contrast text, or with `setGlassFallback('solid')`, the sheet is drawn solid in light and
 dark mode, without the shader: an opaque card, with the same detents, motion and dimming.
-The bar's buttons on it lie flat, with their outline and no shadow, as One UI's buttons on a sheet do.
+The bar's buttons on it lie flat, with their outline and no shadow, as One UI's buttons on a sheet do. A touch doesn't
+press the solid sheet.

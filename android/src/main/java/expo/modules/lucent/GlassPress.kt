@@ -7,6 +7,7 @@ import android.graphics.RectF
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import android.view.Window
 import expo.modules.kotlin.AppContext
 import kotlin.math.abs
 import kotlin.math.exp
@@ -30,6 +31,26 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
   protected var pressedShape = -1
   private var pressedChild: View? = null
   protected val pressedRect = RectF()
+
+  /**
+   * A gesture taking the touch over (react-native-gesture-handler's, a sheet's drag) leaves the press on and following the
+   * finger until it lifts, as iOS 27.2 keeps a sheet's bar button pressed while the button's touch drags the sheet. Off,
+   * it ends there, as it always has.
+   */
+  var holdPress = false
+  // While held past a takeover: the window's touch callback that follows the finger, and the one it stands in for.
+  private var heldBy: Window.Callback? = null
+  private var heldOriginal: Window.Callback? = null
+  private var heldWindow: Window? = null
+  private val onScreen = IntArray(2)
+  // Where the touch went down on screen, and how far it has gone since once held: iOS 27.2 stretches a held sheet
+  // button by the finger's travel, though the button rides along under it (measured: 0.029% narrower and taller per
+  // point dragged, near the pull past an edge). Kept after the lift so the stretch settles with the press.
+  private var rawDownX = 0f
+  private var rawDownY = 0f
+  private var heldDrag = false
+  private var heldDragX = 0f
+  private var heldDragY = 0f
 
   override fun dispatchTouchEvent(event: MotionEvent): Boolean {
     val handled = super.dispatchTouchEvent(event)
@@ -58,6 +79,11 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
         glowFollowY = touchY
         downX = touchX
         downY = touchY
+        rawDownX = event.rawX / density
+        rawDownY = event.rawY / density
+        heldDrag = false
+        heldDragX = 0f
+        heldDragY = 0f
         pressTarget = 1f
         invalidate()
         return true
@@ -74,12 +100,66 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
   // here rather than dispatchTouchEvent, and keeps the rest of the touch, the lift too: the press ends then.
   override fun onTouchEvent(event: MotionEvent): Boolean {
     if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
-      if (pressTarget != 0f) {
+      if (pressTarget != 0f && !(holdPress && holdUntilLift())) {
         pressTarget = 0f
         invalidate()
       }
     }
     return super.onTouchEvent(event)
+  }
+
+  // Follows the rest of the touch from the window, where it still arrives: the finger in this view's own points (it
+  // moves with what took the touch, a sheet), until the lift lets the press go. False where there's no window to watch.
+  private fun holdUntilLift(): Boolean {
+    if (heldBy != null) return true
+    val window = appContext.currentActivity?.window ?: return false
+    val original = window.callback ?: return false
+    val follower = object : Window.Callback by original {
+      override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val handled = original.dispatchTouchEvent(event)
+        // Left in place by a callback that stood in for it after it, it only passes touches on once it's let go.
+        if (heldBy !== this) return handled
+        when (event.actionMasked) {
+          MotionEvent.ACTION_MOVE -> follow(event.rawX, event.rawY)
+          MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> letGo()
+        }
+        return handled
+      }
+    }
+    window.callback = follower
+    heldBy = follower
+    heldOriginal = original
+    heldWindow = window
+    heldDrag = true
+    return true
+  }
+
+  private fun follow(rawX: Float, rawY: Float) {
+    getLocationOnScreen(onScreen)
+    touchX = (rawX - onScreen[0]) / density
+    touchY = (rawY - onScreen[1]) / density
+    heldDragX = rawX / density - rawDownX
+    heldDragY = rawY / density - rawDownY
+    invalidate()
+  }
+
+  private fun letGo() {
+    val follower = heldBy ?: return
+    val window = heldWindow
+    // Put back the callback it stood in for, unless something has stood in for it since: then it only passes touches on.
+    if (window != null && window.callback === follower) window.callback = heldOriginal
+    heldBy = null
+    heldOriginal = null
+    heldWindow = null
+    if (pressTarget != 0f) {
+      pressTarget = 0f
+      invalidate()
+    }
+  }
+
+  override fun onDetachedFromWindow() {
+    letGo()
+    super.onDetachedFromWindow()
   }
 
   protected fun stepPress() {
@@ -210,7 +290,8 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
   protected fun shapePullScale(): Pair<Float, Float> {
     val px = kotlin.math.abs(shapePullX)
     val py = kotlin.math.abs(shapePullY)
-    return Pair(1f + PULL_STRETCH * (px - py), 1f + PULL_STRETCH * (py - px))
+    val rate = if (heldDrag) HELD_STRETCH else PULL_STRETCH
+    return Pair(1f + rate * (px - py), 1f + rate * (py - px))
   }
 
   // How far the finger is past the pressed glass along one axis, signed, in points, eased in and out with the press.
@@ -225,22 +306,32 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
     return past.coerceIn(-PULL_REACH, PULL_REACH) * pullShare
   }
 
+  private fun heldPull(drag: Float): Float = drag.coerceIn(-PULL_REACH, PULL_REACH) * pullShare
+
   protected val shapePullX: Float
-    get() = if (pressedShape < 0 || pressesSolid) 0f else pullOf(glowFollowX, pressedRect.left, pressedRect.right)
+    get() =
+      if (pressedShape < 0 || pressesSolid) 0f
+      else if (heldDrag) heldPull(heldDragX)
+      else pullOf(glowFollowX, pressedRect.left, pressedRect.right)
 
   protected val shapePullY: Float
-    get() = if (pressedShape < 0 || pressesSolid) 0f else pullOf(glowFollowY, pressedRect.top, pressedRect.bottom)
+    get() =
+      if (pressedShape < 0 || pressesSolid) 0f
+      else if (heldDrag) heldPull(heldDragY)
+      else pullOf(glowFollowY, pressedRect.top, pressedRect.bottom)
 
   // With pressPull, from where the finger went down; otherwise past the glass's edge.
   private val pullX: Float
     get() =
       if (pressGrow <= 0f || pressesShapes || pressesSolid) 0f
+      else if (heldDrag) heldPull(heldDragX)
       else if (pressPull != null) (glowFollowX - downX).coerceIn(-PULL_REACH, PULL_REACH) * pullShare
       else pullOf(glowFollowX, 0f, width / density)
 
   private val pullY: Float
     get() =
       if (pressGrow <= 0f || pressesShapes || pressesSolid) 0f
+      else if (heldDrag) heldPull(heldDragY)
       else if (pressPull != null) (glowFollowY - downY).coerceIn(-PULL_REACH, PULL_REACH) * pullShare
       else pullOf(glowFollowY, 0f, height / density)
 
@@ -324,7 +415,7 @@ abstract class GlassPress(context: Context, appContext: AppContext) : GlassProps
         val w = width / density
         val h = height / density
         pulled[0] * ((if (w > 0f) abs(px) / w else 0f) - (if (h > 0f) abs(py) / h else 0f))
-      } else PULL_STRETCH * (abs(px) - abs(py))
+      } else (if (heldDrag) HELD_STRETCH else PULL_STRETCH) * (abs(px) - abs(py))
     pressMove[0] = (lx * PRESS_LEAN + px * shift) * density
     pressMove[1] = (ly * PRESS_LEAN + py * shift) * density
     pressMove[2] = scale * (1f + PRESS_STRETCH * abs(lx) - PRESS_STRETCH * abs(ly)) * (1f + pull)

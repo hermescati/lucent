@@ -177,6 +177,8 @@ interface RowProps {
  * it. Only for untinted capsules, and no more than the shader draws.
  */
 export const BarGlassRow = ({ children, style, height, presence: own, pressable = true, hidden }: RowProps) => {
+  // On a sheet, a drag that starts on a capsule moves the sheet and keeps it pressed after the finger, as iOS's does.
+  const onSheet = useContext(SheetEntryContext) !== null;
   const side = useContext(BarGlassPresenceContext);
   const presence = own ?? side ?? undefined;
   const material = useBarMaterial();
@@ -313,6 +315,7 @@ export const BarGlassRow = ({ children, style, height, presence: own, pressable 
         pressGrow={glassPress.grow}
         pressGlowSpread={glassPress.groupGlowSpread}
         pressShapes={visible.map((shape) => (pressable && shape.interactive ? glowFor(shape.width, false) : 0))}
+        holdPress={onSheet}
         onLayout={(event) => laidOut.set(event.nativeEvent.layout.height)}
         importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
         style={style}>
@@ -379,6 +382,8 @@ export const BarCapsule = ({
   // Under a dimming sheet, held as a disabled capsule is, and drawn flat (UnderSheetFlat).
   const covered = useUnderSheet();
   const inert = disabled || covered;
+  // On a sheet, a drag that starts on the capsule moves the sheet and keeps it pressed after the finger, as iOS's does.
+  const onSheet = useContext(SheetEntryContext) !== null;
   const split = useContext(SplitScaleContext);
   const splitScale = split?.scale ?? null;
   useEffect(() => {
@@ -448,6 +453,7 @@ export const BarCapsule = ({
       continuous={1}
       glassTint={tint}
       interactive={!inert}
+      holdPress={onSheet}
       pressGrow={glassPress.grow}
       pressGlow={glowFor(width, Boolean(tint))}
       pressGlowSpread={glassPress.glowSpread}

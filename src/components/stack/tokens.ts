@@ -570,6 +570,11 @@ export const sheet = {
   blurRadius: 20,
   // iOS's dark sheet keeps more of a photo's colour under it than its grey would (simulator, over a photo).
   saturation: { light: 1, dark: 1.3 },
+  // A finger on a floating dark sheet, anywhere on it, presses its glass as it does a button's (iOS 27.2, iPhone 18 Pro
+  // Max): the sheet grows about 2.2pt at each edge and lights under the finger, +18 levels even 60pt round it, half that
+  // at 110pt and gone by 200pt. It stays pressed while the touch drags the sheet and lets go with the finger. The large
+  // sheet, opaque and flush, doesn't press, nor does a light one, whose touch changes nothing.
+  press: { grow: 4.5, glow: 0.08, glowSpread: 90 },
 } as const;
 
 /** A sheet's motion (iOS 27.2 simulator recordings). */
