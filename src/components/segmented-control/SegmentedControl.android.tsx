@@ -183,8 +183,31 @@ const Control = ({
     }
   };
 
+  // Segments added or taken away: the labels change at once and the thumb takes its new width there, but it glides from
+  // where it was to its segment's new middle, clipped to the track on the way, as iOS 27.2's does (the same glide as a
+  // selection set from outside).
+  const [clipped, setClipped] = useState(false);
+  const [counted, setCounted] = useState(count);
+  if (counted !== count) {
+    setCounted(count);
+    if (shown.get() >= 0 && shown.get() < count && layoutWidth.get() > 0 && !reduced.get()) setClipped(true);
+  }
   useEffect(() => {
-    place(shown.get(), layoutWidth.get(), count);
+    const index = shown.get();
+    const at = layoutWidth.get();
+    const from = lens.x.get();
+    place(index, at, count);
+    if (index < 0 || index >= count || at <= 0 || grabbing.get()) return;
+    if (reduced.get()) {
+      fadeTo(index);
+      return;
+    }
+    lens.x.set(from);
+    lens.x.set(
+      withSpring(centerOf(index, at, count), programmatic, (finished) => {
+        if (finished) scheduleOnRN(setClipped, false);
+      }),
+    );
   }, [count]);
 
   // A selection changed from outside slides the thumb as it is, on iOS 27.2's spring, without lifting it into glass.
@@ -231,6 +254,8 @@ const Control = ({
       const index = indexAt(event.x, layoutWidth.get(), total.get());
       grabbing.set(index === shown.get() && !reduced.get());
       if (grabbing.get()) {
+        // A held thumb lifts into glass past the track, which a glide's clipping would cut off.
+        scheduleOnRN(setClipped, false);
         hover.set(index);
         lens.press(event.x);
         return;
@@ -382,6 +407,7 @@ const Control = ({
           onLayout={layout}
           style={[
             { height, borderRadius: height / 2, backgroundColor: color.segmentedTrack },
+            clipped && styles.clipped,
             !enabled && styles.disabled,
           ]}>
           {visible ? (
@@ -492,4 +518,5 @@ const styles = StyleSheet.create({
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   label: { includeFontPadding: false, textAlign: 'center' },
   disabled: { opacity: segmentedLayout.disabledOpacity },
+  clipped: { overflow: 'hidden' },
 });
