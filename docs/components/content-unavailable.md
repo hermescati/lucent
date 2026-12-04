@@ -10,6 +10,10 @@ and the actions that fix it, centred in the space left between the bars. The API
 - **Android:** Lucent's recreation, measured against iOS 27.2 on the iPhone 18 Pro Max simulator: the symbol, the type,
   the gaps and the actions, at every text size, light and dark, left to right and right to left.
 
+<p align="center">
+  <img src="../media/content-unavailable.webp" width="540" alt="Lucent's ContentUnavailableView on Android in dark mode: two buttons chosen on its page and shown, Create Campaign pressed, then back, search set to a searched text and shown, then back" />
+</p>
+
 > Try it: in the [playground](../../example), open **Components → Content Unavailable**. Every prop below has a row
 > there, **Show It** opens the view as a screen would hold it (over the page or over an empty grouped list), and the
 > page shows the code for what you set.
