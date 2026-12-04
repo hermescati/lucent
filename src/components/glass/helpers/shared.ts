@@ -1,5 +1,6 @@
 import type { GlassStyle, GlassViewProps } from 'expo-glass-effect';
 import type { StyleProp, ViewStyle } from 'react-native';
+
 import { createLucentContext } from '../../../theme/context';
 
 export interface GlassShape {
