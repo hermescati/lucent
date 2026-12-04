@@ -55,6 +55,43 @@ export const scrollSettings = {
     values: [
       { key: 'off', label: 'None' },
       { key: 'row', label: 'One row (60)' },
+      { key: 'rows', label: 'Three rows (180)' },
+    ],
+  },
+  snapToOffsets: {
+    label: 'snapToOffsets',
+    values: [
+      { key: 'off', label: 'None' },
+      { key: 'some', label: '0, 600, 1500, 3000' },
+    ],
+  },
+  snapToAlignment: {
+    label: 'snapToAlignment',
+    values: [
+      { key: 'start', label: 'start' },
+      { key: 'center', label: 'center' },
+      { key: 'end', label: 'end' },
+    ],
+  },
+  snapToStart: {
+    label: 'snapToStart',
+    values: [
+      { key: 'on', label: 'true' },
+      { key: 'off', label: 'false' },
+    ],
+  },
+  snapToEnd: {
+    label: 'snapToEnd',
+    values: [
+      { key: 'on', label: 'true' },
+      { key: 'off', label: 'false' },
+    ],
+  },
+  disableIntervalMomentum: {
+    label: 'disableIntervalMomentum',
+    values: [
+      { key: 'off', label: 'false' },
+      { key: 'on', label: 'true' },
     ],
   },
   indicator: {
@@ -121,7 +158,14 @@ export const scrollPropsOf = (params: ScrollParams): ScrollViewProps => {
   }
   if (params.decelerationRate === 'fast') props.decelerationRate = 'fast';
   if (params.pagingEnabled === 'on') props.pagingEnabled = true;
-  if (params.snapToInterval === 'row') props.snapToInterval = rowSize;
+  if (params.snapToInterval !== 'off') props.snapToInterval = params.snapToInterval === 'rows' ? rowSize * 3 : rowSize;
+  if (params.snapToOffsets === 'some') props.snapToOffsets = [0, 600, 1500, 3000];
+  if (params.snapToAlignment !== 'start') {
+    props.snapToAlignment = params.snapToAlignment as ScrollViewProps['snapToAlignment'];
+  }
+  if (params.snapToStart === 'off') props.snapToStart = false;
+  if (params.snapToEnd === 'off') props.snapToEnd = false;
+  if (params.disableIntervalMomentum === 'on') props.disableIntervalMomentum = true;
   if (params.indicator === 'hidden') {
     props[horizontal ? 'showsHorizontalScrollIndicator' : 'showsVerticalScrollIndicator'] = false;
   } else if (params.indicator !== 'default') {

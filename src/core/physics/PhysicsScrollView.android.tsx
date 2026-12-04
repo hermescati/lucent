@@ -10,6 +10,13 @@ interface PhysicsProps extends ViewProps {
   bounces?: boolean;
   alwaysBounce?: boolean;
   scrollEnabled?: boolean;
+  pagingEnabled?: boolean;
+  snapToInterval?: number;
+  snapToOffsets?: readonly number[];
+  disableIntervalMomentum?: boolean;
+  snapToAlignment?: 'start' | 'center' | 'end';
+  snapToStart?: boolean;
+  snapToEnd?: boolean;
   refreshLead?: number;
   refreshRest?: number;
   refreshing?: boolean;
@@ -58,6 +65,13 @@ export const PhysicsScrollView = ({
   decelerationRate,
   horizontal,
   scrollEnabled,
+  pagingEnabled,
+  snapToInterval,
+  snapToOffsets,
+  disableIntervalMomentum,
+  snapToAlignment,
+  snapToStart,
+  snapToEnd,
   refreshLead,
   refreshRest,
   refreshing,
@@ -85,6 +99,13 @@ export const PhysicsScrollView = ({
         alwaysBounceHorizontal={alwaysBounceHorizontal}
         decelerationRate={decelerationRate}
         scrollEnabled={scrollEnabled}
+        pagingEnabled={pagingEnabled}
+        snapToInterval={snapToInterval}
+        snapToOffsets={snapToOffsets}
+        disableIntervalMomentum={disableIntervalMomentum}
+        snapToAlignment={snapToAlignment}
+        snapToStart={snapToStart}
+        snapToEnd={snapToEnd}
         showsVerticalScrollIndicator={showsVerticalScrollIndicator}
         showsHorizontalScrollIndicator={showsHorizontalScrollIndicator}
       />
@@ -98,6 +119,14 @@ export const PhysicsScrollView = ({
       // React Native turns it on along the scroll view's axis, so content that fits still bounces.
       alwaysBounce={(horizontal ? alwaysBounceHorizontal : alwaysBounceVertical) ?? true}
       scrollEnabled={scrollEnabled ?? true}
+      // A page per swipe, or the flick's landing moved to a snap point (React Native's props, as UIKit settles them).
+      pagingEnabled={pagingEnabled ?? false}
+      snapToInterval={snapToInterval ?? 0}
+      snapToOffsets={snapToOffsets ?? []}
+      disableIntervalMomentum={disableIntervalMomentum ?? false}
+      snapToAlignment={snapToAlignment ?? 'start'}
+      snapToStart={snapToStart ?? true}
+      snapToEnd={snapToEnd ?? true}
       refreshLead={refreshLead}
       refreshRest={refreshRest}
       refreshing={refreshing}

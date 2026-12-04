@@ -21,11 +21,14 @@ import com.facebook.react.views.scroll.ScrollEventType
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.views.ExpoView
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * iOS's scroll physics on React Native's own Android scroll view, which it holds. React Native's view still lays out its
@@ -42,6 +45,10 @@ import kotlin.math.pow
  * - iOS's scroll indicator, drawn over the content: a 3pt capsule 3pt in, along a track inset by the bars, as long as the
  *   track times the view over the content (at least 36pt), shrinking by the stretch past an end (to 7pt), shown while the
  *   content moves and fading out over 190ms once it has been still for 1.08s.
+ * - `pagingEnabled`: a release settles on the page nearest where a flick would coast to (the normal deceleration's
+ *   projection), at most one page from where the drag began, on a spring of ω 15.8 rad/s, ζ 0.87;
+ * - `snapToInterval` / `snapToOffsets`: React Native's iOS rules pick the snap point from where the flick would coast to,
+ *   and the normal deceleration lands on it, as UIKit decelerates to a moved target offset.
  *
  * Along either axis: it holds a ReactScrollView, or a ReactHorizontalScrollView for `horizontal`.
  */
@@ -67,6 +74,15 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   var indicatorInsetBottom = 0f
   var indicatorInsetLeft = 0f
   var indicatorInsetRight = 0f
+
+  // Paging and snapping, in points (React Native's props).
+  var pagingEnabled = false
+  var snapToInterval = 0f
+  var snapToOffsets: List<Float> = emptyList()
+  var disableIntervalMomentum = false
+  var snapToAlignment = "start"
+  var snapToStart = true
+  var snapToEnd = true
 
   var refreshLead = 0f
   var refreshRest = 0f
@@ -142,6 +158,10 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   private var dragReported = false
   private var dragStart = 0f
   private var dragStartPosition = 0f
+  // Where the content was as the drag began: a page or a snap point moves on at most one from there.
+  private var dragFrom = 0f
+  // A fling retargeted to land on a snap point: where it ends exactly.
+  private var flingTarget = Float.NaN
   private var velocity: VelocityTracker? = null
 
   // Where the content is, in pixels along the scroll: from 0 to range in bounds, below 0 or past range when stretched.
@@ -156,6 +176,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   private var motionVelocity = 0f // px per ms
   private var springEdge = 0f
   private var springOmega = SPRING_OMEGA
+  private var springDamping = 1f
   // Whether JS was told momentum began: a fling, or a release past an edge (UIKit decelerates back from one), but not a
   // refresh's rest coming or going.
   private var momentumReported = false
@@ -390,6 +411,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     dragReported = false
     dragStart = along(event)
     dragStartPosition = unstretchedFor(position)
+    dragFrom = position
     parent?.requestDisallowInterceptTouchEvent(true)
     NativeGestureUtil.notifyNativeGestureStarted(view, event)
     if (report) reportDrag()
@@ -449,9 +471,90 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
       // Past an edge the content moves slower than the finger, by the band's slope (1:1 within a refresh's lead).
       position < top -> spring(top, v * if (top - position <= lead) 1f else bandSlope(top - position - lead))
       position > bottom -> spring(bottom, v * bandSlope(position - bottom))
+      pagingEnabled && viewLength() > 0 -> page(v)
+      snapToInterval > 0f || snapToOffsets.isNotEmpty() -> snap(v)
       abs(v) * 1000f / density > MIN_FLING_PT_S -> fling(v)
       else -> motion = Motion.NONE
     }
+  }
+
+  // Where a flick released at `v` would coast to, as UIKit's target content offset.
+  private fun projected(v: Float, rate: Float = NORMAL_RATE): Float = position - v / ln(rate)
+
+  private fun page(v: Float) {
+    val size = viewLength().toFloat()
+    val from = Math.round(dragFrom / size)
+    var to = Math.round(projected(v) / size).coerceIn(from - 1, from + 1)
+    val last = Math.ceil((range() / size).toDouble()).toInt()
+    to = to.coerceIn(0, last)
+    reportMomentum(v)
+    springTo(min(to * size, range()), v, PAGE_OMEGA, PAGE_DAMPING)
+  }
+
+  // React Native's iOS snapping (RCTEnhancedScrollView's scrollViewWillEndDragging), moving UIKit's landing point:
+  // where the flick would coast to, then the snap point past it in the flick's direction (the nearest with no flick).
+  private fun snap(v: Float) {
+    val aim = projected(v, decelerationRate)
+    val target: Float
+    if (snapToOffsets.isNotEmpty()) {
+      val offsets = snapToOffsets.map { it * density }
+      val max = range()
+      var smaller = 0f
+      var larger = max
+      for (o in offsets) {
+        if (o <= aim && aim - o < aim - smaller) smaller = o
+        if (o >= aim && o - aim < larger - aim) larger = o
+      }
+      val nearest = if (aim - smaller < larger - aim) smaller else larger
+      val first = offsets.first()
+      val last = offsets.last()
+      var to =
+        when {
+          // Past the last (or before the first) point, without snapToEnd (snapToStart), it coasts freely.
+          !snapToEnd && aim >= last -> if (position >= last) Float.NaN else last
+          !snapToStart && aim <= first -> if (position <= first) Float.NaN else first
+          v > 0f -> larger
+          v < 0f -> smaller
+          else -> nearest
+        }
+      if (to.isNaN()) {
+        if (abs(v) * 1000f / density > MIN_FLING_PT_S) fling(v) else motion = Motion.NONE
+        return
+      }
+      to = to.coerceIn(0f, max)
+      target = to
+    } else {
+      val step = snapToInterval * density
+      // With disableIntervalMomentum, from where the content is: one interval on at most.
+      val from = if (disableIntervalMomentum) position else aim
+      val size = viewLength().toFloat()
+      val align =
+        when (snapToAlignment) {
+          "center" -> size * 0.5f + step * 0.5f
+          "end" -> size
+          else -> 0f
+        }
+      val index = (from + align) / step
+      val snapped =
+        when {
+          v > 0f -> Math.ceil(index.toDouble())
+          v < 0f -> Math.floor(index.toDouble())
+          else -> Math.rint(index.toDouble())
+        }
+      target = snapped.toFloat() * step - align
+    }
+    decayTo(target)
+  }
+
+  // The deceleration from where the content is, with the velocity that makes it come to rest exactly at `target`.
+  private fun decayTo(target: Float) {
+    if (abs(target - position) < 0.5f) {
+      apply(target)
+      motion = Motion.NONE
+      return
+    }
+    flingTarget = target
+    fling((target - position) * -ln(decelerationRate))
   }
 
   private fun fling(v: Float) {
@@ -476,8 +579,22 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     motion = Motion.SPRING
     springEdge = edge
     springOmega = SPRING_OMEGA
+    springDamping = 1f
     motionFrom = position - edge
     motionVelocity = v - SPRING_OMEGA / 1000f * motionFrom
+    motionStart = System.nanoTime()
+    Choreographer.getInstance().postFrameCallback(frame)
+  }
+
+  // To `edge` on a spring of `omega` and `damping`, from the velocity it has: a page settling.
+  private fun springTo(edge: Float, v: Float, omega: Float, damping: Float) {
+    Choreographer.getInstance().removeFrameCallback(frame)
+    motion = Motion.SPRING
+    springEdge = edge
+    springOmega = omega
+    springDamping = damping
+    motionFrom = position - edge
+    motionVelocity = v
     motionStart = System.nanoTime()
     Choreographer.getInstance().postFrameCallback(frame)
   }
@@ -488,6 +605,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     motion = Motion.SPRING
     springEdge = edge
     springOmega = omega
+    springDamping = 1f
     motionFrom = position - edge
     motionVelocity = 0f
     motionStart = System.nanoTime()
@@ -497,6 +615,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   private fun stop() {
     if (motion == Motion.NONE) return
     motion = Motion.NONE
+    flingTarget = Float.NaN
     Choreographer.getInstance().removeFrameCallback(frame)
     if (momentumReported) emit(end = true, momentum = true)
     momentumReported = false
@@ -520,8 +639,21 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
             spring(if (x < top) top else bottom, v)
             return@FrameCallback
           }
+          if (!flingTarget.isNaN()) {
+            // A snap coasts all the way and lands exactly on its point.
+            if (abs(flingTarget - x) >= 1f) {
+              apply(x)
+              Choreographer.getInstance().postFrameCallback(frame)
+              return@FrameCallback
+            }
+            apply(flingTarget)
+            flingTarget = Float.NaN
+            stop()
+            return@FrameCallback
+          }
           apply(x.coerceIn(top, bottom))
           if (abs(v) * 1000f / density < STOP_PT_S || (x <= top || x >= bottom)) {
+            flingTarget = Float.NaN
             stop()
             return@FrameCallback
           }
@@ -530,10 +662,24 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
           val w = springOmega / 1000f
           val x0 = motionFrom
           val v0 = motionVelocity
-          // Critically damped: x(t) = (x0 + (v0 + ω·x0)·t)·e^(−ωt).
-          val decay = exp(-w * t)
-          val x = (x0 + (v0 + w * x0) * t) * decay
-          val v = (v0 - w * (v0 + w * x0) * t) * decay
+          val z = springDamping
+          val x: Float
+          val v: Float
+          if (z >= 1f) {
+            // Critically damped: x(t) = (x0 + (v0 + ω·x0)·t)·e^(−ωt).
+            val decay = exp(-w * t)
+            x = (x0 + (v0 + w * x0) * t) * decay
+            v = (v0 - w * (v0 + w * x0) * t) * decay
+          } else {
+            // Underdamped: x(t) = e^(−ζωt)·(x0·cos(ωd·t) + (v0 + ζω·x0)/ωd·sin(ωd·t)), ωd = ω·√(1 − ζ²).
+            val wd = w * sqrt(1f - z * z)
+            val decay = exp(-z * w * t)
+            val b = (v0 + z * w * x0) / wd
+            val c = cos(wd * t)
+            val sn = sin(wd * t)
+            x = decay * (x0 * c + b * sn)
+            v = decay * ((b * wd - z * w * x0) * c - (x0 * wd + z * w * b) * sn)
+          }
           if (abs(x) < 0.5f && abs(v) * 1000f / density < STOP_PT_S) {
             apply(springEdge)
             stop()
@@ -566,6 +712,9 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     private const val SPRING_OMEGA = 10.5f
     // A refresh's rest coming and going: the list's measured spring, 420ms with no bounce (ω = 2π / 0.42).
     private const val REFRESH_OMEGA = 14.96f
+    // A page settling: a spring just under critical damping, ω in rad/s (iOS 27.2: ω 15.1–16.5, ζ 0.84–0.88).
+    private const val PAGE_OMEGA = 15.8f
+    private const val PAGE_DAMPING = 0.87f
     // A release slower than this doesn't fling; a fling stops when it drops under STOP (points per second).
     private const val MIN_FLING_PT_S = 50f
     private const val STOP_PT_S = 10f

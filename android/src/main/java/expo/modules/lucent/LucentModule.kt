@@ -140,6 +140,15 @@ class LucentModule : Module() {
       Prop("indicatorInsetBottom") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetBottom = value ?: 0f }
       Prop("indicatorInsetLeft") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetLeft = value ?: 0f }
       Prop("indicatorInsetRight") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetRight = value ?: 0f }
+      Prop("pagingEnabled") { view: ScrollPhysicsView, value: Boolean? -> view.pagingEnabled = value ?: false }
+      Prop("snapToInterval") { view: ScrollPhysicsView, value: Float? -> view.snapToInterval = value ?: 0f }
+      Prop("snapToOffsets") { view: ScrollPhysicsView, value: List<Float>? -> view.snapToOffsets = value ?: emptyList() }
+      Prop("disableIntervalMomentum") { view: ScrollPhysicsView, value: Boolean? ->
+        view.disableIntervalMomentum = value ?: false
+      }
+      Prop("snapToAlignment") { view: ScrollPhysicsView, value: String? -> view.snapToAlignment = value ?: "start" }
+      Prop("snapToStart") { view: ScrollPhysicsView, value: Boolean? -> view.snapToStart = value ?: true }
+      Prop("snapToEnd") { view: ScrollPhysicsView, value: Boolean? -> view.snapToEnd = value ?: true }
       Prop("refreshLead") { view: ScrollPhysicsView, value: Float? -> view.refreshLead = value ?: 0f }
       Prop("refreshRest") { view: ScrollPhysicsView, value: Float? -> view.refreshRest = value ?: 0f }
       Prop("refreshing") { view: ScrollPhysicsView, value: Boolean? -> view.refreshing = value ?: false }
