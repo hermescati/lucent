@@ -23,6 +23,7 @@ import expo.modules.lucent.ScrollPhysicsView.Companion.INDICATOR_STRETCHED_MIN
 import expo.modules.lucent.ScrollPhysicsView.Companion.INDICATOR_WIDTH
 import expo.modules.lucent.ScrollPhysicsView.Companion.MIN_FLING_PT_S
 import expo.modules.lucent.ScrollPhysicsView.Companion.NORMAL_RATE
+import expo.modules.lucent.ScrollPhysicsView.Companion.SCROLL_TO_MS
 import expo.modules.lucent.ScrollPhysicsView.Companion.SLOP_PT
 import expo.modules.lucent.ScrollPhysicsView.Companion.SPRING_OMEGA
 import expo.modules.lucent.ScrollPhysicsView.Companion.STOP_PT_S
@@ -43,7 +44,11 @@ import kotlin.math.pow
  *   scrolls or stretches (iOS hands it to the scroll view around it the same way);
  * - a drag the editor took stays the editor's when it reaches an end mid-way: the editor stretches, the page stays;
  * - a touch during a fling or a bounce stops it, and the tap goes no further;
- * - iOS's scroll indicator, drawn here (Android's scroll bar can't shrink as the text stretches).
+ * - iOS's scroll indicator, drawn here (Android's scroll bar can't shrink as the text stretches);
+ * - the text's inset (UIKit's textContainerInset, 8pt above and below) is room the text scrolls through, as a scroll
+ *   view's contentInset, so scrolled text runs to the box's edges as on iOS: TextView clips its text to its padding
+ *   while scrolled, so the editor has none and the inset lives here. TextView's own scrolls to the cursor (typing, the
+ *   cursor moved) are re-aimed to keep the inset around the cursor's line, on UIKit's animated scroll.
  *
  * Android's own drag (TextView's) never runs: the editor's moves come here first.
  */
@@ -66,12 +71,19 @@ class EditorScroll private constructor(private val input: EditText) :
   private var dragStart = 0f
   private var dragStartPosition = 0f
 
-  private enum class Motion { NONE, FLING, SPRING }
+  private enum class Motion { NONE, FLING, SPRING, EASE }
   private var motion = Motion.NONE
   private var motionFrom = 0f
   private var motionVelocity = 0f // px per ms
   private var motionStart = 0L
   private var springEdge = 0f
+  // An eased scroll to the cursor: where to.
+  private var easeTo = 0f
+
+  // The text's inset above and below, in px (React Native gives the editor no vertical padding).
+  var inset = 0f
+  // Whether this view is scrolling the text, as opposed to TextView.
+  private var applying = false
 
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val bar = RectF()
@@ -85,13 +97,31 @@ class EditorScroll private constructor(private val input: EditText) :
   private val atTop =
     ViewTreeObserver.OnPreDrawListener {
       if (untouched && input.isFocused) untouched = false
-      if (untouched && input.scrollY != 0) {
-        apply(0f)
+      if (untouched && input.scrollY != Math.round(top())) {
+        apply(top())
       }
       true
     }
 
+  // TextView's scrolls to the cursor. An animated one (it animates when it last scrolled a while ago) asks this
+  // Scroller to run it, which hands it here instead; an instant one shows as a scroll this view didn't make.
+  private val cursorScroller =
+    object : android.widget.Scroller(input.context) {
+      override fun startScroll(startX: Int, startY: Int, dx: Int, dy: Int, duration: Int) =
+        textScrolled((startY + dy).toFloat(), animated = true)
+      override fun startScroll(startX: Int, startY: Int, dx: Int, dy: Int) =
+        textScrolled((startY + dy).toFloat(), animated = true)
+      override fun computeScrollOffset() = false
+    }
+
+  private val scrollWatch =
+    ViewTreeObserver.OnScrollChangedListener {
+      val y = input.scrollY.toFloat()
+      if (!applying && !dragging && motion == Motion.NONE && abs(y - position) >= 1f) textScrolled(y, animated = false)
+    }
+
   init {
+    input.setScroller(cursorScroller)
     input.setOnTouchListener(this)
     input.overlay.add(this)
     input.addOnAttachStateChangeListener(this)
@@ -100,19 +130,68 @@ class EditorScroll private constructor(private val input: EditText) :
 
   override fun onViewAttachedToWindow(view: View) {
     view.viewTreeObserver.addOnPreDrawListener(atTop)
+    view.viewTreeObserver.addOnScrollChangedListener(scrollWatch)
   }
 
   override fun onViewDetachedFromWindow(view: View) {
     view.viewTreeObserver.removeOnPreDrawListener(atTop)
+    view.viewTreeObserver.removeOnScrollChangedListener(scrollWatch)
     stop()
   }
 
-  // The text's scroll range: its layout past what the editor shows between its paddings.
-  private fun range(): Float {
+  // The top edge: the inset above the text.
+  private fun top(): Float = -inset
+
+  // TextView's own end: its layout past what the editor shows between its paddings.
+  private fun textEnd(): Float {
     val layout = input.layout ?: return 0f
     val shown = input.height - input.extendedPaddingTop - input.extendedPaddingBottom
-    return max(0f, (layout.height - shown).toFloat())
+    return (layout.height - shown).toFloat()
   }
+
+  // The far edge: TextView's end and the inset below the text; the top edge when the text fits.
+  private fun range(): Float = max(top(), textEnd() + inset)
+
+  // Whether the text scrolls at all.
+  private fun scrolls(): Boolean = range() > top() + 0.5f
+
+  // TextView scrolled the text to `target` (to the cursor, or its ends): there with the inset kept around the cursor's
+  // line, as UITextView keeps its text container inset in view.
+  private fun textScrolled(target: Float, animated: Boolean) {
+    var to =
+      when {
+        target <= 0.5f -> top()
+        target >= textEnd() - 0.5f -> range()
+        else -> target
+      }
+    val layout = input.layout
+    if (input.isFocused && layout != null) {
+      val line = layout.getLineForOffset(max(0, input.selectionEnd))
+      val lineTop = (layout.getLineTop(line) + input.extendedPaddingTop).toFloat()
+      val lineBottom = (layout.getLineBottom(line) + input.extendedPaddingTop).toFloat()
+      if (lineBottom > to + input.height - inset) to = lineBottom - input.height + inset
+      if (lineTop < to + inset) to = lineTop - inset
+    }
+    to = to.coerceIn(top(), range())
+    if (!animated || abs(to - position) < 1f) {
+      stop()
+      apply(to)
+      return
+    }
+    ease(to)
+  }
+
+  // To `to` on UIKit's animated scroll (setContentOffset(animated:), ScrollPhysicsView's scrollTo).
+  private fun ease(to: Float) {
+    Choreographer.getInstance().removeFrameCallback(frame)
+    motion = Motion.EASE
+    motionFrom = position
+    easeTo = to
+    motionStart = System.nanoTime()
+    Choreographer.getInstance().postFrameCallback(frame)
+  }
+
+  private val easing = android.view.animation.PathInterpolator(0.35f, 0.02f, 0.67f, 1f)
 
   private fun extent(): Float = max(1f, input.height.toFloat())
 
@@ -135,8 +214,9 @@ class EditorScroll private constructor(private val input: EditText) :
 
   private fun positionFor(unstretched: Float): Float {
     val end = range()
+    val top = top()
     return when {
-      unstretched < 0f -> -stretch(-unstretched)
+      unstretched < top -> top - stretch(top - unstretched)
       unstretched > end -> end + stretch(unstretched - end)
       else -> unstretched
     }
@@ -144,8 +224,9 @@ class EditorScroll private constructor(private val input: EditText) :
 
   private fun unstretchedFor(drawn: Float): Float {
     val end = range()
+    val top = top()
     return when {
-      drawn < 0f -> -pullFor(-drawn)
+      drawn < top -> top - pullFor(top - drawn)
       drawn > end -> end + pullFor(drawn - end)
       else -> drawn
     }
@@ -153,13 +234,15 @@ class EditorScroll private constructor(private val input: EditText) :
 
   private fun apply(drawn: Float) {
     position = drawn
+    applying = true
     input.scrollTo(input.scrollX, Math.round(drawn))
+    applying = false
     invalidateSelf()
   }
 
   override fun onTouch(view: View, event: MotionEvent): Boolean {
     // Text that fits doesn't scroll: React Native lets the page have the touch.
-    if (range() <= 0f && motion == Motion.NONE && !dragging) return false
+    if (!scrolls() && motion == Motion.NONE && !dragging) return false
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         untouched = false
@@ -191,7 +274,7 @@ class EditorScroll private constructor(private val input: EditText) :
           if (abs(dy) > slop && abs(dy) > abs(dx)) {
             // The finger going up moves the text forward.
             val forward = dy < 0f
-            val can = if (forward) position < range() - 0.5f else position > 0.5f
+            val can = if (forward) position < range() - 0.5f else position > top() + 0.5f
             if (!can && !caught) {
               // At an end, pulling outward: the page's.
               letGo(event)
@@ -255,8 +338,9 @@ class EditorScroll private constructor(private val input: EditText) :
 
   private fun release(v: Float) {
     val end = range()
+    val top = top()
     when {
-      position < 0f -> spring(0f, v * bandSlope(-position))
+      position < top -> spring(top, v * bandSlope(top - position))
       position > end -> spring(end, v * bandSlope(position - end))
       abs(v) * 1000f / density > MIN_FLING_PT_S -> fling(v)
       else -> motion = Motion.NONE
@@ -296,9 +380,10 @@ class EditorScroll private constructor(private val input: EditText) :
           val x = motionFrom + motionVelocity * (NORMAL_RATE.pow(t) - 1f) / k
           val v = motionVelocity * NORMAL_RATE.pow(t)
           val end = range()
-          if (x < 0f || x > end) {
-            apply(x.coerceIn(0f, end))
-            spring(if (x < 0f) 0f else end, v)
+          val top = top()
+          if (x < top || x > end) {
+            apply(x.coerceIn(top, end))
+            spring(if (x < top) top else end, v)
             return@FrameCallback
           }
           apply(x)
@@ -321,6 +406,14 @@ class EditorScroll private constructor(private val input: EditText) :
           }
           apply(springEdge + x)
         }
+        Motion.EASE -> {
+          val f = min(1f, t / SCROLL_TO_MS)
+          apply(motionFrom + (easeTo - motionFrom) * easing.getInterpolation(f))
+          if (f >= 1f) {
+            stop()
+            return@FrameCallback
+          }
+        }
         Motion.NONE -> return@FrameCallback
       }
       Choreographer.getInstance().postFrameCallback(frame)
@@ -330,7 +423,8 @@ class EditorScroll private constructor(private val input: EditText) :
   // shown while the text moves and fading 1.08s after. Drawn in the overlay, which scrolls with the text.
   override fun draw(canvas: Canvas) {
     val end = range()
-    if (end <= 0f) return
+    val lo = top()
+    if (end <= lo + 0.5f) return
     val drawn = input.scrollY.toFloat()
     val now = SystemClock.uptimeMillis()
     if (drawn != seenAt) {
@@ -346,15 +440,15 @@ class EditorScroll private constructor(private val input: EditText) :
     val start = inset
     val track = input.height - inset * 2
     if (track <= 0f) return
-    val whole = end + input.height
+    val whole = end - lo + input.height
     val full = min(track, max(INDICATOR_MIN * density, track * input.height / whole))
-    val stretched = if (drawn < 0f) -drawn else if (drawn > end) drawn - end else 0f
+    val stretched = if (drawn < lo) lo - drawn else if (drawn > end) drawn - end else 0f
     val length = max(INDICATOR_STRETCHED_MIN * density, full - stretched)
     val from =
       when {
-        drawn < 0f -> start
+        drawn < lo -> start
         drawn > end -> start + track - length
-        else -> start + (track - full) * (drawn / end)
+        else -> start + (track - full) * ((drawn - lo) / (end - lo))
       }
     val width = INDICATOR_WIDTH * density
     // At the right in a right-to-left layout too, as UIScrollView keeps it.
@@ -378,11 +472,12 @@ class EditorScroll private constructor(private val input: EditText) :
     fun holds(input: EditText): Boolean = editors[input]?.let { it.dragging || it.caught } ?: false
 
     // An editor's scrolling: on for a multiline field that scrolls (a TextEditor), off for one that grows with its text.
-    fun set(input: EditText, scrolls: Boolean) {
+    fun set(input: EditText, scrolls: Boolean, inset: Float) {
       val existing = editors[input]
       if (!scrolls) {
         if (existing != null) {
           input.setOnTouchListener(null)
+          input.setScroller(null)
           input.overlay.remove(existing)
           existing.stop()
           editors.remove(input)
@@ -390,6 +485,7 @@ class EditorScroll private constructor(private val input: EditText) :
         return
       }
       val scroll = existing ?: EditorScroll(input).also { editors[input] = it }
+      scroll.inset = inset
       // iOS's indicator is drawn here, in place of Android's scroll bar (which TextCaret styles for other fields).
       input.isVerticalScrollBarEnabled = false
       val dark = (input.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==

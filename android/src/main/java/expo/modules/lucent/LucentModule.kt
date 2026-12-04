@@ -50,7 +50,7 @@ class LucentModule : Module() {
 
     // iOS's text cursor and selection handles, drawn in a text field itself (TextCaret); `shiftY`, how far the field's
     // drawn off its line, and `lineHeight` in dp; `grows`, a multiline field that grows with its text and never scrolls.
-    Function("setTextCaret") { tag: Int, color: Double, handleColor: Double, enabled: Boolean, shiftY: Double, lineHeight: Double, grows: Boolean ->
+    Function("setTextCaret") { tag: Int, color: Double, handleColor: Double, enabled: Boolean, shiftY: Double, lineHeight: Double, grows: Boolean, scrollInset: Double ->
       val context = appContext.reactContext as? ReactContext ?: return@Function
       android.os.Handler(android.os.Looper.getMainLooper()).post {
         val view = try {
@@ -60,7 +60,7 @@ class LucentModule : Module() {
         }
         val input = view as? EditText ?: return@post
         val density = input.resources.displayMetrics.density
-        TextCaret.set(input, color.toLong().toInt(), handleColor.toLong().toInt(), enabled, (shiftY * density).toFloat(), (lineHeight * density).toFloat(), grows)
+        TextCaret.set(input, color.toLong().toInt(), handleColor.toLong().toInt(), enabled, (shiftY * density).toFloat(), (lineHeight * density).toFloat(), grows, (scrollInset * density).toFloat())
       }
     }
 

@@ -691,6 +691,7 @@ class TextCaret private constructor(val input: EditText) :
       shiftY: Float,
       lineHeight: Float,
       grows: Boolean,
+      scrollInset: Float = 0f,
     ) {
       val caret = carets.getOrPut(input) { TextCaret(input) }
       caret.enabled = enabled
@@ -715,7 +716,7 @@ class TextCaret private constructor(val input: EditText) :
       scrollIndicator(input, grows)
       // A multiline field that scrolls (a TextEditor) scrolls with iOS's physics and draws iOS's indicator.
       val multiline = (input.inputType and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
-      EditorScroll.set(input, multiline && !grows)
+      EditorScroll.set(input, multiline && !grows, scrollInset)
       input.invalidate()
     }
   }

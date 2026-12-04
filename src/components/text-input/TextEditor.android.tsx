@@ -74,11 +74,17 @@ export const TextEditor = ({
   const align = textAlign === 'auto' || textAlign === undefined ? (I18nManager.isRTL ? 'right' : 'left') : textAlign;
   const box = StyleSheet.flatten(style as ViewStyle | undefined) ?? {};
 
+  // A box with a set height scrolls its text, and the inset above and below becomes room the text scrolls through, so
+  // scrolled text runs to the box's edges as in UITextView (Android clips text to its padding). A box sized by its text
+  // never scrolls and keeps the inset as padding.
+  const sized = box.height != null || box.flex != null || box.flexGrow != null;
+  const scrollInset = sized ? field.editorInset.vertical : 0;
   const applyCaret = useTextCaret(input, {
     color: cursorColor ?? accent,
     handleColor: accent,
     lineHeight: line,
     enabled: (editable ?? !readOnly) !== false,
+    scrollInset,
   });
 
   const editor = (
@@ -112,6 +118,7 @@ export const TextEditor = ({
       onChangeText={change}
       style={[
         styles.text,
+        sized ? styles.scrolled : null,
         { fontSize: size, lineHeight: line, color: colors.text },
         font,
         styled,
@@ -143,5 +150,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: field.editorInset.horizontal,
     paddingVertical: field.editorInset.vertical,
   },
+  scrolled: { paddingVertical: 0 },
   separator: { position: 'absolute', bottom: 0, end: 0 },
 });

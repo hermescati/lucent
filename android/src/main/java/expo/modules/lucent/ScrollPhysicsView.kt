@@ -892,7 +892,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     private const val PAGE_OMEGA = 15.8f
     private const val PAGE_DAMPING = 0.87f
     // An animated scrollTo's length, in ms (UIKit's setContentOffset(animated:), measured on 27.2 at 290 and 540pt).
-    private const val SCROLL_TO_MS = 291L
+    internal const val SCROLL_TO_MS = 291L
     // A release slower than this doesn't fling; a fling stops when it drops under STOP (points per second).
     internal const val MIN_FLING_PT_S = 50f
     internal const val STOP_PT_S = 10f
