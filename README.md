@@ -1,6 +1,6 @@
 # Lucent
 
-**iOS 26 Liquid Glass for Expo, on Android too.** The glass material, the floating tab bar, search and controls, from one API that copies Expo's own.
+**iOS 27 Liquid Glass for Expo, on Android too.** The glass, the tab bar, navigation bar and sheets, the alert, text fields, lists and controls, from one API that copies Expo's own.
 
 [![npm](https://img.shields.io/npm/v/expo-lucent)](https://www.npmjs.com/package/expo-lucent)
 [![Expo SDK](https://img.shields.io/badge/Expo%20SDK-58-000020)](https://docs.expo.dev/versions/v58.0.0/)
@@ -13,44 +13,56 @@
 
 ## Why Lucent
 
-iOS 26 brought Liquid Glass, and Expo gives you the real thing on iOS: `expo-glass-effect`, expo-router's `NativeTabs` and `@expo/ui`. On Android, the same code looks like a different app. The tab bar is a Material bottom bar, and the glass falls back to a plain `View`.
+iOS 26 brought Liquid Glass, and Expo gives you the real thing on iOS: `expo-glass-effect`, expo-router's `NativeTabs` and `Stack`, and `@expo/ui`. On Android, the same code looks like a different app. The tab bar is a Material bottom bar, and the glass falls back to a plain `View`.
 
 Lucent keeps Expo's APIs and fills in Android:
 
-- **On iOS**, every component is the system one. Lucent passes straight through to Expo, so you get Apple's glass, tab bar and controls.
-- **On Android**, Lucent draws an iOS-styled recreation: Liquid Glass through its own refraction shader, with iOS shapes, spacing, springs and press physics.
+- **On iOS**, every component is the system one. Lucent passes straight through to Expo, UIKit and SwiftUI, so you get Apple's own.
+- **On Android**, Lucent draws iOS 27's, measured frame by frame against the iOS 27.2 simulator: Liquid Glass through its own refraction shader, with iOS's shapes, spacing, type, springs and press physics. Below Android 13, it draws a solid look instead.
 
 Screens don't branch on the platform. They import from `expo-lucent` and get the right implementation on each, and because the props are Expo's, Expo's docs apply.
 
 ## Components
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/media/glass.webp" alt="Lucent's glass capsule on Android over a night street with string lights" /></td>
-    <td width="50%"><img src="docs/media/switch.webp" alt="Lucent's switch on Android in dark mode, its thumb turning into a glass lens while held" /></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/slider.webp" alt="Lucent's slider on Android in dark mode, its thumb turning into a glass lens while dragged" /></td>
-    <td><img src="docs/media/segmented-control.webp" alt="Lucent's segmented control on Android in dark mode, dragging the glass lens between segments" /></td>
-  </tr>
-</table>
+Each component's page has a recording on Android, its props, and how Android behaves.
 
-| Component                                                          | Exports                                                         | On iOS                          | On Android                                                                                      |
-| ------------------------------------------------------------------ | --------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [Glass](docs/components/glass.md)                                  | `GlassView`, `GlassContainer`, `GlassBackdrop`                  | `expo-glass-effect`             | Refraction shader that bends, blurs and lights what's behind                                    |
-| [Tab bar](docs/components/tabs.md)                                 | `NativeTabs`, `TabScrollView`, `useTabBarScroll`                | expo-router's `NativeTabs`      | Floating glass bar with the lens, drag between tabs, minimize, bottom accessory                 |
-| [Navigation bar](docs/components/stack.md)                         | `Stack`, `useHeaderScroll`, `useHeaderInset`, `useToolbarInset` | expo-router's `Stack`           | Glass bar buttons and bottom toolbar, large title that collapses on scroll, iOS's push          |
-| [Search bar](docs/components/search.md)                            | `SearchBar`, `useTabSearch`                                     | expo-router's `Stack.SearchBar` | The search tab morphs into a field that rides the keyboard                                      |
-| [Switch](docs/components/switch.md)                                | `Switch`                                                        | `@expo/ui`                      | Toggle whose thumb turns into a glass lens                                                      |
-| [Slider](docs/components/slider.md)                                | `Slider`                                                        | `@expo/ui`                      | Thin track with a glass-lens thumb that stretches at the ends                                   |
-| [Segmented control](docs/components/segmented-control.md)          | `SegmentedControl`                                              | `@expo/ui`                      | Capsule track with a thumb you tap or drag across segments                                      |
-| [Button](docs/components/button.md)                                | `Button`                                                        | `@expo/ui`                      | SwiftUI's buttons in every style, size, shape and role, with real glass that lifts when pressed |
-| [Progress view](docs/components/progress-view.md)                  | `ProgressView`                                                  | SwiftUI                         | iOS's grey spinner and thin capsule bar                                                         |
-| [Stepper](docs/components/stepper.md)                              | `Stepper`                                                       | SwiftUI                         | iOS 26's grey capsule, each side greying at its end                                             |
-| [Content unavailable view](docs/components/content-unavailable.md) | `ContentUnavailableView`                                        | `@expo/ui`                      | iOS's centred empty state: grey symbol, bold title, description and actions                     |
-| [Theming](docs/theming.md)                                         | `LucentProvider`, `useLucentTheme`                              | The accent (`tintColor`)        | Accent, colour scheme, glass opacity and colour overrides                                       |
+### Navigation
 
-Every component's page in [docs/](docs/README.md) lists its props, what Lucent adds and how Android behaves.
+From `expo-lucent/navigation`.
+
+| Component                                  | Exports                                                                          | Copies                          | On Android                                                                         |
+| ------------------------------------------ | -------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------- |
+| [Tab bar](docs/components/tabs.md)         | `NativeTabs`, `TabScrollView`, `useTabBarScroll`                                 | expo-router's `NativeTabs`      | The floating glass bar: the lens, dragging between tabs, minimizing, the accessory |
+| [Navigation bar](docs/components/stack.md) | `Stack`, `Stack.Toolbar`, `useHeaderScroll`, `useHeaderInset`, `useToolbarInset` | expo-router's `Stack`           | Glass bar buttons and bottom toolbar, the large title, iOS's push and swipe back   |
+| [Sheet](docs/components/sheet.md)          | `Stack` screens with `presentation: 'formSheet'`                                 | expo-router's `formSheet`       | The floating glass card: detents, the grabber, dimming, stacked sheets             |
+| [Search bar](docs/components/search.md)    | `SearchBar`, `useTabSearch`                                                      | expo-router's `Stack.SearchBar` | The search tab morphs into a field that rides the keyboard                         |
+
+### Glass, alerts and content
+
+From `expo-lucent`.
+
+| Component                                                          | Exports                                        | Copies                 | On Android                                                        |
+| ------------------------------------------------------------------ | ---------------------------------------------- | ---------------------- | ----------------------------------------------------------------- |
+| [Glass](docs/components/glass.md)                                  | `GlassView`, `GlassContainer`, `GlassBackdrop` | `expo-glass-effect`    | The refraction shader that bends, blurs and lights what's behind  |
+| [Alert](docs/components/alert.md)                                  | `Alert`                                        | React Native's `Alert` | A glass card over the app, with prompts and stacked buttons       |
+| [Lists](docs/components/lists.md)                                  | `List`, `ListItem`, `FieldGroup`               | `@expo/ui`             | Grouped and plain lists, swipe actions, reordering, the index bar |
+| [Text fields](docs/components/text-fields.md)                      | `TextInput`, `TextEditor`                      | `@expo/ui`, SwiftUI    | iOS's fields, cursor, selection handles and glass loupe           |
+| [Content unavailable view](docs/components/content-unavailable.md) | `ContentUnavailableView`                       | SwiftUI                | iOS's empty state: symbol, title, description and actions         |
+
+### Controls
+
+From `expo-lucent`.
+
+| Component                                                 | Exports            | Copies     | On Android                                                       |
+| --------------------------------------------------------- | ------------------ | ---------- | ---------------------------------------------------------------- |
+| [Button](docs/components/button.md)                       | `Button`           | `@expo/ui` | Every SwiftUI style, size, shape and role, with glass that lifts |
+| [Switch](docs/components/switch.md)                       | `Switch`           | `@expo/ui` | The toggle whose thumb turns into a glass lens                   |
+| [Segmented control](docs/components/segmented-control.md) | `SegmentedControl` | `@expo/ui` | The track with a glass thumb you tap or drag across segments     |
+| [Slider](docs/components/slider.md)                       | `Slider`           | `@expo/ui` | The thin track with a glass-lens thumb                           |
+| [Stepper](docs/components/stepper.md)                     | `Stepper`          | SwiftUI    | The grey capsule, each side greying at its end                   |
+| [Progress view](docs/components/progress-view.md)         | `ProgressView`     | SwiftUI    | iOS's spinner and thin capsule bar                               |
+
+[Theming](docs/theming.md) (`LucentProvider`, `useLucentTheme`, `useLucentFont`) sets the accent, colour scheme, glass opacity, colours and, on Android, the typeface (Inter by default).
 
 ## Requirements
 
@@ -60,7 +72,7 @@ Every component's page in [docs/](docs/README.md) lists its props, what Lucent a
 | React Native | 0.88                                                                                                                                     |
 | Build        | A [development build](https://docs.expo.dev/develop/development-builds/introduction/): Lucent ships native code, so Expo Go won't run it |
 | iOS          | 16.4+. Liquid Glass needs iOS 26; earlier versions get Expo's own fallbacks                                                              |
-| Android      | 7.0+ (API 24). Full refraction on Android 13+, blurred glass on 12, a tinted fill below that                                             |
+| Android      | 7.0+ (API 24). Liquid Glass on Android 13+; below that, and with high-contrast text, a solid look                                        |
 
 ## Install
 
@@ -92,6 +104,8 @@ If your app already uses Expo's components, switching is a change of import. The
 | `import { GlassView, GlassContainer } from 'expo-glass-effect'`           | `import { GlassView, GlassContainer } from 'expo-lucent'` |
 | `import { Switch, Slider, Button } from '@expo/ui'`                       | `import { Switch, Slider, Button } from 'expo-lucent'`    |
 | `import { SegmentedControl } from '@expo/ui/community/segmented-control'` | `import { SegmentedControl } from 'expo-lucent'`          |
+| `import { TextInput, List, ListItem } from '@expo/ui'`                    | `import { TextInput, List, ListItem } from 'expo-lucent'` |
+| `import { Alert } from 'react-native'`                                    | `import { Alert } from 'expo-lucent'`                     |
 | `<Stack.SearchBar />` in the search tab's screen                          | `<SearchBar />` from `expo-lucent/navigation`             |
 
 Then wrap the app in `LucentProvider` to set the accent once for both platforms, as below.
