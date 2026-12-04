@@ -5,9 +5,13 @@ import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
+import com.facebook.react.bridge.ReactContext
+import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.events.NativeGestureUtil
 import com.facebook.react.views.scroll.ReactScrollView
 import com.facebook.react.views.scroll.ReactScrollViewHelper
+import com.facebook.react.views.scroll.ScrollEvent
+import com.facebook.react.views.scroll.ScrollEventType
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.views.ExpoView
 import kotlin.math.abs
@@ -117,13 +121,43 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     }
   }
 
+  private var lastStretch = 0f
+
   private fun apply(drawn: Float) {
     val view = scrollView ?: return
     position = drawn
     val bottom = range()
     val inBounds = drawn.coerceIn(0f, bottom)
     if (view.scrollY != inBounds.toInt()) view.scrollTo(0, Math.round(inBounds))
-    content?.translationY = -(drawn - inBounds)
+    val stretch = drawn - inBounds
+    content?.translationY = -stretch
+    // React Native's scroll events carry its offset, which stays in range: stretched, this view sends iOS's, below 0
+    // past the top and past the end at the bottom, as UIScrollView's contentOffset is, so whatever follows the scroll
+    // (the large title, pull to refresh) follows the stretch. The last one is sent at the edge.
+    if (stretch != 0f || lastStretch != 0f) emitScroll(drawn)
+    lastStretch = stretch
+  }
+
+  private fun emitScroll(y: Float) {
+    val view = scrollView ?: return
+    val content = content ?: return
+    val context = view.context as? ReactContext ?: return
+    UIManagerHelper.getEventDispatcher(context)
+      ?.dispatchEvent(
+        ScrollEvent.obtain(
+          UIManagerHelper.getSurfaceId(context),
+          view.id,
+          ScrollEventType.SCROLL,
+          view.scrollX.toFloat(),
+          y,
+          0f,
+          0f,
+          content.width,
+          content.height,
+          view.width,
+          view.height,
+        )
+      )
   }
 
   override fun onInterceptTouchEvent(event: MotionEvent): Boolean = watch(event)
