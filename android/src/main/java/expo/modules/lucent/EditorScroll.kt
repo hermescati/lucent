@@ -357,8 +357,8 @@ class EditorScroll private constructor(private val input: EditText) :
         else -> start + (track - full) * (drawn / end)
       }
     val width = INDICATOR_WIDTH * density
-    val rtl = input.layoutDirection == View.LAYOUT_DIRECTION_RTL
-    val left = if (rtl) inset else input.width - inset - width
+    // At the right in a right-to-left layout too, as UIScrollView keeps it.
+    val left = input.width - inset - width
     // The overlay's frame scrolls with the text: placed back on the editor's own.
     bar.set(left + input.scrollX, from + input.scrollY, left + width + input.scrollX, from + length + input.scrollY)
     val alpha = (indicatorColor ushr 24) * fade

@@ -11,6 +11,12 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import androidx.core.view.accessibility.AccessibilityNodeProviderCompat
 import android.view.animation.PathInterpolator
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.uimanager.UIManagerHelper
@@ -194,6 +200,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     // React Native's own drag and fling would fight this one's: JS turns them off (`scrollEnabled={false}`).
     if (child is ReactScrollView || child is ReactHorizontalScrollView) {
       scrollView = child as ViewGroup
+      wrapAccessibility()
       scrollAnimator()?.apply {
         // An animated scrollTo (JS's, a tab tapped again) on UIKit's setContentOffset(animated:) curve, which React
         // Native's scrollTo is on iOS: measured on 27.2 as 291ms on cubic-bezier(0.35, 0.02, 0.67, 1). React Native
@@ -225,6 +232,13 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
     viewTreeObserver.addOnScrollChangedListener(scrollListener)
+    wrapAccessibility()
+  }
+
+  override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+    super.onLayout(changed, left, top, right, bottom)
+    // React Native sets a new delegate when accessibility props change, which a layout follows.
+    wrapAccessibility()
   }
 
   // The indicator: where the content was last drawn, and when it last moved.
@@ -284,8 +298,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
       val top = view.bottom - (indicatorInsetBottom * density) - edge - width
       indicatorRect.set(from, top, from + length, top + width)
     } else {
-      val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-      val left = if (rtl) view.left + edge else view.right - edge - width
+      // At the right in a right-to-left layout too, as UIScrollView keeps it (iOS 27.2, the app in Arabic).
+      val left = view.right - edge - width
       indicatorRect.set(left, from, left + width, from + length)
     }
     val alpha = (indicatorColor ushr 24) * fade
@@ -742,6 +756,117 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
       }
       Choreographer.getInstance().postFrameCallback(frame)
     }
+
+  // React Native's own scroll view has its scrolling off (`scrollEnabled={false}`), which also tells TalkBack it doesn't
+  // scroll: TalkBack then neither scrolls it a page (VoiceOver's three-finger swipe on iOS) nor scrolls on to the rows
+  // past the screen. Its accessibility stays React Native's, but it says it scrolls, and a page scroll comes here, on
+  // UIKit's animated scroll (React Native's scrollTo, see scrollAnimator). TalkBack takes the nearest scroll view above
+  // the row it's on, so it has to be React Native's, not this container.
+  private inner class InnerAccessibility(private val base: AccessibilityDelegateCompat?) : AccessibilityDelegateCompat() {
+    override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+      if (base != null) base.onInitializeAccessibilityNodeInfo(host, info) else super.onInitializeAccessibilityNodeInfo(host, info)
+      val end = range()
+      if (!scrollEnabled || end <= 0f) return
+      info.isScrollable = true
+      val at = offset().toFloat()
+      val back = if (horizontal) AccessibilityActionCompat.ACTION_SCROLL_LEFT else AccessibilityActionCompat.ACTION_SCROLL_UP
+      val on = if (horizontal) AccessibilityActionCompat.ACTION_SCROLL_RIGHT else AccessibilityActionCompat.ACTION_SCROLL_DOWN
+      if (at > 0f) {
+        info.addAction(AccessibilityActionCompat.ACTION_SCROLL_BACKWARD)
+        info.addAction(back)
+      }
+      if (at < end) {
+        info.addAction(AccessibilityActionCompat.ACTION_SCROLL_FORWARD)
+        info.addAction(on)
+      }
+    }
+
+    override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean {
+      if (scrollEnabled) {
+        when (action) {
+          AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD,
+          android.R.id.accessibilityActionScrollDown,
+          android.R.id.accessibilityActionScrollRight -> return scrollPage(true)
+          AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD,
+          android.R.id.accessibilityActionScrollUp,
+          android.R.id.accessibilityActionScrollLeft -> return scrollPage(false)
+        }
+      }
+      return base?.performAccessibilityAction(host, action, args) ?: super.performAccessibilityAction(host, action, args)
+    }
+
+    override fun onInitializeAccessibilityEvent(host: View, event: AccessibilityEvent) {
+      if (base != null) base.onInitializeAccessibilityEvent(host, event) else super.onInitializeAccessibilityEvent(host, event)
+      if (scrollEnabled && range() > 0f) event.isScrollable = true
+    }
+
+    override fun onPopulateAccessibilityEvent(host: View, event: AccessibilityEvent) =
+      base?.onPopulateAccessibilityEvent(host, event) ?: super.onPopulateAccessibilityEvent(host, event)
+
+    override fun dispatchPopulateAccessibilityEvent(host: View, event: AccessibilityEvent): Boolean =
+      base?.dispatchPopulateAccessibilityEvent(host, event) ?: super.dispatchPopulateAccessibilityEvent(host, event)
+
+    override fun sendAccessibilityEvent(host: View, eventType: Int) =
+      base?.sendAccessibilityEvent(host, eventType) ?: super.sendAccessibilityEvent(host, eventType)
+
+    override fun sendAccessibilityEventUnchecked(host: View, event: AccessibilityEvent) =
+      base?.sendAccessibilityEventUnchecked(host, event) ?: super.sendAccessibilityEventUnchecked(host, event)
+
+    override fun onRequestSendAccessibilityEvent(host: ViewGroup, child: View, event: AccessibilityEvent): Boolean =
+      base?.onRequestSendAccessibilityEvent(host, child, event) ?: super.onRequestSendAccessibilityEvent(host, child, event)
+
+    override fun getAccessibilityNodeProvider(host: View): AccessibilityNodeProviderCompat? =
+      base?.getAccessibilityNodeProvider(host) ?: super.getAccessibilityNodeProvider(host)
+  }
+
+  // Wraps whatever delegate React Native gave its scroll view (it can set a new one as accessibility props change).
+  private fun wrapAccessibility() {
+    val view = scrollView ?: return
+    val current = ViewCompat.getAccessibilityDelegate(view)
+    if (current is InnerAccessibility) return
+    ViewCompat.setAccessibilityDelegate(view, InnerAccessibility(current))
+  }
+
+  // A page: what shows between the bars.
+  private fun scrollPage(forward: Boolean): Boolean {
+    val bars = if (horizontal) 0f else (indicatorInsetTop + indicatorInsetBottom) * density
+    val page = max(1f, viewLength() - bars)
+    val from = offset().toFloat()
+    val to = (from + if (forward) page else -page).coerceIn(0f, range())
+    if (abs(to - from) < 1f) return false
+    stop()
+    position = from
+    when (val view = scrollView) {
+      is ReactScrollView -> view.reactSmoothScrollTo(view.scrollX, Math.round(to))
+      is ReactHorizontalScrollView -> view.reactSmoothScrollTo(Math.round(to), view.scrollY)
+    }
+    return true
+  }
+
+  // A mouse wheel or a trackpad's two-finger scroll: the content moves by it, as React Native's scroll view would.
+  override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+    if (
+      scrollEnabled && scrollView != null && event.actionMasked == MotionEvent.ACTION_SCROLL &&
+        event.isFromSource(android.view.InputDevice.SOURCE_CLASS_POINTER)
+    ) {
+      val config = android.view.ViewConfiguration.get(context)
+      val delta =
+        if (horizontal) {
+          val h = event.getAxisValue(MotionEvent.AXIS_HSCROLL)
+          (if (h != 0f) h else -event.getAxisValue(MotionEvent.AXIS_VSCROLL)) * config.scaledHorizontalScrollFactor
+        } else {
+          -event.getAxisValue(MotionEvent.AXIS_VSCROLL) * config.scaledVerticalScrollFactor
+        }
+      if (delta != 0f) {
+        stop()
+        scrollAnimator()?.cancel()
+        val to = (offset() + delta).coerceIn(0f, range())
+        apply(to)
+        return true
+      }
+    }
+    return super.onGenericMotionEvent(event)
+  }
 
   override fun onDetachedFromWindow() {
     super.onDetachedFromWindow()
