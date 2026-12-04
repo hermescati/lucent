@@ -1,5 +1,0 @@
----
-'expo-lucent': minor
----
-
-Add sheets: a `Stack` screen with `presentation: 'formSheet'` and React Navigation's sheet options (`sheetAllowedDetents`, `sheetGrabberVisible`, `sheetCornerRadius`, `sheetLargestUndimmedDetentIndex`, `sheetExpandsWhenScrolledToEdge` and the rest), as in expo-router. On iOS it's UIKit's sheet; on Android, Lucent draws iOS 27.2's, measured on the simulator: a card floating in from the edges below its large detent and attached at large, with frosted glass that turns opaque at large, iOS's detent heights and corners, the page dimmed and the tab bar covered, its buttons grey and flat underneath, one spring for presenting, dragging between detents and dismissing, scrolling content that hands the drag to the sheet at its edge, a grabber that steps between detents and reads to TalkBack, the keyboard taking it to its largest detent, a sheet over a sheet setting the one below back into a card, lists that follow the sheet's material, right to left, and the solid fallback.

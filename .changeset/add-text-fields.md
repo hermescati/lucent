@@ -1,5 +1,0 @@
----
-'expo-lucent': minor
----
-
-Add `TextInput` and `TextEditor`. `TextInput` has `@expo/ui`'s universal API: SwiftUI's `TextField`, `SecureField` with `secureTextEntry`, and a field that grows a line at a time with `multiline`. `TextEditor` is SwiftUI's `TextEditor`, which Expo doesn't have, a box of text that scrolls inside its frame, with props named as `TextInput`'s. Both are form rows in a `List` or `FieldGroup.Section` and bare text anywhere else. On iOS they're SwiftUI's own fields; on Android, Lucent draws iOS 27.2's on React Native's text input, measured on the simulator: iOS's type and row heights at every text size, the cursor in the accent on UIKit's one-second blink, selection with iOS's handles, a held press that moves the cursor, a liquid glass loupe while a handle or the cursor is dragged, a double tap that selects a word, iOS's line breaking with long words split by a hyphen, a password's dots, iOS's scroll indicator in a field that scrolls, right to left, Increase Contrast, and the solid fallback.
