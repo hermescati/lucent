@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Tab bar
+family: navigation
+order: 1
+copies: expo-router's `NativeTabs`
+android: The floating glass bar: the lens, dragging between tabs, minimizing, the accessory
+exports: NativeTabs, TabScrollView, TabScrollMarker, useTabBarScroll, useTabBarInset
+-->
+
 # Tab bar
 
 The iOS 26 floating glass tab bar. Same API as [`expo-router`'s `NativeTabs`](https://docs.expo.dev/versions/v58.0.0/sdk/router-native-tabs/), including `NativeTabs.Trigger`, `.Trigger.Icon`, `.Trigger.Label`, `.Trigger.Badge`, `.Trigger.VectorIcon` and `NativeTabs.BottomAccessory`.

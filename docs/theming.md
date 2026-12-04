@@ -1,3 +1,9 @@
+<!-- lucent:component
+name: Theming
+family: theming
+exports: LucentProvider, useLucentTheme, useLucentFont, setGlassFallback
+-->
+
 # Theming
 
 `LucentProvider` sets the colour scheme, accent colour, glass opacity and typeface for the whole app. It's optional: without it, Lucent follows the system scheme and uses system blue. On Android it also hosts Lucent's [alert](components/alert.md): without it, `Alert.alert` falls back to Android's own dialog.

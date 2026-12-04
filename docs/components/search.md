@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Search bar
+family: navigation
+order: 4
+copies: expo-router's `Stack.SearchBar`
+android: The search tab morphs into a field that rides the keyboard
+exports: SearchBar, useTabSearch
+-->
+
 # Search bar
 
 The search tab that turns into a search field. Same props as expo-router's `Stack.SearchBar` (react-native-screens' `SearchBarProps`).

@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Switch
+family: controls
+order: 2
+copies: `@expo/ui`
+android: The toggle whose thumb turns into a glass lens
+exports: Switch
+-->
+
 # Switch
 
 The on/off switch iOS 26 and 27 draw in settings and forms, with SwiftUI's other toggle style, a button that stays

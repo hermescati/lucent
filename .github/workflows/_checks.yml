@@ -25,6 +25,9 @@ jobs:
         run: npm run format:check
       - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npx tsc --noEmit
+      # The component tables in README.md and docs/README.md match the docs pages, and every export has a page.
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npm run docs:check
       # publint checks package.json and the files list; attw checks the types resolve for users.
       - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run check:package

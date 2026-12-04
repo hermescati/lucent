@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Alert
+family: content
+order: 2
+copies: React Native's `Alert`
+android: A glass card over the app, with prompts and stacked buttons
+exports: Alert
+-->
+
 # Alert
 
 The alert iOS 26 and 27 draw: a card in the middle of the screen with a title, a message and buttons, over the dimmed

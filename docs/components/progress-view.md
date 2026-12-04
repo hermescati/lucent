@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Progress view
+family: controls
+order: 6
+copies: SwiftUI
+android: iOS's spinner and thin capsule bar
+exports: ProgressView
+-->
+
 # Progress view
 
 A spinner for work of unknown length, or a bar for how far along it is. `@expo/ui` has no universal progress view, so Lucent's API follows SwiftUI's `ProgressView`.

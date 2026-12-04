@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Stepper
+family: controls
+order: 5
+copies: SwiftUI
+android: The grey capsule, each side greying at its end
+exports: Stepper
+-->
+
 # Stepper
 
 Minus and plus buttons that step a value between a minimum and a maximum. `@expo/ui` has no universal stepper, so Lucent's API follows SwiftUI's `Stepper`, with React Native's naming.

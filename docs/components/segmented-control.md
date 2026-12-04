@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Segmented control
+family: controls
+order: 3
+copies: `@expo/ui`
+android: The track with a glass thumb you tap or drag across segments
+exports: SegmentedControl
+-->
+
 # SegmentedControl
 
 Choose one of a few options: the segmented control iOS 26 and 27 draw, a capsule track split evenly into segments
