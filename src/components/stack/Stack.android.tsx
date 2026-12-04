@@ -357,6 +357,9 @@ const ScreenLayout = ({ args, layout }: { args: LayoutArgs; layout: StackProps['
   // Back from this screen: Lucent takes it off itself, with the swipe's motion, and the stack pops it once it's gone.
   // Where it can't (no swipe back, or one already running), the stack pops it its own way.
   const goBack = useCallback(() => {
+    // A screen a push has just covered still shows its bar until the push starts moving: going back from it then would
+    // take it out from under the push, which aborts react-native-screens. Dropped, as iOS ignores back mid-transition.
+    if (!navigation.isFocused()) return;
     searchGoing(key);
     const swipeBack = driver();
     if (swipe && swipeBack) swipeBack.pop(() => navigation.goBack());
