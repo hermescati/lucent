@@ -6,4 +6,4 @@ Every pull request that changes the library (`src/`, `android/src/`, `ios/` or `
 npm run changeset
 ```
 
-Pick the bump, write one line for the CHANGELOG, and commit the file it creates here. When the pull request is merged, the release workflow collects these into a "Version packages" pull request, and merging that publishes to npm.
+Pick the bump, write one line for the CHANGELOG, and commit the file it creates here. When the pull request is merged, nothing is released yet: the `release` workflow, run by hand from main in the Actions tab, collects every pending changeset into the next version, commits it with the CHANGELOG to main, tags it and publishes it to npm.

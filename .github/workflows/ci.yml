@@ -1,89 +1,84 @@
-name: CI
+name: ci
 
 on:
   pull_request:
-  push:
-    branches: [main]
+    # Draft pull requests run nothing (every job is gated on `!draft`); marking one ready for review starts CI.
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  checks:
-    name: Lint, format, types and package
-    runs-on: ubuntu-latest
+  plan:
+    name: Choose the builds to run
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.plan.outputs.ios }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            example/package-lock.json
-
-      # `prepare` builds the library into build/ as part of the install.
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npx tsc --noEmit
-      # publint checks package.json and the files list; attw checks the types resolve for users.
-      - run: npm run check:package
-
-      - run: npm ci
-        working-directory: example
-      - run: npx tsc --noEmit
-        working-directory: example
-
-  changeset:
-    name: Changeset
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      # The iOS build, the slowest by far, runs only when the pull request changes something it reads: the Swift, the pod
+      # and module setup, the dependencies, the example app's config or the iOS workflow. The JavaScript isn't bundled
+      # into a debug build, so a change to it alone can't break it.
+      - id: plan
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          changed=$(git diff --name-only "$BASE...HEAD")
+          pattern='^(ios/|Lucent\.podspec$|expo-module\.config\.json$|package(-lock)?\.json$|example/(app|package(-lock)?)\.json$|\.nvmrc$|\.github/(workflows/_ios\.yml|actions/setup/))'
+          if grep -Eq "$pattern" <<<"$changed"; then ios=true; else ios=false; fi
+          echo "iOS build: $([[ $ios == true ]] && echo runs || echo "skipped, nothing it reads changed")"
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
+
+  checks:
+    if: ${{ !github.event.pull_request.draft }}
+    uses: ./.github/workflows/_checks.yml
+
+  changeset:
+    name: Changeset
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci --ignore-scripts
       # Fails when the pull request changes the library without a changeset. See .changeset/README.md.
       - run: npx changeset status --since=origin/${{ github.base_ref }}
 
   android:
-    name: Android build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            example/package-lock.json
-      - uses: actions/setup-java@v6
-        with:
-          distribution: zulu
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v6
+    if: ${{ !github.event.pull_request.draft }}
+    uses: ./.github/workflows/_android.yml
 
-      - run: npm ci
-      - run: npm ci
-        working-directory: example
-      - run: npx expo prebuild --platform android --no-install
-        working-directory: example
-      # Compiles Lucent's Kotlin along with the example app, for one ABI: most of the build is React Native's and its
-      # libraries' C++, compiled once per ABI, and one is enough to check it builds.
-      - run: ./gradlew assembleDebug --no-daemon -PreactNativeArchitectures=arm64-v8a
-        working-directory: example/android
+  ios:
+    needs: plan
+    if: needs.plan.outputs.ios == 'true'
+    uses: ./.github/workflows/_ios.yml
+
+  # The one check to require: a skipped build passes, a failed or cancelled job fails it.
+  ci-ok:
+    name: ci-ok
+    if: ${{ always() && !github.event.pull_request.draft }}
+    needs: [plan, checks, changeset, android, ios]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Jobs: $RESULTS"
+          [[ ! $RESULTS =~ failure|cancelled ]]

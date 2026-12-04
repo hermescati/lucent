@@ -1,0 +1,33 @@
+name: checks
+
+# Lint, format, types and the package's contents, for ci.yml and release.yml.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, format, types and package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./.github/actions/setup
+      # Every check below runs even when another failed, so one run shows them all.
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npm run lint
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npm run format:check
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npx tsc --noEmit
+      # publint checks package.json and the files list; attw checks the types resolve for users.
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npm run check:package
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npx tsc --noEmit
+        working-directory: example

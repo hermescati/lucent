@@ -1,98 +1,129 @@
-name: Release
+name: release
+run-name: Release from ${{ github.ref_name }}
 
-# On every push to main: when changesets are waiting, open or update the "Version packages" pull request;
-# when that pull request is merged, publish the new version to npm through trusted publishing (no npm token).
+# Releases Lucent by hand, from main: verifies the commit on both platforms, versions it from the pending changesets
+# (package.json and CHANGELOG.md), commits and tags that on main, publishes it to npm through trusted publishing (no
+# npm token) and creates the GitHub release. Run again after a failed publish, with nothing new pending, it publishes
+# the version main already has.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
-permissions: {}
-
+# One release at a time; a second run waits for the first rather than replacing it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  select-mode:
-    runs-on: ubuntu-latest
+  plan:
+    name: Choose the version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
-      mode: ${{ steps.select-mode.outputs.mode }}
-      publish-plan-artifact-id: ${{ steps.select-mode.outputs.publish-plan-artifact-id }}
-    permissions:
-      contents: read
+      mode: ${{ steps.plan.outputs.mode }}
+      version: ${{ steps.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - name: Check the branch
+        run: |
+          if [[ $GITHUB_REF_NAME != main ]]; then
+            echo "::error::Releases run from main"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
-          package-manager-cache: false
-      - run: npm ci
-      - id: select-mode
-        uses: changesets/action/select-mode@v2
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - id: plan
+        run: |
+          name=$(jq -r .name package.json)
+          current=$(jq -r .version package.json)
+          pending=$(find .changeset -maxdepth 1 -name '*.md' ! -name README.md | wc -l)
+          if (( pending > 0 )); then
+            npx changeset status --output=changeset-status.json
+            version=$(jq -r --arg name "$name" '.releases[] | select(.name == $name) | .newVersion' changeset-status.json)
+            mode=release
+            echo "::notice::Releasing $name $version from $pending changesets ($current now)"
+          elif [[ -z $(npm view "$name@$current" version 2>/dev/null) ]]; then
+            version=$current
+            mode=publish
+            echo "::notice::No changesets pending; publishing $name $current, which isn't on npm yet"
+          else
+            echo "::error::Nothing to release: no changesets pending, and $name $current is on npm already"
+            exit 1
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
-  version:
-    if: needs.select-mode.outputs.mode == 'version'
-    needs: select-mode
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - run: npm ci
-      - uses: changesets/action/version@v2
-        with:
-          script: npm run version-packages
-          commit-message: Version packages
-          pr-title: Version packages
+  checks:
+    needs: plan
+    uses: ./.github/workflows/_checks.yml
 
-  pack:
-    if: needs.select-mode.outputs.mode == 'publish'
-    needs: select-mode
-    runs-on: ubuntu-latest
-    outputs:
-      pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          package-manager-cache: false
-      # `prepare` builds the library into build/ as part of the install.
-      - run: npm ci
-      - id: pack
-        uses: changesets/action/pack@v2
-        with:
-          publish-plan-artifact-id: ${{ needs.select-mode.outputs.publish-plan-artifact-id }}
+  android:
+    needs: plan
+    uses: ./.github/workflows/_android.yml
 
-  publish:
-    needs: pack
-    runs-on: ubuntu-latest
+  ios:
+    needs: plan
+    uses: ./.github/workflows/_ios.yml
+
+  release:
+    name: Release ${{ needs.plan.outputs.version }}
+    needs: [plan, checks, android, ios]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
-      contents: write
-      id-token: write
+      contents: write # the GitHub release
+      id-token: write # npm's trusted publishing, and the provenance it attaches
+    env:
+      MODE: ${{ needs.plan.outputs.mode }}
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      # The commit the run verified, not main's latest: if main moved since, the push below fails rather than release
+      # something unverified. The deploy key is the one writer allowed past main's ruleset.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
-      # Node 24 ships npm 11, which trusted publishing needs.
-      - uses: actions/setup-node@v7
+          ref: ${{ github.sha }}
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-          package-manager-cache: false
-      - run: npm ci
-      - uses: changesets/action/publish@v2
-        with:
-          pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
-          create-github-releases: true
+          example: 'false'
+      - name: Version, commit and tag
+        if: env.MODE == 'release'
+        run: |
+          npm run version-packages
+          if [[ $(jq -r .version package.json) != "$VERSION" ]]; then
+            echo "::error::changeset version made $(jq -r .version package.json), not $VERSION"
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m "Release v$VERSION"
+          git tag "v$VERSION"
+          git push --atomic origin "HEAD:refs/heads/main" "refs/tags/v$VERSION"
+      - name: Tag a version committed earlier
+        if: env.MODE == 'publish'
+        run: |
+          if ! git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            git tag "v$VERSION"
+            git push origin "refs/tags/v$VERSION"
+          fi
+      # npm 11 finds the run's identity itself and publishes with provenance. `prepare` builds build/ again first.
+      - run: npm publish --access public
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "The release v$VERSION exists already"
+            exit 0
+          fi
+          # This version's section of CHANGELOG.md, without its heading.
+          awk -v heading="## $VERSION" '$0 == heading { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > notes.md
+          gh release create "v$VERSION" --title "v$VERSION" --notes-file notes.md --verify-tag
