@@ -138,6 +138,8 @@ class LucentModule : Module() {
       }
       Prop("indicatorInsetTop") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetTop = value ?: 0f }
       Prop("indicatorInsetBottom") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetBottom = value ?: 0f }
+      Prop("indicatorInsetLeft") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetLeft = value ?: 0f }
+      Prop("indicatorInsetRight") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetRight = value ?: 0f }
       Prop("refreshLead") { view: ScrollPhysicsView, value: Float? -> view.refreshLead = value ?: 0f }
       Prop("refreshRest") { view: ScrollPhysicsView, value: Float? -> view.refreshRest = value ?: 0f }
       Prop("refreshing") { view: ScrollPhysicsView, value: Boolean? -> view.refreshing = value ?: false }

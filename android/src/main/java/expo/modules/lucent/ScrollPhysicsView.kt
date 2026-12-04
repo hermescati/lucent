@@ -9,9 +9,11 @@ import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewGroup
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.events.NativeGestureUtil
+import com.facebook.react.views.scroll.ReactHorizontalScrollView
 import com.facebook.react.views.scroll.ReactScrollView
 import com.facebook.react.views.scroll.ReactScrollViewHelper
 import com.facebook.react.views.scroll.ScrollEvent
@@ -41,7 +43,7 @@ import kotlin.math.pow
  *   track times the view over the content (at least 36pt), shrinking by the stretch past an end (to 7pt), shown while the
  *   content moves and fading out over 190ms once it has been still for 1.08s.
  *
- * Vertical only for now.
+ * Along either axis: it holds a ReactScrollView, or a ReactHorizontalScrollView for `horizontal`.
  */
 class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   var decelerationRate = NORMAL_RATE
@@ -63,6 +65,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     }
   var indicatorInsetTop = 0f
   var indicatorInsetBottom = 0f
+  var indicatorInsetLeft = 0f
+  var indicatorInsetRight = 0f
 
   var refreshLead = 0f
   var refreshRest = 0f
@@ -78,17 +82,65 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   private val density = resources.displayMetrics.density
   private val slop = SLOP_PT * density
 
-  private var scrollView: ReactScrollView? = null
+  private var scrollView: ViewGroup? = null
   private val content: View?
     get() = scrollView?.getChildAt(0)
+  private val horizontal: Boolean
+    get() = scrollView is ReactHorizontalScrollView
+
+  // Along the scroll: the offset React Native's view is at, its length and its content's, and the stretch drawn.
+  private fun offset(): Int = scrollView?.let { if (horizontal) it.scrollX else it.scrollY } ?: 0
+
+  private fun scrollAlong(to: Int) {
+    val view = scrollView ?: return
+    if (horizontal) view.scrollTo(to, view.scrollY) else view.scrollTo(view.scrollX, to)
+  }
+
+  private fun contentLength(): Int = content?.let { if (horizontal) it.width else it.height } ?: 0
+
+  private fun viewLength(): Int = scrollView?.let { if (horizontal) it.width else it.height } ?: 0
+
+  private fun shownStretch(): Float = content?.let { -(if (horizontal) it.translationX else it.translationY) } ?: 0f
+
+  private fun setStretch(stretch: Float) {
+    val content = content ?: return
+    if (horizontal) content.translationX = -stretch else content.translationY = -stretch
+  }
+
+  private fun along(event: MotionEvent): Float = if (horizontal) event.x else event.y
+
+  // React Native's helpers take either of its scroll views, by type.
+  private fun emit(begin: Boolean = false, end: Boolean = false, momentum: Boolean = false, v: Float = 0f) {
+    val vx = if (horizontal) v else 0f
+    val vy = if (horizontal) 0f else v
+    when (val view = scrollView) {
+      is ReactScrollView ->
+        when {
+          begin && !momentum -> ReactScrollViewHelper.emitScrollBeginDragEvent(view)
+          end && !momentum -> ReactScrollViewHelper.emitScrollEndDragEvent(view, vx, vy)
+          begin -> ReactScrollViewHelper.emitScrollMomentumBeginEvent(view, Math.round(vx * 1000f), Math.round(vy * 1000f))
+          end -> ReactScrollViewHelper.emitScrollMomentumEndEvent(view)
+        }
+      is ReactHorizontalScrollView ->
+        when {
+          begin && !momentum -> ReactScrollViewHelper.emitScrollBeginDragEvent(view)
+          end && !momentum -> ReactScrollViewHelper.emitScrollEndDragEvent(view, vx, vy)
+          begin -> ReactScrollViewHelper.emitScrollMomentumBeginEvent(view, Math.round(vx * 1000f), Math.round(vy * 1000f))
+          end -> ReactScrollViewHelper.emitScrollMomentumEndEvent(view)
+        }
+    }
+  }
 
   // The drag.
   private var downX = 0f
   private var downY = 0f
   private var dragging = false
+  // A horizontal scroll view's claim on a sideways drag, made before its own slop so the stack's swipe back (10pt) never
+  // starts: on iOS the scroll view takes it, rubber band included.
+  private var claimed = false
   // Whether the drag has told JS it began: a touch that only catches a fling isn't a drag until it moves.
   private var dragReported = false
-  private var dragStartY = 0f
+  private var dragStart = 0f
   private var dragStartPosition = 0f
   private var velocity: VelocityTracker? = null
 
@@ -111,7 +163,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   override fun onViewAdded(child: View?) {
     super.onViewAdded(child)
     // React Native's own drag and fling would fight this one's: JS turns them off (`scrollEnabled={false}`).
-    if (child is ReactScrollView) scrollView = child
+    if (child is ReactScrollView || child is ReactHorizontalScrollView) scrollView = child as ViewGroup
   }
 
   // Any scroll, this view's or a programmatic one (`scrollTo`), redraws the indicator.
@@ -139,7 +191,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     if (!showsIndicator) return
     val bottom = range()
     if (bottom <= 0f) return
-    val drawn = view.scrollY - content.translationY
+    val drawn = offset() + shownStretch()
     val now = SystemClock.uptimeMillis()
     if (drawn != indicatorSeenAt) {
       // Moved since the last frame: shown, and held from now.
@@ -152,36 +204,45 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     if (still <= INDICATOR_HOLD_MS) postInvalidateDelayed(INDICATOR_HOLD_MS - still + 1)
     else postInvalidateOnAnimation()
 
-    val trackTop = view.top + (indicatorInsetTop + INDICATOR_INSET) * density
-    val trackBottom = view.bottom - (indicatorInsetBottom + INDICATOR_INSET) * density
-    val track = trackBottom - trackTop
+    // The track: between the bars, 3pt in from each end; along the bottom, above the bars, when horizontal.
+    val start =
+      if (horizontal) view.left + (indicatorInsetLeft + INDICATOR_INSET) * density
+      else view.top + (indicatorInsetTop + INDICATOR_INSET) * density
+    val end =
+      if (horizontal) view.right - (indicatorInsetRight + INDICATOR_INSET) * density
+      else view.bottom - (indicatorInsetBottom + INDICATOR_INSET) * density
+    val track = end - start
     if (track <= 0f) return
-    val full = min(track, max(INDICATOR_MIN * density, track * view.height / content.height))
+    val full = min(track, max(INDICATOR_MIN * density, track * viewLength() / contentLength()))
     val stretch = if (drawn < 0f) -drawn else if (drawn > bottom) drawn - bottom else 0f
     val length = max(INDICATOR_STRETCHED_MIN * density, full - stretch)
-    val top =
+    val from =
       when {
-        drawn < 0f -> trackTop
-        drawn > bottom -> trackBottom - length
-        else -> trackTop + (track - full) * (drawn / bottom)
+        drawn < 0f -> start
+        drawn > bottom -> end - length
+        else -> start + (track - full) * (drawn / bottom)
       }
     val width = INDICATOR_WIDTH * density
-    val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
     val edge = INDICATOR_INSET * density
-    val left = if (rtl) view.left + edge else view.right - edge - width
-    indicatorRect.set(left, top, left + width, top + length)
+    if (horizontal) {
+      val top = view.bottom - (indicatorInsetBottom * density) - edge - width
+      indicatorRect.set(from, top, from + length, top + width)
+    } else {
+      val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+      val left = if (rtl) view.left + edge else view.right - edge - width
+      indicatorRect.set(left, from, left + width, from + length)
+    }
     val alpha = (indicatorColor ushr 24) * fade
     indicatorPaint.color = (indicatorColor and 0x00FFFFFF) or (alpha.toInt().coerceIn(0, 255) shl 24)
     canvas.drawRoundRect(indicatorRect, width / 2f, width / 2f, indicatorPaint)
   }
 
   private fun range(): Float {
-    val view = scrollView ?: return 0f
-    val content = content ?: return 0f
-    return max(0f, (content.height - view.height).toFloat())
+    if (scrollView == null || content == null) return 0f
+    return max(0f, (contentLength() - viewLength()).toFloat())
   }
 
-  private fun extent(): Float = (scrollView?.height ?: height).toFloat()
+  private fun extent(): Float = viewLength().toFloat()
 
   private fun canBounce(): Boolean = bounces && (alwaysBounce || range() > 0f)
 
@@ -239,13 +300,13 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   private var lastStretch = 0f
 
   private fun apply(drawn: Float) {
-    val view = scrollView ?: return
+    if (scrollView == null) return
     position = drawn
     val bottom = range()
     val inBounds = drawn.coerceIn(0f, bottom)
-    if (view.scrollY != inBounds.toInt()) view.scrollTo(0, Math.round(inBounds))
+    if (offset() != inBounds.toInt()) scrollAlong(Math.round(inBounds))
     val stretch = drawn - inBounds
-    content?.translationY = -stretch
+    setStretch(stretch)
     // React Native's scroll events carry its offset, which stays in range: stretched, this view sends iOS's, below 0
     // past the top and past the end at the bottom, as UIScrollView's contentOffset is, so whatever follows the scroll
     // (the large title, pull to refresh) follows the stretch. The last one is sent at the edge.
@@ -254,7 +315,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     invalidate()
   }
 
-  private fun emitScroll(y: Float) {
+  private fun emitScroll(along: Float) {
     val view = scrollView ?: return
     val content = content ?: return
     val context = view.context as? ReactContext ?: return
@@ -264,8 +325,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
           UIManagerHelper.getSurfaceId(context),
           view.id,
           ScrollEventType.SCROLL,
-          view.scrollX.toFloat(),
-          y,
+          if (horizontal) along else view.scrollX.toFloat(),
+          if (horizontal) view.scrollY.toFloat() else along,
           0f,
           0f,
           content.width,
@@ -289,9 +350,10 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
         downX = event.x
         downY = event.y
         dragging = false
+        claimed = false
         velocity?.recycle()
         velocity = VelocityTracker.obtain().apply { addMovement(event) }
-        position = view.scrollY.toFloat() - (content?.translationY ?: 0f)
+        position = offset() + shownStretch()
         // A touch during a fling or a spring stops it there, and the tap goes no further, as on iOS.
         if (motion != Motion.NONE) {
           stop()
@@ -303,7 +365,13 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
         velocity?.addMovement(event)
         val dy = event.y - downY
         val dx = event.x - downX
-        if (abs(dy) > slop && abs(dy) > abs(dx)) {
+        val moved = if (horizontal) dx else dy
+        val across = if (horizontal) dy else dx
+        if (horizontal && !claimed && abs(dx) > CLAIM_PT * density && abs(dx) > abs(dy)) {
+          claimed = true
+          parent?.requestDisallowInterceptTouchEvent(true)
+        }
+        if (abs(moved) > slop && abs(moved) > abs(across)) {
           startDrag(event)
           return true
         }
@@ -320,7 +388,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     val view = scrollView ?: return
     dragging = true
     dragReported = false
-    dragStartY = event.y
+    dragStart = along(event)
     dragStartPosition = unstretchedFor(position)
     parent?.requestDisallowInterceptTouchEvent(true)
     NativeGestureUtil.notifyNativeGestureStarted(view, event)
@@ -331,7 +399,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     val view = scrollView ?: return
     if (dragReported) return
     dragReported = true
-    ReactScrollViewHelper.emitScrollBeginDragEvent(view)
+    emit(begin = true)
   }
 
   override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -345,19 +413,20 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     }
     when (event.actionMasked) {
       MotionEvent.ACTION_MOVE -> {
-        if (event.y != dragStartY) reportDrag()
-        apply(positionFor(dragStartPosition - (event.y - dragStartY)))
+        if (along(event) != dragStart) reportDrag()
+        apply(positionFor(dragStartPosition - (along(event) - dragStart)))
       }
       MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
         dragging = false
         val tracker = velocity
         tracker?.computeCurrentVelocity(1)
-        // Content velocity in px per ms: the finger going up moves the content forward.
-        val v = if (event.actionMasked == MotionEvent.ACTION_UP) -(tracker?.yVelocity ?: 0f) else 0f
+        // Content velocity in px per ms: the finger going up (or left) moves the content forward.
+        val fingerV = if (horizontal) tracker?.xVelocity else tracker?.yVelocity
+        val v = if (event.actionMasked == MotionEvent.ACTION_UP) -(fingerV ?: 0f) else 0f
         tracker?.recycle()
         velocity = null
         NativeGestureUtil.notifyNativeGestureEnded(view, event)
-        if (dragReported) ReactScrollViewHelper.emitScrollEndDragEvent(view, 0f, v)
+        if (dragReported) emit(end = true, v = v)
         release(if (dragReported) v else 0f)
       }
     }
@@ -395,10 +464,9 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   }
 
   private fun reportMomentum(v: Float) {
-    val view = scrollView ?: return
-    if (momentumReported) return
+    if (scrollView == null || momentumReported) return
     momentumReported = true
-    ReactScrollViewHelper.emitScrollMomentumBeginEvent(view, 0, Math.round(v * 1000f))
+    emit(begin = true, momentum = true, v = v)
   }
 
   // Back to `edge` from where the content is, moving at `v`. UIKit's spring starts toward the edge at ω times the
@@ -430,7 +498,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     if (motion == Motion.NONE) return
     motion = Motion.NONE
     Choreographer.getInstance().removeFrameCallback(frame)
-    if (momentumReported) scrollView?.let { ReactScrollViewHelper.emitScrollMomentumEndEvent(it) }
+    if (momentumReported) emit(end = true, momentum = true)
     momentumReported = false
   }
 
@@ -490,6 +558,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     const val FAST_RATE = 0.99f
     // Points the finger goes before a drag scrolls (measured: a 500pt drag moves the content 490).
     private const val SLOP_PT = 10f
+    // Points a sideways drag goes before a horizontal scroll view claims it from the swipe back (SidewaysTouchView's 4).
+    private const val CLAIM_PT = 4f
     // UIKit's rubber band constant.
     private const val BAND = 0.55f
     // The bounce: a critically damped spring, ω in rad/s (measured 10.5).

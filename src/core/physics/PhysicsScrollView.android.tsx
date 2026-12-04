@@ -17,6 +17,8 @@ interface PhysicsProps extends ViewProps {
   indicatorColor?: string;
   indicatorInsetTop?: number;
   indicatorInsetBottom?: number;
+  indicatorInsetLeft?: number;
+  indicatorInsetRight?: number;
 }
 
 /** A Lucent list's pull to refresh (ScrollPhysicsView): its 1:1 lead, its rest while running, and whether it runs. */
@@ -52,6 +54,7 @@ export const PhysicsScrollView = ({
   style,
   bounces,
   alwaysBounceVertical,
+  alwaysBounceHorizontal,
   decelerationRate,
   horizontal,
   scrollEnabled,
@@ -60,6 +63,7 @@ export const PhysicsScrollView = ({
   refreshing,
   indicatorBarInsets,
   showsVerticalScrollIndicator,
+  showsHorizontalScrollIndicator,
   indicatorStyle,
   scrollIndicatorInsets,
   ...props
@@ -78,9 +82,11 @@ export const PhysicsScrollView = ({
         horizontal={horizontal}
         bounces={bounces}
         alwaysBounceVertical={alwaysBounceVertical}
+        alwaysBounceHorizontal={alwaysBounceHorizontal}
         decelerationRate={decelerationRate}
         scrollEnabled={scrollEnabled}
         showsVerticalScrollIndicator={showsVerticalScrollIndicator}
+        showsHorizontalScrollIndicator={showsHorizontalScrollIndicator}
       />
     );
   }
@@ -89,16 +95,18 @@ export const PhysicsScrollView = ({
       style={[styles.base, style]}
       decelerationRate={rate}
       bounces={bounces ?? true}
-      // React Native turns it on for a vertical scroll view, so content that fits still bounces.
-      alwaysBounce={alwaysBounceVertical ?? !horizontal}
+      // React Native turns it on along the scroll view's axis, so content that fits still bounces.
+      alwaysBounce={(horizontal ? alwaysBounceHorizontal : alwaysBounceVertical) ?? true}
       scrollEnabled={scrollEnabled ?? true}
       refreshLead={refreshLead}
       refreshRest={refreshRest}
       refreshing={refreshing}
-      showsIndicator={showsVerticalScrollIndicator ?? true}
+      showsIndicator={(horizontal ? showsHorizontalScrollIndicator : showsVerticalScrollIndicator) ?? true}
       indicatorColor={indicatorColors[indicatorStyle ?? 'default'][scheme]}
       indicatorInsetTop={(indicatorBarInsets?.top ?? 0) + (scrollIndicatorInsets?.top ?? 0)}
-      indicatorInsetBottom={(indicatorBarInsets?.bottom ?? 0) + (scrollIndicatorInsets?.bottom ?? 0)}>
+      indicatorInsetBottom={(indicatorBarInsets?.bottom ?? 0) + (scrollIndicatorInsets?.bottom ?? 0)}
+      indicatorInsetLeft={scrollIndicatorInsets?.left ?? 0}
+      indicatorInsetRight={scrollIndicatorInsets?.right ?? 0}>
       {/* Its own drag, fling and scroll bar off: this view moves it and draws iOS's indicator. */}
       <NativeScrollView
         ref={ref}
@@ -106,6 +114,7 @@ export const PhysicsScrollView = ({
         horizontal={horizontal}
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         style={styles.fill}
       />
     </ScrollPhysics>

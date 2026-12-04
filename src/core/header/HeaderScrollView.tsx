@@ -89,9 +89,14 @@ export const HeaderScrollView = ({
   const content = StyleSheet.flatten(contentContainerStyle) ?? {};
   const basePadding = content.paddingBottom ?? content.paddingVertical ?? content.padding ?? 0;
   const baseTop = content.paddingTop ?? content.paddingVertical ?? content.padding ?? 0;
+  // A horizontal scroll view's content clears the navigation bar but runs under the bars below, as UIKit adjusts only its
+  // top; its scroll indicator still clears them (measured on iOS 27.2).
+  const contentBottom = props.horizontal ? 0 : inset;
   const padded = [
     contentContainerStyle,
-    (inset > 0 || room > 0) && typeof basePadding === 'number' ? { paddingBottom: basePadding + inset + room } : null,
+    (contentBottom > 0 || room > 0) && typeof basePadding === 'number'
+      ? { paddingBottom: basePadding + contentBottom + room }
+      : null,
     headerInset > 0 && typeof baseTop === 'number' ? { paddingTop: baseTop + headerInset } : null,
   ];
 
