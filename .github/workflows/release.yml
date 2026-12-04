@@ -78,18 +78,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      contents: write # the GitHub release
+      contents: write # the release commit and tag on main, and the GitHub release
       id-token: write # npm's trusted publishing, and the provenance it attaches
     env:
       MODE: ${{ needs.plan.outputs.mode }}
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
       # The commit the run verified, not main's latest: if main moved since, the push below fails rather than release
-      # something unverified. The deploy key is the one writer allowed past main's ruleset.
+      # something unverified. main's ruleset only blocks force pushes and deletion, so the run's own token can push.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
       - uses: ./.github/actions/setup
         with:
           example: 'false'
