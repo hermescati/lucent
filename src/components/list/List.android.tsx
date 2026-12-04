@@ -378,7 +378,6 @@ export const ListScroll = ({
       style: [styles.fill, { backgroundColor: background }, style],
       contentContainerStyle: styles.content,
       overScrollMode: 'never',
-      showsVerticalScrollIndicator: false,
       onScroll: onScroll as unknown as ScrollViewProps['onScroll'],
       scrollEventThrottle: 16,
       onContentSizeChange: (_: number, h: number) => contentHeight.set(h),

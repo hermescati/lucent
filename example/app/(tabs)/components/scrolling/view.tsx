@@ -11,9 +11,9 @@ import { usePalette } from '@/components/ui';
  * The scroll view the settings make, over rows of a fixed size, each numbered and ruled every 10 points, so a recording
  * reads as offsets. Pages are a screen each. No large title: the bar stays still while the content is measured.
  *
- * A readout in the corner shows the offset `onScroll` reports, the last drag or momentum event and the last row tapped,
- * to check the events arrive and that a drag or a touch stopping a fling doesn't tap. It sits clear of the middle, which
- * recordings track.
+ * A readout near the leading edge shows the offset `onScroll` reports, the last drag or momentum event and the last row
+ * tapped, to check the events arrive and that a drag or a touch stopping a fling doesn't tap. It sits clear of the middle
+ * and of the trailing edge, where recordings track the content and the scroll indicator.
  */
 export default function ScrollViewScreen() {
   const link = useLocalSearchParams<Record<string, string>>();
@@ -92,6 +92,6 @@ const styles = StyleSheet.create({
   tickY: { position: 'absolute', left: 0, width: 12, height: 1 },
   tickX: { position: 'absolute', top: 0, width: 1, height: 12 },
   label: { fontSize: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  readout: { position: 'absolute', top: 124, right: 8, padding: 6, borderRadius: 8, opacity: 0.9 },
+  readout: { position: 'absolute', top: 124, left: 20, padding: 6, borderRadius: 8, opacity: 0.9 },
   readoutText: { fontSize: 11, lineHeight: 14, fontVariant: ['tabular-nums'] },
 });

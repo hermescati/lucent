@@ -1,6 +1,10 @@
 package expo.modules.lucent
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.os.SystemClock
 import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -33,6 +37,10 @@ import kotlin.math.pow
  * - a flick that reaches an edge, or a release past one, goes back on a critically damped spring of ω 10.5 rad/s,
  *   carrying the velocity it has.
  *
+ * - iOS's scroll indicator, drawn over the content: a 3pt capsule 3pt in, along a track inset by the bars, as long as the
+ *   track times the view over the content (at least 36pt), shrinking by the stretch past an end (to 7pt), shown while the
+ *   content moves and fading out over 190ms once it has been still for 1.08s.
+ *
  * Vertical only for now.
  */
 class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
@@ -45,6 +53,17 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   // Pull to refresh, for a list that draws its own spinner: a pull from the top follows the finger 1:1 for `refreshLead`
   // points before the rubber band takes over, and while `refreshing` the top edge is `refreshRest` points down, so the
   // content rests there, as UIRefreshControl's inset holds it. Set back, the content goes up on the list's own spring.
+  // The scroll indicator: shown at all, its colour (indicatorStyle for the scheme, from JS) and its track's insets, in
+  // points: the bars' plus the app's scrollIndicatorInsets.
+  var showsIndicator = true
+  var indicatorColor = 0x80FFFFFF.toInt()
+    set(value) {
+      field = value
+      invalidate()
+    }
+  var indicatorInsetTop = 0f
+  var indicatorInsetBottom = 0f
+
   var refreshLead = 0f
   var refreshRest = 0f
   var refreshing = false
@@ -93,6 +112,67 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     super.onViewAdded(child)
     // React Native's own drag and fling would fight this one's: JS turns them off (`scrollEnabled={false}`).
     if (child is ReactScrollView) scrollView = child
+  }
+
+  // Any scroll, this view's or a programmatic one (`scrollTo`), redraws the indicator.
+  private val scrollListener = android.view.ViewTreeObserver.OnScrollChangedListener { invalidate() }
+
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    viewTreeObserver.addOnScrollChangedListener(scrollListener)
+  }
+
+  // The indicator: where the content was last drawn, and when it last moved.
+  private val indicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val indicatorRect = RectF()
+  private var indicatorSeenAt = Float.NaN
+  private var indicatorMovedAt = 0L
+
+  override fun dispatchDraw(canvas: Canvas) {
+    super.dispatchDraw(canvas)
+    drawIndicator(canvas)
+  }
+
+  private fun drawIndicator(canvas: Canvas) {
+    val view = scrollView ?: return
+    val content = content ?: return
+    if (!showsIndicator) return
+    val bottom = range()
+    if (bottom <= 0f) return
+    val drawn = view.scrollY - content.translationY
+    val now = SystemClock.uptimeMillis()
+    if (drawn != indicatorSeenAt) {
+      // Moved since the last frame: shown, and held from now.
+      if (!indicatorSeenAt.isNaN()) indicatorMovedAt = now
+      indicatorSeenAt = drawn
+    }
+    val still = now - indicatorMovedAt
+    if (indicatorMovedAt == 0L || still >= INDICATOR_HOLD_MS + INDICATOR_FADE_MS) return
+    val fade = if (still <= INDICATOR_HOLD_MS) 1f else 1f - (still - INDICATOR_HOLD_MS).toFloat() / INDICATOR_FADE_MS
+    if (still <= INDICATOR_HOLD_MS) postInvalidateDelayed(INDICATOR_HOLD_MS - still + 1)
+    else postInvalidateOnAnimation()
+
+    val trackTop = view.top + (indicatorInsetTop + INDICATOR_INSET) * density
+    val trackBottom = view.bottom - (indicatorInsetBottom + INDICATOR_INSET) * density
+    val track = trackBottom - trackTop
+    if (track <= 0f) return
+    val full = min(track, max(INDICATOR_MIN * density, track * view.height / content.height))
+    val stretch = if (drawn < 0f) -drawn else if (drawn > bottom) drawn - bottom else 0f
+    val length = max(INDICATOR_STRETCHED_MIN * density, full - stretch)
+    val top =
+      when {
+        drawn < 0f -> trackTop
+        drawn > bottom -> trackBottom - length
+        else -> trackTop + (track - full) * (drawn / bottom)
+      }
+    val width = INDICATOR_WIDTH * density
+    val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+    val edge = INDICATOR_INSET * density
+    val left = if (rtl) view.left + edge else view.right - edge - width
+    indicatorRect.set(left, top, left + width, top + length)
+    val alpha = (indicatorColor ushr 24) * fade
+    indicatorPaint.color = (indicatorColor and 0x00FFFFFF) or (alpha.toInt().coerceIn(0, 255) shl 24)
+    canvas.drawRoundRect(indicatorRect, width / 2f, width / 2f, indicatorPaint)
   }
 
   private fun range(): Float {
@@ -171,6 +251,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     // (the large title, pull to refresh) follows the stretch. The last one is sent at the edge.
     if (stretch != 0f || lastStretch != 0f) emitScroll(drawn)
     lastStretch = stretch
+    invalidate()
   }
 
   private fun emitScroll(y: Float) {
@@ -399,6 +480,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
 
   override fun onDetachedFromWindow() {
     super.onDetachedFromWindow()
+    viewTreeObserver.removeOnScrollChangedListener(scrollListener)
     Choreographer.getInstance().removeFrameCallback(frame)
     motion = Motion.NONE
   }
@@ -417,5 +499,12 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     // A release slower than this doesn't fling; a fling stops when it drops under STOP (points per second).
     private const val MIN_FLING_PT_S = 50f
     private const val STOP_PT_S = 10f
+    // The scroll indicator (measured on iOS 27.2): points, and milliseconds still before it fades and fading.
+    private const val INDICATOR_WIDTH = 3f
+    private const val INDICATOR_INSET = 3f
+    private const val INDICATOR_MIN = 36f
+    private const val INDICATOR_STRETCHED_MIN = 7f
+    private const val INDICATOR_HOLD_MS = 1080L
+    private const val INDICATOR_FADE_MS = 190L
   }
 }

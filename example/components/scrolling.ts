@@ -9,6 +9,7 @@ export const scrollSettings = {
     label: 'Content',
     values: [
       { key: 'long', label: '100 rows' },
+      { key: 'huge', label: '1,000 rows' },
       { key: 'short', label: '5 rows (fits)' },
       { key: 'pages', label: '10 pages' },
     ],
@@ -153,4 +154,5 @@ export const scrollCode = (params: ScrollParams) => {
 /** Each row's height (or width, sideways), in points: offsets read off a recording as rows. */
 export const rowSize = 60;
 
-export const rowCount = (content: string) => (content === 'short' ? 5 : content === 'pages' ? 10 : 100);
+export const rowCount = (content: string) =>
+  content === 'short' ? 5 : content === 'pages' ? 10 : content === 'huge' ? 1000 : 100;

@@ -101,8 +101,8 @@ export const HeaderScrollView = ({
       contentInsetAdjustmentBehavior="automatic"
       scrollEventThrottle={scrollEventThrottle}
       contentOffset={start > 0 ? { x: 0, y: start } : undefined}
-      // No scroll bar on Android; an app can still ask for one.
-      showsVerticalScrollIndicator={Platform.OS !== 'android'}
+      // Android's scroll indicator (PhysicsScrollView) runs between the bars, as iOS insets its own.
+      {...(Platform.OS === 'android' ? { indicatorBarInsets: { top: headerInset, bottom: inset } } : null)}
       {...props}
       style={[props.style, liftStyle]}
       onScroll={handler}

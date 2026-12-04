@@ -2,6 +2,7 @@ import { requireNativeView } from 'expo';
 import { useContext, type ComponentProps } from 'react';
 import { ScrollView as NativeScrollView, StyleSheet, type ViewProps } from 'react-native';
 
+import { useLucentTheme } from '../../theme/LucentProvider';
 import { SheetScrollContext } from '../sheetScroll';
 
 interface PhysicsProps extends ViewProps {
@@ -12,6 +13,10 @@ interface PhysicsProps extends ViewProps {
   refreshLead?: number;
   refreshRest?: number;
   refreshing?: boolean;
+  showsIndicator?: boolean;
+  indicatorColor?: string;
+  indicatorInsetTop?: number;
+  indicatorInsetBottom?: number;
 }
 
 /** A Lucent list's pull to refresh (ScrollPhysicsView): its 1:1 lead, its rest while running, and whether it runs. */
@@ -19,7 +24,16 @@ export interface RefreshPhysics {
   refreshLead?: number;
   refreshRest?: number;
   refreshing?: boolean;
+  /** The bars over the scroll view, which the scroll indicator's track keeps clear of (HeaderScrollView). */
+  indicatorBarInsets?: { top: number; bottom: number };
 }
+
+// UIScrollView's indicator styles (measured on iOS 27.2): `default` is black at 35% in light mode, white at 50% in dark.
+const indicatorColors = {
+  default: { light: 'rgba(0, 0, 0, 0.35)', dark: 'rgba(255, 255, 255, 0.5)' },
+  black: { light: 'rgba(0, 0, 0, 0.5)', dark: 'rgba(0, 0, 0, 0.5)' },
+  white: { light: 'rgba(255, 255, 255, 0.5)', dark: 'rgba(255, 255, 255, 0.5)' },
+} as const;
 
 // iOS's scroll physics on React Native's own scroll view, which it holds (ScrollPhysicsView).
 const ScrollPhysics = requireNativeView<PhysicsProps>('Lucent', 'LucentScrollPhysicsView');
@@ -44,8 +58,13 @@ export const PhysicsScrollView = ({
   refreshLead,
   refreshRest,
   refreshing,
+  indicatorBarInsets,
+  showsVerticalScrollIndicator,
+  indicatorStyle,
+  scrollIndicatorInsets,
   ...props
 }: ComponentProps<typeof NativeScrollView> & RefreshPhysics) => {
+  const { scheme } = useLucentTheme();
   const rate = typeof decelerationRate === 'number' ? decelerationRate : rates[decelerationRate ?? 'normal'];
   // In a sheet, React Native's own scrolling, as before: the sheet's drag decides, frame by frame on the UI thread,
   // whether the sheet or the content takes the finger, and holds the content at its top by scrolling it back, which
@@ -61,6 +80,7 @@ export const PhysicsScrollView = ({
         alwaysBounceVertical={alwaysBounceVertical}
         decelerationRate={decelerationRate}
         scrollEnabled={scrollEnabled}
+        showsVerticalScrollIndicator={showsVerticalScrollIndicator}
       />
     );
   }
@@ -74,9 +94,20 @@ export const PhysicsScrollView = ({
       scrollEnabled={scrollEnabled ?? true}
       refreshLead={refreshLead}
       refreshRest={refreshRest}
-      refreshing={refreshing}>
-      {/* Its own drag and fling off: this view moves it. */}
-      <NativeScrollView ref={ref} {...props} horizontal={horizontal} scrollEnabled={false} style={styles.fill} />
+      refreshing={refreshing}
+      showsIndicator={showsVerticalScrollIndicator ?? true}
+      indicatorColor={indicatorColors[indicatorStyle ?? 'default'][scheme]}
+      indicatorInsetTop={(indicatorBarInsets?.top ?? 0) + (scrollIndicatorInsets?.top ?? 0)}
+      indicatorInsetBottom={(indicatorBarInsets?.bottom ?? 0) + (scrollIndicatorInsets?.bottom ?? 0)}>
+      {/* Its own drag, fling and scroll bar off: this view moves it and draws iOS's indicator. */}
+      <NativeScrollView
+        ref={ref}
+        {...props}
+        horizontal={horizontal}
+        scrollEnabled={false}
+        showsVerticalScrollIndicator={false}
+        style={styles.fill}
+      />
     </ScrollPhysics>
   );
 };

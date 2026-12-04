@@ -132,6 +132,12 @@ class LucentModule : Module() {
       Prop("bounces") { view: ScrollPhysicsView, value: Boolean? -> view.bounces = value ?: true }
       Prop("alwaysBounce") { view: ScrollPhysicsView, value: Boolean? -> view.alwaysBounce = value ?: true }
       Prop("scrollEnabled") { view: ScrollPhysicsView, value: Boolean? -> view.scrollEnabled = value ?: true }
+      Prop("showsIndicator") { view: ScrollPhysicsView, value: Boolean? -> view.showsIndicator = value ?: true }
+      Prop("indicatorColor") { view: ScrollPhysicsView, value: Color? ->
+        view.indicatorColor = value?.toArgb() ?: 0x80FFFFFF.toInt()
+      }
+      Prop("indicatorInsetTop") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetTop = value ?: 0f }
+      Prop("indicatorInsetBottom") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetBottom = value ?: 0f }
       Prop("refreshLead") { view: ScrollPhysicsView, value: Float? -> view.refreshLead = value ?: 0f }
       Prop("refreshRest") { view: ScrollPhysicsView, value: Float? -> view.refreshRest = value ?: 0f }
       Prop("refreshing") { view: ScrollPhysicsView, value: Boolean? -> view.refreshing = value ?: false }
