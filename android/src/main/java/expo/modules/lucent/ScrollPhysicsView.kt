@@ -1,5 +1,6 @@
 package expo.modules.lucent
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -10,6 +11,7 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.events.NativeGestureUtil
@@ -190,8 +192,32 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   override fun onViewAdded(child: View?) {
     super.onViewAdded(child)
     // React Native's own drag and fling would fight this one's: JS turns them off (`scrollEnabled={false}`).
-    if (child is ReactScrollView || child is ReactHorizontalScrollView) scrollView = child as ViewGroup
+    if (child is ReactScrollView || child is ReactHorizontalScrollView) {
+      scrollView = child as ViewGroup
+      scrollAnimator()?.apply {
+        // An animated scrollTo (JS's, a tab tapped again) on UIKit's setContentOffset(animated:) curve, which React
+        // Native's scrollTo is on iOS: measured on 27.2 as 291ms on cubic-bezier(0.35, 0.02, 0.67, 1). React Native
+        // sets its own duration as it starts the animator, so it's set again on its first frame. (An update listener:
+        // React Native adds its own animator listeners only while the animator has none.)
+        interpolator = PathInterpolator(0.35f, 0.02f, 0.67f, 1f)
+        removeUpdateListener(scrollAnimatorTiming)
+        addUpdateListener(scrollAnimatorTiming)
+      }
+    }
   }
+
+  // React Native's animator for its animated scrollTo.
+  private fun scrollAnimator(): ValueAnimator? =
+    when (val view = scrollView) {
+      is ReactScrollView -> view.getFlingAnimator()
+      is ReactHorizontalScrollView -> view.getFlingAnimator()
+      else -> null
+    }
+
+  private val scrollAnimatorTiming =
+    ValueAnimator.AnimatorUpdateListener { animation ->
+      if (animation.duration != SCROLL_TO_MS) animation.duration = SCROLL_TO_MS
+    }
 
   // Any scroll, this view's or a programmatic one (`scrollTo`), redraws the indicator.
   private val scrollListener = android.view.ViewTreeObserver.OnScrollChangedListener { invalidate() }
@@ -393,7 +419,14 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
         velocity?.recycle()
         velocity = VelocityTracker.obtain().apply { addMovement(event) }
         position = offset() + shownStretch()
-        // A touch during a fling or a spring stops it there, and the tap goes no further, as on iOS.
+        // A touch during a fling, a spring or an animated scrollTo stops it there, and the tap goes no further, as on iOS.
+        val animator = scrollAnimator()
+        if (animator?.isRunning == true) {
+          animator.cancel()
+          position = offset() + shownStretch()
+          startDrag(event, report = false)
+          return true
+        }
         if (motion != Motion.NONE) {
           stop()
           startDrag(event, report = false)
@@ -733,6 +766,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     // A page settling: a spring just under critical damping, ω in rad/s (iOS 27.2: ω 15.1–16.5, ζ 0.84–0.88).
     private const val PAGE_OMEGA = 15.8f
     private const val PAGE_DAMPING = 0.87f
+    // An animated scrollTo's length, in ms (UIKit's setContentOffset(animated:), measured on 27.2 at 290 and 540pt).
+    private const val SCROLL_TO_MS = 291L
     // A release slower than this doesn't fling; a fling stops when it drops under STOP (points per second).
     private const val MIN_FLING_PT_S = 50f
     private const val STOP_PT_S = 10f

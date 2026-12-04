@@ -44,6 +44,21 @@ on a 120Hz screen) starts the swipe back first. On iOS the scroll view wins (a p
 To do: the swipe back gives way when the touch starts on a horizontal scroll view or a sideways control, decided at
 touch-down rather than raced on the first move.
 
+### The keyboard following the finger
+
+`keyboardDismissMode="interactive"`: on iOS the keyboard follows a drag that reaches it and, on release, closes or
+comes back. On Android it closes at the drag's start for now, as `on-drag` does. Not measured yet: the simulator
+wouldn't show its on-screen keyboard (Device Hub kept a hardware keyboard attached, even with its "Simulate hardware
+keyboard" setting off).
+
+To measure on iOS 27.2: where the keyboard starts following (the finger reaching its top edge, or before), whether it
+moves 1:1, what decides close or return on release (velocity, distance), the motion of each, and whether the content
+and its inset follow the keyboard.
+
+To do on Android (11 and up): the physics view takes the keyboard's position during its drag with
+`WindowInsetsController.controlWindowInsetsAnimation(ime)` and finishes it shown or hidden on release; below 11, as
+`on-drag`.
+
 ## Spell-check suggestions
 
 Android shows its own popup when a misspelled word is tapped: a square card listing suggestions, "Add to dictionary"

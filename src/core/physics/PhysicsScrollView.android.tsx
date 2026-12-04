@@ -77,6 +77,7 @@ export const PhysicsScrollView = ({
   snapToStart,
   snapToEnd,
   contentInset,
+  keyboardDismissMode,
   refreshLead,
   refreshRest,
   refreshing,
@@ -112,6 +113,7 @@ export const PhysicsScrollView = ({
         snapToStart={snapToStart}
         snapToEnd={snapToEnd}
         contentInset={contentInset}
+        keyboardDismissMode={keyboardDismissMode}
         showsVerticalScrollIndicator={showsVerticalScrollIndicator}
         showsHorizontalScrollIndicator={showsHorizontalScrollIndicator}
       />
@@ -151,6 +153,9 @@ export const PhysicsScrollView = ({
       <NativeScrollView
         ref={ref}
         {...props}
+        // React Native closes the keyboard at a drag's start for on-drag only; interactive does the same here until
+        // the keyboard can follow the finger (docs/later.md, Scrolling).
+        keyboardDismissMode={keyboardDismissMode === 'interactive' ? 'on-drag' : keyboardDismissMode}
         horizontal={horizontal}
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}

@@ -5,6 +5,7 @@ import Animated, {
   useAnimatedRef,
   useComposedEventHandler,
   type AnimatedRef,
+  type SharedValue,
   type useAnimatedScrollHandler,
 } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
@@ -12,11 +13,21 @@ import { scheduleOnUI } from 'react-native-worklets';
 import { registerFocusedScroll } from './helpers/reselect';
 import { TabScrollMarker, useTabBarInset, useTabBarScroll } from './scroll';
 import { HeaderScrollView, type HeaderScrollViewProps } from '../../core/header/HeaderScrollView';
+import { useHeaderOffset, useHeaderSnap } from '../../core/header/scroll';
 
-// Back to the top on the UI thread, where the scroll view's animated ref is read.
-const scrollToTop = (ref: AnimatedRef<Animated.ScrollView>) => {
+// Back to the top on the UI thread, where the scroll view's animated ref is read. As react-native-screens does on iOS
+// (to the top inset, which shrinks to the small bar once the large title collapses): with the large title collapsed,
+// to the content's top under the small bar, the title staying collapsed; otherwise to the very top.
+const scrollToTop = (ref: AnimatedRef<Animated.ScrollView>, offset: SharedValue<number> | undefined, snap: number) => {
   'worklet';
-  scrollTo(ref, 0, 0, true);
+  if (!offset) {
+    scrollTo(ref, 0, 0, true);
+    return;
+  }
+  const at = offset.get();
+  const top = snap > 0 && at >= snap ? snap : 0;
+  if (Math.abs(at - top) < 0.5) return;
+  scrollTo(ref, 0, top, true);
 };
 
 export type TabScrollViewProps = Omit<HeaderScrollViewProps, 'bottomInset' | 'onScroll'> & {
@@ -34,7 +45,14 @@ export const TabScrollView = ({ onScroll, scrollRef: givenRef, ...props }: TabSc
   const tabScroll = useTabBarScroll();
   const handler = useComposedEventHandler([tabScroll ?? null, onScroll ?? null]);
 
-  useFocusEffect(useCallback(() => registerFocusedScroll(() => scheduleOnUI(scrollToTop, scrollRef)), [scrollRef]));
+  const offset = useHeaderOffset();
+  const snap = useHeaderSnap();
+  useFocusEffect(
+    useCallback(
+      () => registerFocusedScroll(() => scheduleOnUI(scrollToTop, scrollRef, offset, snap)),
+      [scrollRef, offset, snap],
+    ),
+  );
 
   return (
     <TabScrollMarker>
