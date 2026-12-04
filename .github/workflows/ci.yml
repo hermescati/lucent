@@ -61,7 +61,7 @@ jobs:
       - run: npx changeset status --since=origin/${{ github.base_ref }}
 
   android:
-    if: ${{ !github.event.pull_request.draft }}
+    needs: plan
     uses: ./.github/workflows/_android.yml
 
   ios:
