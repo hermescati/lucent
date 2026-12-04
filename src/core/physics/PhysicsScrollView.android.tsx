@@ -7,6 +7,16 @@ interface PhysicsProps extends ViewProps {
   bounces?: boolean;
   alwaysBounce?: boolean;
   scrollEnabled?: boolean;
+  refreshLead?: number;
+  refreshRest?: number;
+  refreshing?: boolean;
+}
+
+/** A Lucent list's pull to refresh (ScrollPhysicsView): its 1:1 lead, its rest while running, and whether it runs. */
+export interface RefreshPhysics {
+  refreshLead?: number;
+  refreshRest?: number;
+  refreshing?: boolean;
 }
 
 // iOS's scroll physics on React Native's own scroll view, which it holds (ScrollPhysicsView).
@@ -29,8 +39,11 @@ export const PhysicsScrollView = ({
   decelerationRate,
   horizontal,
   scrollEnabled,
+  refreshLead,
+  refreshRest,
+  refreshing,
   ...props
-}: ComponentProps<typeof NativeScrollView>) => {
+}: ComponentProps<typeof NativeScrollView> & RefreshPhysics) => {
   const rate = typeof decelerationRate === 'number' ? decelerationRate : rates[decelerationRate ?? 'normal'];
   return (
     <ScrollPhysics
@@ -39,7 +52,10 @@ export const PhysicsScrollView = ({
       bounces={bounces ?? true}
       // React Native turns it on for a vertical scroll view, so content that fits still bounces.
       alwaysBounce={alwaysBounceVertical ?? !horizontal}
-      scrollEnabled={scrollEnabled ?? true}>
+      scrollEnabled={scrollEnabled ?? true}
+      refreshLead={refreshLead}
+      refreshRest={refreshRest}
+      refreshing={refreshing}>
       {/* Its own drag and fling off: this view moves it. */}
       <NativeScrollView ref={ref} {...props} horizontal={horizontal} scrollEnabled={false} style={styles.fill} />
     </ScrollPhysics>

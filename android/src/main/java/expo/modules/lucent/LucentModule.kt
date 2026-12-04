@@ -132,6 +132,9 @@ class LucentModule : Module() {
       Prop("bounces") { view: ScrollPhysicsView, value: Boolean? -> view.bounces = value ?: true }
       Prop("alwaysBounce") { view: ScrollPhysicsView, value: Boolean? -> view.alwaysBounce = value ?: true }
       Prop("scrollEnabled") { view: ScrollPhysicsView, value: Boolean? -> view.scrollEnabled = value ?: true }
+      Prop("refreshLead") { view: ScrollPhysicsView, value: Float? -> view.refreshLead = value ?: 0f }
+      Prop("refreshRest") { view: ScrollPhysicsView, value: Float? -> view.refreshRest = value ?: 0f }
+      Prop("refreshing") { view: ScrollPhysicsView, value: Boolean? -> view.refreshing = value ?: false }
     }
 
     View(SymbolGlyphView::class) {

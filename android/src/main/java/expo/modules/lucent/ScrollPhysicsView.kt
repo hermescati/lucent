@@ -42,6 +42,20 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   // The app's `scrollEnabled`: React Native's own is always off, as this view does the scrolling.
   var scrollEnabled = true
 
+  // Pull to refresh, for a list that draws its own spinner: a pull from the top follows the finger 1:1 for `refreshLead`
+  // points before the rubber band takes over, and while `refreshing` the top edge is `refreshRest` points down, so the
+  // content rests there, as UIRefreshControl's inset holds it. Set back, the content goes up on the list's own spring.
+  var refreshLead = 0f
+  var refreshRest = 0f
+  var refreshing = false
+    set(value) {
+      if (field == value) return
+      field = value
+      if (!dragging && scrollView != null && (position < top() || (!value && position < 0f))) {
+        settle(top(), REFRESH_OMEGA)
+      }
+    }
+
   private val density = resources.displayMetrics.density
   private val slop = SLOP_PT * density
 
@@ -70,6 +84,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   private var motionFrom = 0f
   private var motionVelocity = 0f // px per ms
   private var springEdge = 0f
+  private var springOmega = SPRING_OMEGA
 
   override fun onViewAdded(child: View?) {
     super.onViewAdded(child)
@@ -100,12 +115,28 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     return d / BAND * (b / (d - b))
   }
 
+  // The top edge: 0, or above it the refresh's rest while a refresh runs.
+  private fun top(): Float = if (refreshing) -refreshRest * density else 0f
+
+  // How far a pull from the top follows the finger 1:1 before the band: a refresh's lead, until it runs.
+  private fun lead(): Float = if (refreshing) 0f else refreshLead * density
+
+  private fun topStretch(pull: Float): Float {
+    val lead = lead()
+    return if (pull <= lead) pull else lead + stretch(pull - lead)
+  }
+
+  private fun topPull(band: Float): Float {
+    val lead = lead()
+    return if (band <= lead) band else lead + pullFor(band - lead)
+  }
+
   // The content where the finger's travel puts it: 1:1 in bounds, through the rubber band past either edge.
   private fun positionFor(unstretched: Float): Float {
-    val top = 0f
+    val top = top()
     val bottom = range()
     return when {
-      unstretched < top -> if (canBounce()) top - stretch(top - unstretched) else top
+      unstretched < top -> if (canBounce()) top - topStretch(top - unstretched) else top
       unstretched > bottom -> if (canBounce()) bottom + stretch(unstretched - bottom) else bottom
       else -> unstretched
     }
@@ -113,9 +144,10 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
 
   // The finger's travel that puts the content at `drawn`: the inverse of positionFor.
   private fun unstretchedFor(drawn: Float): Float {
+    val top = top()
     val bottom = range()
     return when {
-      drawn < 0f -> -pullFor(-drawn)
+      drawn < top -> top - topPull(top - drawn)
       drawn > bottom -> bottom + pullFor(drawn - bottom)
       else -> drawn
     }
@@ -257,9 +289,11 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
 
   private fun release(v: Float) {
     val bottom = range()
+    val top = top()
+    val lead = lead()
     when {
-      // Past an edge the content moves slower than the finger, by the band's slope.
-      position < 0f -> spring(0f, v * bandSlope(-position))
+      // Past an edge the content moves slower than the finger, by the band's slope (1:1 within a refresh's lead).
+      position < top -> spring(top, v * if (top - position <= lead) 1f else bandSlope(top - position - lead))
       position > bottom -> spring(bottom, v * bandSlope(position - bottom))
       abs(v) * 1000f / density > MIN_FLING_PT_S -> fling(v)
       else -> motion = Motion.NONE
@@ -281,8 +315,21 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   private fun spring(edge: Float, v: Float) {
     motion = Motion.SPRING
     springEdge = edge
+    springOmega = SPRING_OMEGA
     motionFrom = position - edge
     motionVelocity = v - SPRING_OMEGA / 1000f * motionFrom
+    motionStart = System.nanoTime()
+    Choreographer.getInstance().postFrameCallback(frame)
+  }
+
+  // To `edge` from rest on a critically damped spring of `omega`: a refresh's rest coming or going, as its inset animates.
+  private fun settle(edge: Float, omega: Float) {
+    Choreographer.getInstance().removeFrameCallback(frame)
+    motion = Motion.SPRING
+    springEdge = edge
+    springOmega = omega
+    motionFrom = position - edge
+    motionVelocity = 0f
     motionStart = System.nanoTime()
     Choreographer.getInstance().postFrameCallback(frame)
   }
@@ -305,20 +352,21 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
           val x = motionFrom + motionVelocity * (rate.pow(t) - 1f) / k
           val v = motionVelocity * rate.pow(t)
           val bottom = range()
-          if ((x < 0f || x > bottom) && canBounce()) {
+          val top = top()
+          if ((x < top || x > bottom) && canBounce()) {
             // Crossed an edge: the spring takes it from the edge with the velocity it has there.
-            apply(x.coerceIn(0f, bottom))
-            spring(if (x < 0f) 0f else bottom, v)
+            apply(x.coerceIn(top, bottom))
+            spring(if (x < top) top else bottom, v)
             return@FrameCallback
           }
-          apply(x.coerceIn(0f, bottom))
-          if (abs(v) * 1000f / density < STOP_PT_S || (x <= 0f || x >= bottom)) {
+          apply(x.coerceIn(top, bottom))
+          if (abs(v) * 1000f / density < STOP_PT_S || (x <= top || x >= bottom)) {
             stop()
             return@FrameCallback
           }
         }
         Motion.SPRING -> {
-          val w = SPRING_OMEGA / 1000f
+          val w = springOmega / 1000f
           val x0 = motionFrom
           val v0 = motionVelocity
           // Critically damped: x(t) = (x0 + (v0 + ω·x0)·t)·e^(−ωt).
@@ -352,6 +400,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     private const val BAND = 0.55f
     // The bounce: a critically damped spring, ω in rad/s (measured 10.5).
     private const val SPRING_OMEGA = 10.5f
+    // A refresh's rest coming and going: the list's measured spring, 420ms with no bounce (ω = 2π / 0.42).
+    private const val REFRESH_OMEGA = 14.96f
     // A release slower than this doesn't fling; a fling stops when it drops under STOP (points per second).
     private const val MIN_FLING_PT_S = 50f
     private const val STOP_PT_S = 10f
