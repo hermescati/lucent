@@ -46,6 +46,7 @@ import {
   useSearchBubble,
 } from './search/SearchField.android';
 import { searchGoing, setSearchLeaves, useSearch } from './search/store.android';
+import { asSheet, isSheet, SheetFrame } from './sheet/Sheet.android';
 import {
   ahead,
   dimAt,
@@ -69,6 +70,7 @@ import { HeaderScrollProvider } from '../../core/header/scroll.android';
 import { useHasKeyboardProvider } from '../../core/keyboard';
 import { ScreenOverlayHost } from '../../core/overlay';
 import { ListScrollViewContext } from '../../core/scroll';
+import { holdSheets } from '../../core/sheets';
 import { useInsideTabs, useTabBarReach } from '../../core/tabs/TabBarReach';
 import { useLucentTheme } from '../../theme/LucentProvider';
 import { createLucentContext } from '../../theme/context';
@@ -114,7 +116,8 @@ const lucentPush = (options: Options): Options => {
 
 // Lucent's bar draws in the page, so native-stack always lays the page out under a transparent header; whether the app
 // asked for an opaque bar goes to Lucent's bar on the side. Options without `headerTransparent` pass as they are.
-const barOptions = (options: Options): Options => {
+const barOptions = (given: Options): Options => {
+  const options = asSheet(given);
   if (options.headerTransparent === undefined) return options;
   const opaque = !isTransparent(options.headerTransparent);
   // An opaque bar in a colour of its own sets the status bar's icons to read on it, light on a dark bar, as iOS does.
@@ -138,7 +141,9 @@ const isDark = (value: ColorValue) => {
 const framed = (given: Options): Options => {
   const options = barOptions(given);
   const own = StyleSheet.flatten(options.contentStyle)?.backgroundColor;
-  if (own === undefined || own === 'transparent') return options;
+  if (own === undefined) return options;
+  // A screen that asks for no background drops the one the stack's options set (a sheet shows its glass).
+  if (own === 'transparent') return { ...options, [pageBackground]: undefined } as Options;
   return {
     ...options,
     contentStyle: [options.contentStyle, { backgroundColor: 'transparent' }],
@@ -158,8 +163,8 @@ const screenProps = ({ children, options, ...rest }: ScreenProps): ScreenProps =
       children,
       options:
         typeof options === 'function'
-          ? (args: Parameters<typeof options>[0]) => barOptions(options(args))
-          : options && barOptions(options as Options),
+          ? (args: Parameters<typeof options>[0]) => framed(options(args))
+          : options && framed(options as Options),
     };
   }
   const extra = toolbars.reduce<Options>((merged, toolbar) => ({ ...merged, ...toolbarOptions(toolbar.props) }), {});
@@ -169,8 +174,8 @@ const screenProps = ({ children, options, ...rest }: ScreenProps): ScreenProps =
     children: others,
     options:
       typeof options === 'function'
-        ? (args: Parameters<typeof options>[0]) => barOptions({ ...extra, ...options(args) })
-        : barOptions({ ...extra, ...(options as Options | undefined) }),
+        ? (args: Parameters<typeof options>[0]) => framed({ ...extra, ...options(args) })
+        : framed({ ...extra, ...(options as Options | undefined) }),
   };
 };
 
@@ -352,6 +357,9 @@ const ScreenLayout = ({ args, layout }: { args: LayoutArgs; layout: StackProps['
   // Back from this screen: Lucent takes it off itself, with the swipe's motion, and the stack pops it once it's gone.
   // Where it can't (no swipe back, or one already running), the stack pops it its own way.
   const goBack = useCallback(() => {
+    // A screen a push has just covered still shows its bar until the push starts moving: going back from it then would
+    // take it out from under the push, which aborts react-native-screens. Dropped, as iOS ignores back mid-transition.
+    if (!navigation.isFocused()) return;
     searchGoing(key);
     const swipeBack = driver();
     if (swipe && swipeBack) swipeBack.pop(() => navigation.goBack());
@@ -414,65 +422,102 @@ const ScreenLayout = ({ args, layout }: { args: LayoutArgs; layout: StackProps['
       {/* Bar menus open over the bars, so their glass draws last. */}
       <Animated.View style={[styles.page, enterStyle]}>
         {arriving ? <AnimatedScreenEnter armed style={styles.enter} onEnter={onEnter} /> : null}
-        <MenuHost>
-          {/* What a screen lifts over its bars (a list's dragged row) draws over them, under the bars' menus. */}
-          <ScreenOverlayHost>
-            <SwipeFrame top={top} background={backgroundOf(options, colors.background)}>
-              {/* A list on the screen scrolls in a view that follows the bars, as a SwiftUI list under UIKit's. */}
-              <ListScrollViewContext value={listScroll}>{layout ? layout(args) : args.children}</ListScrollViewContext>
-            </SwipeFrame>
-            <SwipeRoleContext value={top ? 'top' : below ? 'below' : null}>
-              <StackBackContext value={goBack}>
-                {/* Up with the screen, unseen with it: lifted glass takes its ancestors' opacity. */}
-                <ScreenHiddenContext value={hidden}>
-                  <HeaderOverlay routeKey={key} />
-                </ScreenHiddenContext>
-              </StackBackContext>
-            </SwipeRoleContext>
-            {/* iOS dims all of the screen a swipe uncovers, its title and bar background too; only the buttons of its one
-            bar stay clear, and here they're the top screen's, held in place over this one. */}
-            {below ? <SwipeDim /> : null}
-            {bottomToolbar && (!searching || placement === 'slot') ? (
-              // Its buttons hold and melt through a push or a pop, as the bar's do.
+        <SheetHost
+          options={options}
+          navigation={navigation as ComponentProps<typeof SheetFrame>['navigation']}
+          routeKey={key}>
+          <MenuHost>
+            {/* What a screen lifts over its bars (a list's dragged row) draws over them, under the bars' menus. */}
+            <ScreenOverlayHost>
+              <SwipeFrame top={top} background={backgroundOf(options, colors.background)}>
+                {/* A list on the screen scrolls in a view that follows the bars, as a SwiftUI list under UIKit's. */}
+                <ListScrollViewContext value={listScroll}>
+                  {layout ? layout(args) : args.children}
+                </ListScrollViewContext>
+              </SwipeFrame>
               <SwipeRoleContext value={top ? 'top' : below ? 'below' : null}>
-                <ScreenHiddenContext value={hidden}>
-                  <SearchBubbleContext value={placement === 'slot' ? bubble : null}>
-                    <BottomToolbar
-                      toolbar={bottomToolbar}
-                      tintColor={tint}
-                      routeKey={key}
-                      pushed={routeIndex > 0}
-                      searching={searching && placement === 'slot'}
-                      returning={focusShown && !searching && placement === 'slot'}
-                      stayDown={Boolean(search?.focused) && (placement === 'header' || placement === 'barButton')}
-                      background={backgroundOf(options, colors.background)}
-                    />
-                  </SearchBubbleContext>
-                </ScreenHiddenContext>
+                <StackBackContext value={goBack}>
+                  {/* Up with the screen, unseen with it: lifted glass takes its ancestors' opacity. */}
+                  <ScreenHiddenContext value={hidden}>
+                    <HeaderOverlay routeKey={key} />
+                  </ScreenHiddenContext>
+                </StackBackContext>
               </SwipeRoleContext>
-            ) : null}
-            {placement === 'bottom' ? <BottomSearch routeKey={key} bubble={bubble} /> : null}
-            {placement === 'button' ? <BottomSearchButton routeKey={key} bubble={bubble} /> : null}
-            {focusShown || placement === 'button' || placement === 'bottom' || placement === 'slot' ? (
-              <FocusedSearch
-                routeKey={key}
-                from={
-                  placement === 'slot' && !slotIsButton(bottomToolbar)
-                    ? 'slot'
-                    : placement === 'button' || placement === 'slot'
-                      ? 'button'
-                      : 'bottom'
-                }
-                open={searching}
-                onClosed={closeFocus}
-                bubble={placement === 'button' || placement === 'bottom' || placement === 'slot' ? bubble : undefined}
-              />
-            ) : null}
-          </ScreenOverlayHost>
-        </MenuHost>
+              {/* iOS dims all of the screen a swipe uncovers, its title and bar background too; only the buttons of its one
+            bar stay clear, and here they're the top screen's, held in place over this one. */}
+              {below ? <SwipeDim /> : null}
+              {bottomToolbar && (!searching || placement === 'slot') ? (
+                // Its buttons hold and melt through a push or a pop, as the bar's do.
+                <SwipeRoleContext value={top ? 'top' : below ? 'below' : null}>
+                  <ScreenHiddenContext value={hidden}>
+                    <SearchBubbleContext value={placement === 'slot' ? bubble : null}>
+                      <BottomToolbar
+                        toolbar={bottomToolbar}
+                        tintColor={tint}
+                        routeKey={key}
+                        pushed={routeIndex > 0}
+                        searching={searching && placement === 'slot'}
+                        returning={focusShown && !searching && placement === 'slot'}
+                        stayDown={Boolean(search?.focused) && (placement === 'header' || placement === 'barButton')}
+                        background={backgroundOf(options, colors.background)}
+                      />
+                    </SearchBubbleContext>
+                  </ScreenHiddenContext>
+                </SwipeRoleContext>
+              ) : null}
+              {placement === 'bottom' ? <BottomSearch routeKey={key} bubble={bubble} /> : null}
+              {placement === 'button' ? <BottomSearchButton routeKey={key} bubble={bubble} /> : null}
+              {focusShown || placement === 'button' || placement === 'bottom' || placement === 'slot' ? (
+                <FocusedSearch
+                  routeKey={key}
+                  from={
+                    placement === 'slot' && !slotIsButton(bottomToolbar)
+                      ? 'slot'
+                      : placement === 'button' || placement === 'slot'
+                        ? 'button'
+                        : 'bottom'
+                  }
+                  open={searching}
+                  onClosed={closeFocus}
+                  bubble={placement === 'button' || placement === 'bottom' || placement === 'slot' ? bubble : undefined}
+                />
+              ) : null}
+            </ScreenOverlayHost>
+          </MenuHost>
+        </SheetHost>
       </Animated.View>
     </HeaderScrollProvider>
   );
+};
+
+// A screen presented as a sheet goes in one; any other as it is.
+const SheetHost = ({
+  options,
+  navigation,
+  routeKey,
+  children,
+}: {
+  options: Options;
+  navigation: ComponentProps<typeof SheetFrame>['navigation'];
+  routeKey: string;
+  children: ReactNode;
+}) =>
+  isSheet(options) ? (
+    <SheetFrame options={options} navigation={navigation} routeKey={routeKey}>
+      {children}
+    </SheetFrame>
+  ) : (
+    children
+  );
+
+// The stack's router holds its sheets until they've slid away, around any router the app gives it.
+type RouterOverride = (original: never) => object;
+const sheetRouter = (props: StackProps) => {
+  const own = (props as { UNSTABLE_router?: RouterOverride }).UNSTABLE_router;
+  return (original: never) => {
+    const base = own ? { ...(original as object), ...own(original) } : (original as object);
+    return holdSheets(base as { getStateForAction: (state: never, action: never, options: never) => unknown });
+  };
 };
 
 // Whether a stack this one is nested in has a screen to go back to, up to the tabs: iOS's swipe back goes there from a
@@ -547,6 +592,7 @@ const StackRoot = ({ children, screenOptions, screenLayout, ...props }: StackPro
         <SwipeBackProvider>
           <ExpoStack
             {...props}
+            {...({ UNSTABLE_router: sheetRouter(props) } as object)}
             {...({ unstable_nativeProps: nativeProps } as object)}
             screenOptions={withDefaults(screenOptions, scheme)}
             screenLayout={(args) => <ScreenLayout args={args} layout={screenLayout} />}>
@@ -586,8 +632,7 @@ export const Stack = Object.assign(StackRoot, {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  // Above native-stack's own header box (zIndex 1), as the bar inside it is, which would otherwise take its touches.
-  page: { flex: 1, zIndex: 2 },
+  page: { flex: 1 },
   dim: { backgroundColor: '#000000' },
   frame: { flex: 1, overflow: 'hidden' },
   enter: { position: 'absolute', width: 0, height: 0 },

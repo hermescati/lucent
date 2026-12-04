@@ -1,6 +1,7 @@
 package expo.modules.lucent
 
 import android.graphics.Color
+import android.view.View
 
 internal val TRANSPARENT: Color = Color.valueOf(0f, 0f, 0f, 0f)
 internal const val HIGH_TEXT_CONTRAST = "high_text_contrast_enabled"
@@ -67,3 +68,13 @@ internal const val SUB_STEP = 0.004f
 // views inside a screen are its own, and its header's sits over its content without covering anything.
 internal const val SCREEN_VIEW = "com.swmansion.rnscreens.Screen"
 internal val SCREEN_CONTAINERS = setOf("com.swmansion.rnscreens.ScreenStack", "com.swmansion.rnscreens.ScreenContainer")
+
+// A transparent modal (a Lucent sheet) shows the screen under it through its empty parts, so it covers nothing.
+internal fun seeThroughScreen(view: View): Boolean {
+  if (view.javaClass.name != SCREEN_VIEW) return false
+  return try {
+    view.javaClass.getMethod("getStackPresentation").invoke(view)?.toString() == "TRANSPARENT_MODAL"
+  } catch (_: Exception) {
+    false
+  }
+}

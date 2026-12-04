@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { stepper, stepperColors, stepperLabel, stepperMotion } from './tokens';
 import type { StepperProps } from './types';
-import { useLucentTheme } from '../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
 type Colors = (typeof stepperColors)[keyof typeof stepperColors];
 
@@ -73,6 +73,7 @@ export const Stepper = ({
   style,
 }: StepperProps) => {
   const { scheme } = useLucentTheme();
+  const labelFont = useFontResolver()(stepperLabel.fontSize, '400', useWindowDimensions().fontScale);
   const colors = stepperColors[scheme];
   // The value it's shown, kept between renders so a held side steps from where it got to.
   const current = useRef(value);
@@ -106,7 +107,7 @@ export const Stepper = ({
       pointerEvents={hidden ? 'none' : 'auto'}
       style={[label == null ? styles.bare : styles.row, hidden && styles.hidden, style]}>
       {label != null ? (
-        <Text numberOfLines={1} style={[styles.label, { color: colors.label }]}>
+        <Text numberOfLines={1} style={[styles.label, labelFont, { color: colors.label }]}>
           {label}
         </Text>
       ) : null}

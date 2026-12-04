@@ -45,9 +45,10 @@ import { barPresence, layout } from './tokens';
 import type { LucentNativeTabsProps, LucentNativeTabsTriggerIconProps, LucentNativeTabTriggerProps } from './types';
 import { displayCornerRadius } from '../../core/display/corner.android';
 import { InsideGlassBackdrop } from '../../core/glass/BackdropContext';
-import { NativeGlassBackdrop } from '../../core/glass/NativeGlass';
+import { NativeGlassBackdrop, NativeGlassLayer } from '../../core/glass/NativeGlass';
 import { pushMotion, pushSpring } from '../../core/motion/push';
 import { ListScrollViewContext } from '../../core/scroll';
+import { useSheetUp } from '../../core/sheets';
 import {
   InsideTabsContext,
   TabBarReachContext,
@@ -285,6 +286,7 @@ const NativeTabsRoot = ({
   const { colors } = useTheme();
   // Hidden, the bar stays mounted and fades, as iOS's does, rather than going and coming back whole.
   const shown = !hidden;
+  const sheetUp = useSheetUp();
   const presence = useSharedValue(shown ? 1 : 0);
   useEffect(() => {
     presence.set(
@@ -317,8 +319,9 @@ const NativeTabsRoot = ({
                 </InsideTabsContext>
                 {primary.length > 0 ? (
                   <Animated.View
-                    pointerEvents={shown ? 'box-none' : 'none'}
-                    importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
+                    // Under a sheet, the sheet takes the touches.
+                    pointerEvents={shown && !sheetUp ? 'box-none' : 'none'}
+                    importantForAccessibility={shown && !sheetUp ? 'auto' : 'no-hide-descendants'}
                     style={[StyleSheet.absoluteFill, presenceStyle]}>
                     {/* Hidden tabs' icons drawn once, out of sight: a symbol's first draw takes a few frames, which would
                   leave a tab added later showing its label before its icon. */}
@@ -345,6 +348,8 @@ const NativeTabsRoot = ({
                     />
                   </Animated.View>
                 ) : null}
+                {/* A sheet presented in a tab draws here, over the tab bar, as iOS presents it over everything. */}
+                <NativeGlassLayer pointerEvents="none" style={StyleSheet.absoluteFill} />
                 <TabList style={styles.hidden}>
                   {triggers.map((trigger) => (
                     <TabTrigger key={trigger.name} name={trigger.name} href={hrefFor(trigger.name)} />

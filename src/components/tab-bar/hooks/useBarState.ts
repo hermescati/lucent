@@ -19,7 +19,8 @@ import { useTabBarOffset } from './useTabBarOffset';
 import { regularMaterial } from '../../../core/glass/material';
 import { useShapePress } from '../../../core/glass/useShapePress';
 import { barItemMotion } from '../../../core/motion/island';
-import { useLucentTheme } from '../../../theme/LucentProvider';
+import { useLucentTheme, useLucentTypeface } from '../../../theme/LucentProvider';
+import { useInterLoaded } from '../../../theme/fonts';
 import { glass, space } from '../../../theme/tokens';
 import { setTabBarCollapsed, useTabBarCollapse } from '../context/collapse';
 import { useSearchActions } from '../context/search';
@@ -122,8 +123,13 @@ export const useBarState = ({ tabs, searchTab, accessory, tintColor }: FloatingT
       setLabelSizes((sizes) => (Math.abs((sizes[name] ?? -1) - width) < 0.5 ? sizes : { ...sizes, [name]: width })),
     [],
   );
-  // Sized as iOS's labels are: SF Pro sets them about 11% wider than Roboto at the same size.
-  const contents = tabs.map((tab) => Math.max((labelSizes[tab.name] ?? 0) * layout.tabLabelScale, layout.tabIconSize));
+  // Sized as iOS's labels are: Inter, Lucent's typeface, sets them within 1% of SF Pro; Roboto, the system's, about 11%
+  // narrower, which they're widened by. An app's own typeface sizes them as it draws them, as iOS would.
+  const typeface = useLucentTypeface();
+  const interLoaded = useInterLoaded();
+  const roboto = typeface === 'system' || (typeface === undefined && !interLoaded);
+  const labelScale = roboto ? layout.tabLabelScale : 1;
+  const contents = tabs.map((tab) => Math.max((labelSizes[tab.name] ?? 0) * labelScale, layout.tabIconSize));
   // iOS 27 fits the bar to its tabs (helpers/slots), up to the room it has: the span, or the span less search's circle.
   // Fitted short of it, a bar without the circle sits in the middle. Three tabs or more beside the circle fill the
   // room, so the circle stays `tabBarGap` from the bar; under a bottom accessory, any number of tabs do, as wide as it.

@@ -97,6 +97,24 @@ commit moments; sequences that start from the current value so they can be inter
 
 **Check:** recordings match; performance findings fixed or written down with the reason.
 
+### Shared glass: check every user
+
+The glass and its press are one native piece (`android/.../GlassPress.kt`, `GlassEffect.kt`, `GlassView.kt`,
+`GlassConstants.kt`, and `core/glass/`) that every glass surface draws through. A change made for one component
+changes all of them: the Button's release fix changed every surface's settle, and a lookup made for the alert broke
+the toolbar's "Mark All". Whenever a step touches those files, check each user on Android before moving on:
+
+- tab bar: a tab, the search circle, the minimized pill, the bottom accessory;
+- nav bar: a lone item, a grouped item, the back button (a short tap; a hold past 0.5s opens its history menu);
+- toolbar: a lone icon, a text item, a grouped item, a prominent item;
+- the alert card, the Button (glass and prominent), a sheet's glass.
+
+For each: tap, hold, drag off and back, and let go after a drag. The pressed part (and its label or symbol) grows,
+follows the drag, settles back to its resting size and stays there. Compare against the last commit's build when
+something looks off; name which surfaces a change can reach before deciding which to record.
+
+**Check:** every surface above presses, follows and settles as before, or the difference is the intended change.
+
 ## 8. Improve
 
 Fix what step 7 found, re-record, repeat until it matches.
@@ -133,6 +151,6 @@ props marked), platform differences and the fallback's look. Update the componen
 
 API from `docs/design.md`'s rules · anatomy from the kit as relationships · a story for every prop · values measured
 on iOS · glass matched at 0, 0.5 and 1, light and dark, over a photo, white, black and text · motion planned, built
-and matched frame by frame · performance checked · fallback legible in light and dark · `/review-animations` run ·
+and matched frame by frame · performance checked · every shared-glass user rechecked after a glass change · fallback legible in light and dark · `/review-animations` run ·
 Reduce Motion, Reduce Transparency, accessibility, RTL and haptics checked · manual pass done · docs written ·
 committed step by step.

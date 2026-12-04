@@ -537,3 +537,79 @@ export const swipeMotion = {
   tap: pushMotion.tap,
   shadow: pushMotion.shadow,
 } as const;
+
+/**
+ * A sheet, as iOS 27 draws a form sheet (iOS 27.2 simulator, iPhone 18 Pro and 16e). A detent's height is a fraction of
+ * the screen less the status bar and `reserve`, plus `base`; the large detent reaches up to the status bar (on Android,
+ * to `shadeReach` below it).
+ */
+export const sheet = {
+  reserve: 65,
+  base: 32.5,
+  // A sheet short of large floats this far in from the sides and the bottom; the large one is flush with both.
+  inset: 8,
+  // Its top corners; its bottom ones, floating, follow the display's.
+  radius: 38,
+  grabber: { width: 60, height: 4, top: 6, target: { width: 100, height: 24 } },
+  // The navigation bar's row, this far below the sheet's top (its buttons' middle 38pt down).
+  barTop: 16,
+  // Android hands a drag down that starts this close under the status bar to the notification shade (Android 17
+  // emulator, measured: cancelled to 64dp, kept from 66dp under a 52dp status bar). The large sheet's top sits below
+  // it, where iOS's meets the status bar, so its grabber can always be dragged.
+  shadeReach: 14,
+  // A sheet over another: its large detent this much lower, and the one below set back to a card this far in.
+  stacked: { drop: 10, inset: 16 },
+  // How much the page under the sheet darkens.
+  dim: { light: 0.2, dark: 0.48 },
+  // Under a dimming sheet, UIKit draws tinted controls grey (tintAdjustmentMode dimmed): the bar's glyphs go to these
+  // before the dim (iPhone 18 Pro Max: the back chevron 14 → 45 light under ×0.77, 249 → 104 dark under ×0.52).
+  underTint: { light: '#3B3B3B', dark: '#C8C8C8' },
+  // And their glass capsules flat, a shade under the page, before the dim (188 under ×0.8 light, 10 under ×0.52 dark).
+  underCapsule: { light: '#EBEBEF', dark: '#131313' },
+  // Frosted through, as a menu is.
+  blurRadius: 20,
+  // iOS's dark sheet keeps more of a photo's colour under it than its grey would (simulator, over a photo).
+  saturation: { light: 1, dark: 1.3 },
+} as const;
+
+/** A sheet's motion (iOS 27.2 simulator recordings). */
+export const sheetMotion = {
+  // Settling on a detent and going away (Done, Back): a spring without overshoot, fitted to recorded dismissals.
+  omega: 19,
+  // Presenting: the same spring, a little softer (fitted to recorded presents).
+  presentOmega: 17,
+  // A tap on the dimming sends the sheet down: easing in for two frames, then dropping and settling, gone in about
+  // 105ms (iPhone 18 Pro Max, three recordings: 8, 18, 60, 80, 91 and 97% at 17ms a frame).
+  tapAway: { duration: 105, curve: [0.8, 0.3, 0, 0.5] },
+  // Where a release is headed, as UIKit projects deceleration: a slow release halfway between two detents goes back,
+  // a flick down from large past medium dismisses.
+  deceleration: 0.99,
+  // Glass to opaque past the middle between the large detent and the next, over this long.
+  material: 220,
+  // How far a finger moves before the sheet follows it.
+  slop: 8,
+  // How long a sheet that fits its content waits for its height before it opens at large.
+  fitWait: 150,
+} as const;
+
+/**
+ * A sheet's colours: its grabber (UIKit's tertiary label), its fill where it's opaque (at the large detent), and its
+ * glass's tint over the blurred page, at the default glass and at Tinted (iOS 27's Liquid Glass setting; Clear leaves
+ * the sheet as it is). Simulator, over the dimmed page: 226 → 237 light, 49 → 40 dark; over white and black (dark): 118
+ * and 33. With high-contrast text, the grabber takes the tertiary label's Increase Contrast strength (iPhone 18 Pro Max:
+ * 102 on 240 light, 160 on 29 dark).
+ */
+export const sheetColors = {
+  light: {
+    grabber: 'rgba(60, 60, 67, 0.3)',
+    grabberContrast: 'rgba(60, 60, 67, 0.77)',
+    opaque: '#FFFFFF',
+    tint: { default: [253, 253, 253, 0.54], tinted: [253, 253, 253, 0.73] },
+  },
+  dark: {
+    grabber: 'rgba(235, 235, 245, 0.3)',
+    grabberContrast: 'rgba(235, 235, 245, 0.64)',
+    opaque: '#1C1C1E',
+    tint: { default: [96, 96, 96, 0.36], tinted: [53, 53, 53, 0.7] },
+  },
+} as const;

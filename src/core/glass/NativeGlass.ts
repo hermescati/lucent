@@ -159,6 +159,8 @@ export interface NativeGlassViewProps extends ViewProps {
   plain?: boolean;
   alphaPass?: boolean;
   lift?: boolean;
+  // Lifted glass draws in layers, each over the lower ones whatever the tree's order (a sheet's over the tab bar).
+  liftLayer?: number;
   outset?: number;
   presence?: number;
   glassTint?: ColorValue;
@@ -170,6 +172,13 @@ export interface NativeGlassViewProps extends ViewProps {
   pressGlow?: number;
   pressGlowSpread?: number;
   pressShapes?: number[];
+  // Per surface: the press spring [in ω, in damping, out ω, out damping], how much it leans toward the finger (1, or 0),
+  // and a pull from where the finger went down [stretch per its own length dragged, shift per point].
+  pressSpring?: number[];
+  pressLean?: number;
+  // How far the press's light follows the finger from the middle (0 to 1; 0.35 unset).
+  pressFollow?: number;
+  pressPull?: number[];
 }
 
 interface NativeGlassBlurProps extends ViewProps {
@@ -190,6 +199,13 @@ export const AnimatedNativeGlassView = Animated.createAnimatedComponent(NativeGl
 export const NativeGlassBackdrop = requireNativeView<NativeGlassBackdropProps>('Lucent', 'LucentGlassBackdropView');
 
 export const AnimatedNativeGlassBackdrop = Animated.createAnimatedComponent(NativeGlassBackdrop);
+
+interface NativeGlassLayerProps extends ViewProps {
+  group?: string;
+}
+
+/** Where a backdrop's raised layers (a sheet) draw: laid over what's drawn after the backdrop, such as the tab bar. */
+export const NativeGlassLayer = requireNativeView<NativeGlassLayerProps>('Lucent', 'LucentGlassLayerView');
 
 export const NativeGlassBlur = requireNativeView<NativeGlassBlurProps>('Lucent', 'LucentGlassBlurView');
 

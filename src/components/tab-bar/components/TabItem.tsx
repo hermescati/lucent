@@ -13,7 +13,7 @@ import Animated, {
 import { TabBadge } from './TabBadge';
 import { TabIcon } from './TabIcon';
 import { barItemMotion } from '../../../core/motion/island';
-import { useLucentTheme } from '../../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../../theme/LucentProvider';
 import { clamp01, labelShift, lerp } from '../helpers/bar';
 import { unmirror } from '../helpers/mirror';
 import { tabExit, tabSlide } from '../helpers/presence';
@@ -77,6 +77,7 @@ export const TabItem = ({
   onActivate,
 }: TabItemProps) => {
   const { color } = useLucentTheme(tintColor);
+  const labelFont = useFontResolver()(layout.tabLabelSize, '500');
   const proximity = useDerivedValue(() => 1 - Math.min(1, Math.abs(index - lensPosition.get())));
   const chosen = useSharedValue(selected ? 1 : 0);
   useAnimatedReaction(
@@ -193,6 +194,7 @@ export const TabItem = ({
           <Animated.Text
             style={[
               styles.label,
+              labelFont,
               styles.legible,
               unmirror,
               {
@@ -208,6 +210,7 @@ export const TabItem = ({
           <Animated.Text
             style={[
               styles.label,
+              labelFont,
               styles.labelOverlay,
               styles.legible,
               unmirror,
@@ -246,7 +249,6 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: layout.tabLabelSize,
-    fontWeight: '500',
     textAlign: 'center',
   },
   legible: {

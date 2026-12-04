@@ -1,7 +1,8 @@
 import { useWindowDimensions } from 'react-native';
 
 import { textCategory } from '../../../core/textSize';
-import { bar, barItem, search, title } from '../tokens';
+import { useFontResolver } from '../../../theme/LucentProvider';
+import { bar, barItem, search, title, toolbar } from '../tokens';
 
 // UIKit's Dynamic Type sizes, extra small to the largest accessibility size, for the styles the bar uses: body and
 // headline (its buttons, search text and inline title) and large title. On the iOS 27 simulator the large title grows
@@ -24,22 +25,31 @@ const scaled = (style: { fontSize: number; lineHeight: number }, by: number) => 
 
 /**
  * The bar's text at the user's text size, as iOS sizes it: from its own tables rather than Android's scaling, which
- * barely grows a large title. The texts these go on turn Android's own scaling off.
+ * barely grows a large title. The texts these go on turn Android's own scaling off. Each comes in the theme's typeface
+ * (Inter by default, its Display cut for the large title).
  */
 export const useBarType = () => {
+  const font = useFontResolver();
   const index = textCategory(useWindowDimensions().fontScale);
   const bodyBy = body[Math.min(index, rowCap)] / body[standard];
   const largeBy = large[index] / large[standard];
   const largeType = scaled(title.large, largeBy);
+  const inline = scaled(title.inline, bodyBy);
+  const item = scaled(barItem, bodyBy);
   return {
-    inline: scaled(title.inline, bodyBy),
+    inline: { ...inline, ...font(inline.fontSize, title.inline.fontWeight) },
     // Its bottom stays a fixed way up from the block's.
     large: {
       ...largeType,
+      ...font(largeType.fontSize, title.large.fontWeight),
       marginTop: title.large.top + largeGrowth(largeType.fontSize) - (largeType.lineHeight - title.large.lineHeight),
     },
-    item: scaled(barItem, bodyBy),
-    search: { fontSize: search.fontSize * bodyBy },
+    item: { ...item, ...font(item.fontSize, barItem.labelWeight) },
+    // The bottom toolbar's text buttons: grown with the text, and medium where the bar's are regular.
+    toolbarItem: { ...item, ...font(item.fontSize, toolbar.labelWeight) },
+    // The navigation bar's text buttons, which keep their size at every text size, as iOS 27's do.
+    label: font(barItem.fontSize, barItem.labelWeight),
+    search: { fontSize: search.fontSize * bodyBy, ...font(search.fontSize * bodyBy, search.fontWeight) },
     // Symbols grow with the text, up to the same size, in their circles and capsules (iOS 27 simulator: a magnifier
     // 21pt at Large, 25.7 at XXL), as does the back button's chevron.
     glyph: bodyBy,

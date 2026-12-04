@@ -1,9 +1,10 @@
 import { requireNativeView } from 'expo';
 import { Stack as ExpoStack } from 'expo-router';
-import type { ComponentProps } from 'react';
+import { Children, cloneElement, isValidElement, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, type ViewProps } from 'react-native';
 
 import type { LucentStack, LucentStackProps, LucentStackScreenOptions } from './types';
+import { useBarTitleStyles, useTypefaceFamily } from '../../core/iosTypeface';
 import { useLucentTheme } from '../../theme/LucentProvider';
 
 type StackProps = ComponentProps<typeof ExpoStack>;
@@ -33,7 +34,8 @@ const NavigationItem = requireNativeView<NavigationItemProps>('Lucent', 'Navigat
  */
 const StackRoot = ({ screenOptions, screenLayout, ...props }: LucentStackProps) => {
   const { scheme } = useLucentTheme();
-  const defaults = { headerUserInterfaceStyle: scheme };
+  // And LucentProvider's typeface, when it names one, on the titles: UIKit's own font otherwise.
+  const defaults = { headerUserInterfaceStyle: scheme, ...useBarTitleStyles() };
   const layout = (args: LayoutArgs) => {
     const options = args.options as LucentStackScreenOptions;
     return (
@@ -60,13 +62,35 @@ const StackRoot = ({ screenOptions, screenLayout, ...props }: LucentStackProps) 
   );
 };
 
+type ExpoToolbarProps = ComponentProps<typeof ExpoStack.Toolbar>;
+
+/**
+ * expo-router's `Stack.Toolbar`, the navigation bar's text buttons in LucentProvider's typeface when it names one, regular
+ * as iOS 27 draws them; a button's own `style` still wins. The bottom toolbar's keep UIKit's font: expo-router 58 hands
+ * a bottom button's `style` to its native item as a label style the item doesn't read.
+ */
+const ToolbarRoot = (props: ExpoToolbarProps) => {
+  const family = useTypefaceFamily();
+  const bar = props.placement === 'left' || props.placement === 'right';
+  const face = bar ? family('400') : undefined;
+  const children = face?.fontFamily
+    ? Children.map(props.children as ReactNode, (child) =>
+        isValidElement<{ style?: unknown }>(child) && child.type === ExpoStack.Toolbar.Button
+          ? cloneElement(child, { style: [face, child.props.style] })
+          : child,
+      )
+    : props.children;
+  return <ExpoStack.Toolbar {...props}>{children}</ExpoStack.Toolbar>;
+};
+const Toolbar = Object.assign(ToolbarRoot, ExpoStack.Toolbar);
+
 export const Stack = Object.assign(StackRoot, {
   Screen: ExpoStack.Screen,
   Protected: ExpoStack.Protected,
   Header: ExpoStack.Header,
   SearchBar: ExpoStack.SearchBar,
   Title: ExpoStack.Title,
-  Toolbar: ExpoStack.Toolbar,
+  Toolbar,
 }) as unknown as LucentStack;
 
 const styles = StyleSheet.create({

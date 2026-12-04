@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { I18nManager, StyleSheet, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { I18nManager, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   measure,
@@ -18,9 +18,10 @@ import { AnimatedNativeGlassBlur, AnimatedNativeGlassView } from '../../../core/
 import { regularMaterial, useGlassMaterial } from '../../../core/glass/material';
 import { glassPress } from '../../../core/glass/presets';
 import { returnGrown } from '../../../core/motion/island';
+import { SheetEntryContext, useUnderSheet } from '../../../core/sheets';
 import { useLucentTheme } from '../../../theme/LucentProvider';
 import { createLucentContext } from '../../../theme/context';
-import { bar, barItem, barItemMotion } from '../tokens';
+import { bar, barItem, barItemMotion, sheet } from '../tokens';
 
 // Right to left, a capsule's start is its right.
 const mirrored = I18nManager.isRTL;
@@ -118,10 +119,35 @@ export const swellBy = (width: number, height: number, amount: number) => {
 
 // iOS draws bar buttons in the bar's glass, as the tab bar is, not a glass view's: its soft rim and shadow rather than a
 // glass view's hairline outline.
+// Under a dimming sheet, iOS draws them flat instead, keeping the rim but not the shadow (see `UnderSheetFlat`).
 const useBarMaterial = () => {
   const theme = useLucentTheme();
   const fill = useContext(BarFillContext);
-  return { ...useGlassMaterial('regular'), ...barEdge(regularMaterial(theme)), ...(fill ? { fallback: fill } : {}) };
+  const under = useUnderSheet();
+  const onSheet = useContext(SheetEntryContext) !== null;
+  return {
+    ...useGlassMaterial('regular'),
+    ...barEdge(regularMaterial(theme)),
+    ...(fill ? { fallback: fill } : {}),
+    // Drawn solid on a sheet, already a raised surface, the pill lies flat on it as One UI's buttons on a sheet do.
+    ...(onSheet ? { fallbackShadow: 'transparent' } : {}),
+    ...(under ? { shadow: 'transparent', shadowRadius: 0, shadowSpread: 0 } : {}),
+  };
+};
+
+/**
+ * A capsule under a dimming sheet: iOS 27.2 draws a bar button's glass as a flat fill there, a shade under the page
+ * (iPhone 18 Pro Max: the back button 244 glass over a 242 page goes flat at 188 under the ×0.8 dim; 31 over black
+ * goes to 10 under ×0.52).
+ */
+const UnderSheetFlat = ({ height }: { height: number }) => {
+  const { scheme } = useLucentTheme();
+  return (
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { borderRadius: height / 2, backgroundColor: sheet.underCapsule[scheme] }]}
+    />
+  );
 };
 
 /**
@@ -350,6 +376,9 @@ export const BarCapsule = ({
   const shared = row && !tint;
   useEffect(() => (shared ? () => row.set(id, null) : undefined), [shared, row, id]);
   const view = useAnimatedRef<Animated.View>();
+  // Under a dimming sheet, held as a disabled capsule is, and drawn flat (UnderSheetFlat).
+  const covered = useUnderSheet();
+  const inert = disabled || covered;
   const split = useContext(SplitScaleContext);
   const splitScale = split?.scale ?? null;
   useEffect(() => {
@@ -389,11 +418,12 @@ export const BarCapsule = ({
   if (shared) {
     const layout = (event: LayoutChangeEvent) => {
       const { x, y, width: w, height: h } = event.nativeEvent.layout;
-      row.set(id, { x, y, width: w, height: h, interactive: !disabled });
+      row.set(id, { x, y, width: w, height: h, interactive: !inert });
     };
     // The row's glass draws this capsule's shape, following its layout.
     return (
       <Animated.View ref={view} style={style} onLayout={layout}>
+        {covered ? <UnderSheetFlat height={height} /> : null}
         {back ? (
           <AnimatedNativeGlassBlur style={[styles.capsule, styles.blur, scaleStyle]} animatedProps={backBlur}>
             {children}
@@ -417,12 +447,13 @@ export const BarCapsule = ({
       // Apple's capsule: the curve eases into the straight sides rather than meeting them as a semicircle.
       continuous={1}
       glassTint={tint}
-      interactive={!disabled}
+      interactive={!inert}
       pressGrow={glassPress.grow}
       pressGlow={glowFor(width, Boolean(tint))}
       pressGlowSpread={glassPress.glowSpread}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       style={[style, swell && swellStyle, moves && scaleStyle]}>
+      {covered ? <UnderSheetFlat height={height} /> : null}
       {back ? (
         <AnimatedNativeGlassBlur style={[styles.capsule, styles.blur]} animatedProps={backBlur}>
           {children}

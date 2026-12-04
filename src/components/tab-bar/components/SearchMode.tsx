@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, useManualGesture, type PanGesture } from 'react-native-gesture-handler';
 import { KeyboardEvents } from 'react-native-keyboard-controller';
 import Animated, {
@@ -15,7 +15,7 @@ import { TabIcon } from './TabIcon';
 import { AnimatedNativeGlassBlur } from '../../../core/glass/NativeGlass';
 import type { ShapePress } from '../../../core/glass/useShapePress';
 import { useClearButton } from '../../../core/search/clearFade';
-import { useLucentTheme } from '../../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../../theme/LucentProvider';
 import { space, typography } from '../../../theme/tokens';
 import { useSearchHost } from '../context/search';
 import type { SearchFieldFit } from '../helpers/bar';
@@ -106,6 +106,12 @@ export const SearchMode = ({
   fieldFit,
 }: Props) => {
   const { color, scheme } = useLucentTheme(tintColor);
+  // Typed text and placeholder in medium, as iOS 27's search field sets them (kit), grown with the text.
+  const fieldFont = useFontResolver()(
+    typography.body.fontSize,
+    searchFieldText.fontWeight,
+    useWindowDimensions().fontScale,
+  );
   const iconDim = motion.pressIconDim[scheme];
   const { query, setQuery, props: searchProps, emit, attach } = useSearchHost();
   const placeholder = searchProps.placeholder ?? '';
@@ -322,7 +328,7 @@ export const SearchMode = ({
             <Animated.View style={[styles.layer, inputStyle]}>
               <TextInput
                 ref={input}
-                style={[styles.input, searchFieldText[scheme], mirrored && styles.inputMirrored, { color: color.text }]}
+                style={[styles.input, fieldFont, mirrored && styles.inputMirrored, { color: color.text }]}
                 value={query}
                 onChangeText={setQuery}
                 placeholder={placeholder}
@@ -345,7 +351,7 @@ export const SearchMode = ({
                   <Text
                     style={[
                       styles.input,
-                      searchFieldText[scheme],
+                      fieldFont,
                       mirrored && styles.inputMirrored,
                       { color: color.placeholderActive },
                     ]}
@@ -362,7 +368,7 @@ export const SearchMode = ({
               <Text
                 style={[
                   styles.input,
-                  searchFieldText[scheme],
+                  fieldFont,
                   mirrored && styles.inputMirrored,
                   { color: query ? color.text : color.placeholder },
                 ]}

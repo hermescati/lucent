@@ -23,6 +23,10 @@ export const lensMotion = {
   hazeInset: 7,
   hazeRadius: 7,
   grabFade: 10,
+  // How long a partial release frost's layer waits after its milkiness starts, ms (useLens).
+  partialLag: 60,
+  // How long a landed lens takes to reach `solidHold` (useLens), ms.
+  solidHoldIn: 80,
   stretch: { from: 250, span: 700, max: 0.16, squash: 0.6, period: 0.26, damping: 0.8, smoothing: 30 },
   land: { kick: 0.0056, max: 4.7, squash: 0.7, period: 0.24, damping: 0.45 },
 } as const;

@@ -182,6 +182,14 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
       field = value
       updateHost()
     }
+  // Lifted glass draws in layers, each over the ones below it whatever the tree's order: a sheet's (1) over the tab bar
+  // that's laid out after it. Glass inside lifted glass takes the outer's layer if it's higher.
+  var liftLayer = 0
+    set(value) {
+      if (field == value) return
+      field = value
+      layerChanged()
+    }
   var outset = 0f
   var presence = 1f
   var effectTint: Color = TRANSPARENT
@@ -193,6 +201,15 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
   var pressGlow = 0f
   var pressGlowSpread = 0f
   var pressShapes: FloatArray? = null
+  // Per surface (unset, the bar buttons' measured values): the press spring [in ω, in damping, out ω, out damping]; how
+  // much the press leans and stretches toward where the finger is on it (1 as the buttons, 0 as an alert's card); and a
+  // pull from where the finger went down rather than past the glass's edge [stretch per its own length dragged, shift
+  // per point], as an alert's card follows a finger dragged across and off it.
+  var pressSpring: FloatArray? = null
+  var pressLean = 1f
+  var pressPull: FloatArray? = null
+  // How far the press's light follows the finger from the glass's middle: 0.35 as the bar buttons, 1 as a Button's.
+  var pressFollow = LIGHT_FOLLOW
 
   protected val density = resources.displayMetrics.density
 
@@ -215,6 +232,8 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
 
   /** Re-finds the backdrop this glass lifts into (GlassBackdrops). */
   protected abstract fun updateHost()
+
+  protected open fun layerChanged() = Unit
 
   /** Starts or stops sampling the backdrop brightness (GlassView). */
   protected abstract fun scheduleSample()

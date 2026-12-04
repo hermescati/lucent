@@ -1289,7 +1289,6 @@ const styles = StyleSheet.create({
     bottom: -search.textNudge,
     right: search.clearTrailing + search.clearSize + 8,
     fontSize: search.fontSize,
-    fontWeight: search.fontWeight,
     padding: 0,
     includeFontPadding: false,
   },

@@ -1112,7 +1112,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  inlineTitle: { ...title.inline, includeFontPadding: false, maxWidth: '50%' },
+  inlineTitle: {
+    fontSize: title.inline.fontSize,
+    lineHeight: title.inline.lineHeight,
+    includeFontPadding: false,
+    maxWidth: '50%',
+  },
   inlineLeading: { maxWidth: '100%' },
   // Room around the title for its blur to spread into.
   titleBlur: { padding: barMotion.titleBlur * 2, margin: -barMotion.titleBlur * 2, alignItems: 'center' },
@@ -1135,7 +1140,6 @@ const styles = StyleSheet.create({
   largeTitle: {
     fontSize: title.large.fontSize,
     lineHeight: title.large.lineHeight,
-    fontWeight: title.large.fontWeight,
     marginTop: title.large.top,
     includeFontPadding: false,
   },

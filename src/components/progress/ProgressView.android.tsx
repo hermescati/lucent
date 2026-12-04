@@ -1,12 +1,13 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { bar, label as labelText, progressColors } from './tokens';
 import type { ProgressViewProps } from './types';
 import { Spinner, spinner } from '../../core/spinner';
-import { useLucentTheme } from '../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
 export const ProgressView = ({ value, label, tintColor, hidden, testID, style }: ProgressViewProps) => {
   const { color, scheme } = useLucentTheme(tintColor);
+  const labelFont = useFontResolver()(labelText.fontSize, '400', useWindowDimensions().fontScale);
   const colors = progressColors[scheme];
   const determinate = value != null;
   const fraction = determinate ? Math.min(Math.max(value, 0), 1) : 0;
@@ -21,7 +22,7 @@ export const ProgressView = ({ value, label, tintColor, hidden, testID, style }:
         style={[styles.indeterminate, hidden && styles.hidden, style]}>
         <Spinner color={colors.spinner} />
         {label ? (
-          <Text numberOfLines={1} style={[styles.label, styles.spinnerLabel, { color: colors.label }]}>
+          <Text numberOfLines={1} style={[styles.label, labelFont, styles.spinnerLabel, { color: colors.label }]}>
             {label}
           </Text>
         ) : null}
@@ -37,7 +38,7 @@ export const ProgressView = ({ value, label, tintColor, hidden, testID, style }:
       accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }}
       style={[styles.determinate, hidden && styles.hidden, style]}>
       {label ? (
-        <Text numberOfLines={1} style={[styles.label, styles.barLabel, { color: colors.text }]}>
+        <Text numberOfLines={1} style={[styles.label, labelFont, styles.barLabel, { color: colors.text }]}>
           {label}
         </Text>
       ) : null}

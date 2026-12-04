@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, {
   Easing,
+  ReduceMotion,
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
@@ -101,7 +102,20 @@ export const Spinner = ({
   useEffect(() => {
     if (!spinning) return;
     step.set(0);
-    step.set(withRepeat(withTiming(spinner.spokes, { duration: spinner.period, easing: Easing.linear }), -1));
+    // It keeps turning with Reduce Motion on, as iOS's activity indicator does: a still spinner reads as stuck.
+    step.set(
+      withRepeat(
+        withTiming(spinner.spokes, {
+          duration: spinner.period,
+          easing: Easing.linear,
+          reduceMotion: ReduceMotion.Never,
+        }),
+        -1,
+        false,
+        undefined,
+        ReduceMotion.Never,
+      ),
+    );
     return () => cancelAnimation(step);
   }, [step, spinning]);
   const rotation = useAnimatedStyle(() => ({

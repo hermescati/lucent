@@ -8,7 +8,7 @@ import Svg, { Path } from 'react-native-svg';
 import { TabIcon } from './TabIcon';
 import { pushDimAt, pushMotion } from '../../../core/motion/push';
 import { useTabsTint } from '../../../core/tabs/TabBarReach';
-import { useLucentTheme } from '../../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../../theme/LucentProvider';
 import { typography } from '../../../theme/tokens';
 import { useMore } from '../helpers/more';
 import { layout } from '../tokens';
@@ -77,6 +77,11 @@ export const MoreList = () => {
   const more = useMore();
   const tint = useTabsTint();
   const { color, scheme } = useLucentTheme(tint);
+  const labelFont = useFontResolver()(
+    typography.body.fontSize,
+    typography.body.fontWeight,
+    useWindowDimensions().fontScale,
+  );
   const insets = useSafeAreaInsets();
   const { switchTab, getTrigger } = useTabTrigger({ name: more?.overflow[0]?.name ?? '' });
   const { width } = useWindowDimensions();
@@ -105,6 +110,7 @@ export const MoreList = () => {
   return (
     <Animated.View style={[StyleSheet.absoluteFill, listStyle]} onLayout={more.listShown}>
       <ScrollView
+        showsVerticalScrollIndicator={false}
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}
         contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + layout.tabBarHeight }}>
         <View style={[styles.separator, { backgroundColor: colors.separator }]} />
@@ -122,7 +128,7 @@ export const MoreList = () => {
             <View style={styles.icon}>
               <TabIcon icon={tab.icon} selected={false} size={moreList.iconSize} color={color.tint} />
             </View>
-            <Text numberOfLines={1} style={[styles.label, { color: colors.label }]}>
+            <Text numberOfLines={1} style={[styles.label, labelFont, { color: colors.label }]}>
               {tab.label}
             </Text>
             <Svg width={moreList.chevron.width} height={moreList.chevron.height} viewBox="0 0 7 12">
@@ -160,7 +166,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
-    ...typography.body,
+    fontSize: typography.body.fontSize,
+    lineHeight: typography.body.lineHeight,
     flex: 1,
     marginLeft: moreList.labelNudge,
   },

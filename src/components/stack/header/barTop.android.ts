@@ -1,6 +1,7 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { topCutoutBottom } from '../../../core/display/cutout.android';
+import { useSheetBarTop } from '../sheet/Sheet.android';
 import { bar } from '../tokens';
 
 /**
@@ -10,5 +11,8 @@ import { bar } from '../tokens';
  */
 export const useBarTop = () => {
   const statusBar = useSafeAreaInsets().top;
+  // In a sheet, from the sheet's top.
+  const inSheet = useSheetBarTop();
+  if (inSheet != null) return inSheet;
   return Math.max(statusBar, topCutoutBottom() + bar.cutoutGap);
 };

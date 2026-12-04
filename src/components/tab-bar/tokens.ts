@@ -5,8 +5,8 @@ export const layout = {
   tabBarCompactHeight: 48,
   tabLabelHeight: 14,
   tabLabelSize: 10,
-  // How much wider iOS sets a tab label than Android does (SF Pro against Roboto, measured over the tab labels): the tabs
-  // are sized from labels this much wider, as iOS would size them.
+  // How much wider iOS sets a tab label than Roboto does (SF Pro against Roboto, measured over the tab labels): with the
+  // system typeface the tabs are sized from labels this much wider, as iOS would size them. Inter needs none.
   tabLabelScale: 1.11,
   tabBarSideInset: 21,
   // Above gesture navigation: 21, as iOS 27 sits it above the home indicator (iPhone 18 Pro Max), as far as its sides.
@@ -85,10 +85,8 @@ export const layout = {
   backBadgeRise: 12.3,
 } as const;
 
-export const searchFieldText = {
-  dark: { fontWeight: '400' },
-  light: { fontWeight: '500' },
-} as const;
+// The search field's typed text and placeholder: medium, as iOS 27's (kit and simulator).
+export const searchFieldText = { fontWeight: '500' } as const;
 
 export const clearButton = {
   size: 17,

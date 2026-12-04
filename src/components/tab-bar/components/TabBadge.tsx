@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useFontResolver } from '../../../theme/LucentProvider';
 import { typography } from '../../../theme/tokens';
 import { unmirror } from '../helpers/mirror';
 import { layout } from '../tokens';
@@ -20,19 +21,22 @@ export const TabBadge = ({
   textColor,
   offsetX = layout.tabBadgeOffsetX,
   rise = layout.tabBadgeRise,
-}: Props) => (
-  <View
-    style={[styles.anchor, { left: iconCenter + offsetX, top: iconCenter - rise - layout.tabBadgeHeight / 2 }]}
-    pointerEvents="none">
-    <View style={[styles.badge, { backgroundColor: color }]}>
-      {text ? (
-        <Text style={[styles.text, { color: textColor }, unmirror]} numberOfLines={1} allowFontScaling={false}>
-          {text}
-        </Text>
-      ) : null}
+}: Props) => {
+  const font = useFontResolver()(typography.badge.fontSize, typography.badge.fontWeight);
+  return (
+    <View
+      style={[styles.anchor, { left: iconCenter + offsetX, top: iconCenter - rise - layout.tabBadgeHeight / 2 }]}
+      pointerEvents="none">
+      <View style={[styles.badge, { backgroundColor: color }]}>
+        {text ? (
+          <Text style={[styles.text, font, { color: textColor }, unmirror]} numberOfLines={1} allowFontScaling={false}>
+            {text}
+          </Text>
+        ) : null}
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   anchor: {
@@ -50,7 +54,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: {
-    ...typography.badge,
+    fontSize: typography.badge.fontSize,
+    lineHeight: typography.badge.lineHeight,
     includeFontPadding: false,
     textAlignVertical: 'center',
   },

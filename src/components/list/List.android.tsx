@@ -5,11 +5,11 @@ import { GestureDetector, useNativeGesture, usePanGesture } from 'react-native-g
 import Animated, {
   Easing,
   interpolate,
+  interpolateColor,
   measure,
   scrollTo,
   useAnimatedRef,
   useAnimatedScrollHandler,
-  useFrameCallback,
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -35,6 +35,7 @@ import {
 } from './section.android';
 import { list } from './tokens';
 import type { ListProps } from './types';
+import { useSteadyFrameCallback } from '../../core/frameCallback';
 import { AnimatedNativeGlassView } from '../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../core/glass/material';
 import {
@@ -45,9 +46,11 @@ import {
   useToolbarInset,
 } from '../../core/header/scroll';
 import { ListScrollViewContext } from '../../core/scroll';
+import { SheetScrollContext } from '../../core/sheetScroll';
+import { SheetEntryContext } from '../../core/sheets';
 import { Spinner } from '../../core/spinner';
 import { useTabBarReach } from '../../core/tabs/TabBarReach';
-import { useLucentTheme } from '../../theme/LucentProvider';
+import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
 /** One of the index's letters: with `indexLens`, dimmed while the finger is on another. */
 const IndexLetter = ({
@@ -67,15 +70,19 @@ const IndexLetter = ({
     if (!touching || picked.get() === at) return { opacity: 1 };
     return { opacity: 1 - (1 - list.indexLens.dim) * Math.min(1, touching.get()) };
   });
+  const indexFont = useFontResolver()(list.index.fontSize, '600');
   // The index keeps its size at any text size, as iOS's does (measured on iOS 27.2: 11pt from Large to AX2).
   return (
-    <Animated.Text allowFontScaling={false} style={[styles.indexLabel, { color }, style]}>
+    <Animated.Text allowFontScaling={false} style={[styles.indexLabel, indexFont, { color }, style]}>
       {label}
     </Animated.Text>
   );
 };
 
-/** The scroll view the screen gives lists (`ListScrollViewContext`), with Lucent's background and no overscroll glow. */
+/**
+ * The scroll view the screen gives lists (`ListScrollViewContext`), with Lucent's background, no overscroll glow and no
+ * scroll bar.
+ */
 export const ListScroll = ({
   background,
   onRefresh,
@@ -111,13 +118,19 @@ export const ListScroll = ({
   );
   const toolbar = useToolbarInset();
   const tabBar = useTabBarReach();
-  const scrolling = useFrameCallback((frame) => {
+  // The bar's reach alone, which stays the same shared value: the context around it is new whenever the bar changes.
+  const tabReach = tabBar?.reach;
+  // Runs while the list is up, idle until a row is dragged: turned on and off from a worklet, its handle was frozen with
+  // a stale id once the callback was registered again, and the switch threw in Reanimated's registry.
+  useSteadyFrameCallback((frame) => {
+    'worklet';
     const y = finger.get();
+    if (y < 0) return;
     const box = measure(scrollRef);
-    if (y < 0 || !box) return;
+    if (!box) return;
     const { zone, speed } = list.edit.autoScroll;
     const top = box.pageY + barTop;
-    const bottom = box.pageY + box.height - Math.max(tabBar?.reach.get() ?? 0, toolbar);
+    const bottom = box.pageY + box.height - Math.max(tabReach?.get() ?? 0, toolbar);
     const deep = y > bottom - zone ? (y - bottom + zone) / zone : y < top + zone ? (y - top - zone) / zone : 0;
     if (deep === 0) return;
     const step = Math.max(-1, Math.min(1, deep)) * speed * ((frame.timeSincePreviousFrame ?? 16) / 1000);
@@ -125,13 +138,7 @@ export const ListScroll = ({
     if (Math.abs(next - scrollY.get()) < 0.01) return;
     scrollY.set(next);
     scrollTo(scrollRef, 0, next, false);
-  }, false);
-  useAnimatedReaction(
-    () => finger.get() >= 0,
-    (dragging, before) => {
-      if (dragging !== before) scheduleOnRN(scrolling.setActive, dragging);
-    },
-  );
+  });
   // The list's index: its sections' labels where they sit in the content, in order down it.
   const [indexed, setIndexed] = useState<Record<string, number>>({});
   const report = useCallback((label: string, y: number | null) => {
@@ -209,6 +216,7 @@ export const ListScroll = ({
       transform: [{ translateY: fingerAt.get() - lens.size / 2 }, { scale: lens.from + (1 - lens.from) * t }],
     };
   });
+  const lensFont = useFontResolver()(list.indexLens.fontSize, '600');
   const lensLetter = useAnimatedStyle(() => ({
     opacity: Math.min(1, touching.get()) * (0.3 + 0.7 * swap.get()),
     transform: [{ scale: 0.92 + 0.08 * swap.get() }],
@@ -263,7 +271,7 @@ export const ListScroll = ({
                   style={styles.lensGlass}>
                   <Animated.Text
                     allowFontScaling={false}
-                    style={[styles.lensLetter, { color: color.tint }, lensLetter]}>
+                    style={[styles.lensLetter, lensFont, { color: color.tint }, lensLetter]}>
                     {entries[Math.min(readAt, entries.length - 1)]?.[0]}
                   </Animated.Text>
                 </AnimatedNativeGlassView>
@@ -340,7 +348,9 @@ export const ListScroll = ({
       moving.set(false);
     },
   });
-  const native = useNativeGesture({});
+  // In a sheet, the list scrolls alongside the sheet's drag, which takes over at the list's top.
+  const sheetScroll = useContext(SheetScrollContext);
+  const native = useNativeGesture(sheetScroll ? { simultaneousWith: sheetScroll.pan } : {});
   // Down from the top, the content follows the finger one to one for a way, then with iOS's rubber band, harder the
   // further it goes. The refresh starts as the spinner's last spoke is drawn, finger still down.
   const pan = usePanGesture({
@@ -398,6 +408,7 @@ export const ListScroll = ({
       style: [styles.fill, { backgroundColor: background }, style],
       contentContainerStyle: styles.content,
       overScrollMode: 'never',
+      showsVerticalScrollIndicator: false,
       onScroll: onScroll as unknown as ScrollViewProps['onScroll'],
       scrollEventThrottle: 16,
       onLayout: (event: LayoutChangeEvent) => setHeight(event.nativeEvent.layout.height),
@@ -478,19 +489,45 @@ export const List = ({
     editProgress.set(withSpring(editMode ? 1 : 0, list.edit.spring));
   }, [editMode, editProgress]);
   const edit = useMemo(() => ({ editing: editMode, progress: editProgress }), [editMode, editProgress]);
+  // In a sheet, no page of its own while the sheet is glass; once it's opaque, the grouped grey, or white for a plain
+  // list, as iOS 27.2's.
+  const inSheet = useContext(SheetEntryContext);
+  const sheetPage = useAnimatedStyle(() =>
+    inSheet
+      ? {
+          backgroundColor: interpolateColor(
+            inSheet.opaque.get(),
+            [0, 1],
+            listStyle === 'plain'
+              ? [`${colors.sheetPlainOpaque}00`, colors.sheetPlainOpaque]
+              : [`${colors.sheetPageOpaque}00`, colors.sheetPageOpaque],
+          ),
+        }
+      : {},
+  );
+  const scroll = (
+    <ListScroll
+      // Plain or inset grouped, the list sits on the grouped grey: a plain list's rows are white on it, as iOS 27's.
+      background={colors.page}
+      onRefresh={onRefresh}
+      style={style}
+      testID={testID}
+      indexLens={indexLens}>
+      {sectionsOf(children)}
+    </ListScroll>
+  );
   return (
     <ListEditContext value={edit}>
       <ListSelectionContext value={selecting}>
         <ListStyleContext value={listStyle}>
-          <ListScroll
-            // Plain or inset grouped, the list sits on the grouped grey: a plain list's rows are white on it, as iOS 27's.
-            background={colors.page}
-            onRefresh={onRefresh}
-            style={style}
-            testID={testID}
-            indexLens={indexLens}>
-            {sectionsOf(children)}
-          </ListScroll>
+          {inSheet ? (
+            <View style={styles.fill}>
+              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, sheetPage]} />
+              {scroll}
+            </View>
+          ) : (
+            scroll
+          )}
         </ListStyleContext>
       </ListSelectionContext>
     </ListEditContext>
@@ -518,7 +555,6 @@ const styles = StyleSheet.create({
   lensLetter: {
     fontSize: list.indexLens.fontSize,
     lineHeight: list.indexLens.lineHeight,
-    fontWeight: '600',
     includeFontPadding: false,
   },
   indexLabel: {
@@ -526,7 +562,6 @@ const styles = StyleSheet.create({
     height: list.index.pitch,
     fontSize: list.index.fontSize,
     lineHeight: list.index.pitch,
-    fontWeight: '600',
     textAlign: 'center',
     includeFontPadding: false,
   },

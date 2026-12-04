@@ -1,4 +1,3 @@
-import button from './button';
 import contentUnavailable from './content-unavailable';
 import glass from './glass';
 import glassContainer from './glass-container';
@@ -8,7 +7,6 @@ import { references } from './references';
 import segmentedControl from './segmented-control';
 import slider from './slider';
 import stepper from './stepper';
-import switchComparison from './switch';
 import toolbar from './toolbar';
 import type { Comparison } from './types';
 
@@ -16,10 +14,8 @@ import type { Comparison } from './types';
 export const comparisons: Comparison[] = [
   glass,
   glassContainer,
-  switchComparison,
   slider,
   segmentedControl,
-  button,
   navigation,
   toolbar,
   progressView,

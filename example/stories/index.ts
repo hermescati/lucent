@@ -1,28 +1,14 @@
 import type { Href } from 'expo-router';
 
-import button from './button';
-import contentUnavailable from './content-unavailable';
 import glass from './glass';
 import glassContainer from './glass-container';
 import progressView from './progress-view';
-import segmentedControl from './segmented-control';
 import slider from './slider';
 import stepper from './stepper';
-import switchStory from './switch';
 import type { Group, Story } from './types';
 
 /** Every story, in catalogue order. To add a component, write its story file and list it here. */
-export const stories: Story[] = [
-  glass,
-  glassContainer,
-  switchStory,
-  slider,
-  segmentedControl,
-  button,
-  progressView,
-  stepper,
-  contentUnavailable,
-];
+export const stories: Story[] = [glass, glassContainer, slider, progressView, stepper];
 
 export const findStory = (slug: string) => stories.find((story) => story.slug === slug);
 
@@ -57,6 +43,48 @@ const screens: Entry[] = [
     name: 'Lists',
     summary: 'List, ListItem and FieldGroup: settings, pickers, swipe actions and pull to refresh',
     href: '/components/lists',
+    group: 'views',
+  },
+  {
+    name: 'Text Fields',
+    summary: 'TextInput and TextEditor: text, secure and multiline fields, in a form or on their own',
+    href: '/components/fields',
+    group: 'controls',
+  },
+  {
+    name: 'Buttons',
+    summary: 'Button: filled, outlined, text, borderless and glass, with roles, sizes, shapes and loading',
+    href: '/components/buttons',
+    group: 'controls',
+  },
+  {
+    name: 'Segmented Controls',
+    summary: 'SegmentedControl: tap or drag the thumb, with sizes, symbols, tint and appearance',
+    href: '/components/segmented-controls',
+    group: 'controls',
+  },
+  {
+    name: 'Switches',
+    summary: 'Switch: SwiftUI’s toggle, as a switch with a glass thumb or a button that stays on',
+    href: '/components/switches',
+    group: 'controls',
+  },
+  {
+    name: 'Alerts',
+    summary: "React Native's Alert.alert and Alert.prompt: title, message, buttons and a text field",
+    href: '/components/alerts',
+    group: 'controls',
+  },
+  {
+    name: 'Sheets',
+    summary: 'Stack screens presented as sheets: detents, grabber, dimming and swipe to dismiss',
+    href: '/components/sheets',
+    group: 'navigation',
+  },
+  {
+    name: 'Content Unavailable',
+    summary: 'ContentUnavailableView: an empty state with a symbol, a title, what to do and search’s “No Results”',
+    href: '/components/content-unavailable',
     group: 'views',
   },
   {

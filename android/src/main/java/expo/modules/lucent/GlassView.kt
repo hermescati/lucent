@@ -206,8 +206,12 @@ class GlassView(context: Context, appContext: AppContext) : GlassPlain(context, 
 
   private fun sampleOnce() {
     val window = appContext.currentActivity?.window
-    // A hidden window, such as the app in the background, has no surface to copy from.
-    if (window == null || windowVisibility != VISIBLE || sampling || frost <= 0f || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+    // A hidden window, such as the app in the background, has no surface to copy from. Under another window (an alert,
+    // a system dialog) the window keeps no focus: what's behind the glass is covered, and the copy, on the RenderThread
+    // the window above shares, can block that window's frames (one took 570ms as an alert closed).
+    if (window == null || windowVisibility != VISIBLE || !hasWindowFocus() || sampling || frost <= 0f ||
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+    ) {
       scheduleSample()
       return
     }
@@ -442,7 +446,7 @@ class GlassView(context: Context, appContext: AppContext) : GlassPlain(context, 
         }
         for (i in parent.indexOfChild(view) + 1 until parent.childCount) {
           val above = screenOf(parent.getChildAt(i))
-          if (above.visibility != View.VISIBLE || above.alpha <= 0f) continue
+          if (above.visibility != View.VISIBLE || above.alpha <= 0f || seeThroughScreen(above)) continue
           ancestorMatrix.reset()
           above.transformMatrixToGlobal(ancestorMatrix)
           ancestorMatrix.postConcat(hostInverse)

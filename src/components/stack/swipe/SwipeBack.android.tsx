@@ -362,12 +362,19 @@ function GHWrapper({ children, gestureDetectorBridge, goBackGesture, screensRefs
     'worklet';
     return updating.get() || leaving.get() || (phase != null && phase.get() !== swipePhase.idle);
   };
+  // The pop without the screens' transition, on the JS thread a moment later: by then a tap may have pushed a screen
+  // whose push is under way, and popping it from under that transition left react-native-screens finishing it on a
+  // stack of one screen, which aborts the app. It's dropped then, as a back pressed mid-transition is.
+  const fallBack = (go: () => void) => {
+    if (busy()) return;
+    go();
+  };
   const popNow = (fallback: () => void) => {
     'worklet';
     if (busy()) return;
     begin(restingEvent);
     if (!updating.get()) {
-      scheduleOnRN(fallback);
+      scheduleOnRN(fallBack, fallback);
       return;
     }
     release(false, 0, swipeMotion.tap);

@@ -13,10 +13,12 @@ let highContrast = false;
 let solid = !refracts;
 
 const listeners = new Set<() => void>();
+let notifiedContrast = highContrast;
 const update = () => {
   const next = !refracts || forced || highContrast;
-  if (next === solid) return;
+  if (next === solid && highContrast === notifiedContrast) return;
   solid = next;
+  notifiedContrast = highContrast;
   listeners.forEach((listener) => listener());
 };
 
@@ -43,6 +45,9 @@ export const isSolidGlass = () => solid;
 
 /** isSolidGlass, re-rendering as it changes. */
 export const useSolidGlass = () => useSyncExternalStore(subscribe, isSolidGlass);
+
+/** Whether high-contrast text is on, re-rendering as it changes: parts iOS strengthens under Increase Contrast. */
+export const useHighTextContrast = () => useSyncExternalStore(subscribe, () => highContrast);
 
 /** setGlassFallback's side here: the components' colours follow. */
 export const forceSolidGlass = (next: boolean) => {

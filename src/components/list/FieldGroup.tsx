@@ -5,14 +5,17 @@ import { Children, cloneElement, isValidElement, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import type { FieldGroupProps, FieldSectionProps } from './types';
+import { SwiftUIHostedContext } from '../../core/hosted';
 
 const { Section: UniversalSection, SectionHeader, SectionFooter } = UniversalFieldGroup;
 
 /** SwiftUI's `Form`, hosted for the screen: it fills its room and scrolls itself, under the bars. */
 export const FieldGroup = ({ style, ...props }: FieldGroupProps) => (
-  <Host style={styles.fill}>
-    <UniversalFieldGroup {...props} style={style} />
-  </Host>
+  <SwiftUIHostedContext value>
+    <Host style={styles.fill}>
+      <UniversalFieldGroup {...props} style={style} />
+    </Host>
+  </SwiftUIHostedContext>
 );
 
 // A header or footer given as a string goes into a SwiftUI `Text`: SwiftUI draws text only in one, and a bare string in

@@ -3,6 +3,9 @@ package expo.modules.lucent
 import android.graphics.Color
 import android.os.Build
 import android.view.RoundedCorner
+import android.widget.EditText
+import com.facebook.react.bridge.ReactContext
+import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.PointerEvents
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -45,6 +48,39 @@ class LucentModule : Module() {
       android.os.Handler(android.os.Looper.getMainLooper()).post { GlassSupport.setFallback(level) }
     }
 
+    // iOS's text cursor and selection handles, drawn in a text field itself (TextCaret); `shiftY`, how far the field's
+    // drawn off its line, and `lineHeight` in dp; `grows`, a multiline field that grows with its text and never scrolls.
+    Function("setTextCaret") { tag: Int, color: Double, handleColor: Double, enabled: Boolean, shiftY: Double, lineHeight: Double, grows: Boolean ->
+      val context = appContext.reactContext as? ReactContext ?: return@Function
+      android.os.Handler(android.os.Looper.getMainLooper()).post {
+        val view = try {
+          UIManagerHelper.getUIManagerForReactTag(context, tag)?.resolveView(tag)
+        } catch (_: Exception) {
+          null
+        }
+        val input = view as? EditText ?: return@post
+        val density = input.resources.displayMetrics.density
+        TextCaret.set(input, color.toLong().toInt(), handleColor.toLong().toInt(), enabled, (shiftY * density).toFloat(), (lineHeight * density).toFloat(), grows)
+      }
+    }
+
+    // Where a glyph drawn in a loaded font starts and ends, as fractions of the font size: [left, right, advance]. iOS
+    // lays an SF Symbol out by its drawing, where a Material Symbol's box has margins of its own that differ per symbol,
+    // so a button measures the drawing to place it as iOS would. Empty if the font isn't loaded.
+    Function("glyphInk") { fontFamily: String, text: String ->
+      val context = appContext.reactContext ?: return@Function emptyList<Double>()
+      val typeface = com.facebook.react.common.assets.ReactFontManager.getInstance()
+        .getTypeface(fontFamily, android.graphics.Typeface.NORMAL, context.assets)
+      val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        this.typeface = typeface
+        textSize = 1000f
+      }
+      val bounds = android.graphics.Rect()
+      paint.getTextBounds(text, 0, text.length, bounds)
+      if (bounds.isEmpty) return@Function emptyList<Double>()
+      listOf(bounds.left / 1000.0, bounds.right / 1000.0, paint.measureText(text) / 1000.0)
+    }
+
     Function("renderVectorIcon") { key: String, viewBox: List<Double>, layers: List<VectorLayer>, size: Double, scale: Double ->
       val cacheDirectory = appContext.cacheDirectory
       VectorIconRenderer.render(cacheDirectory, key, viewBox, layers, size, scale)
@@ -77,6 +113,32 @@ class LucentModule : Module() {
       Events("onEnter")
 
       Prop("armed") { view: ScreenEnterView, value: Boolean? -> view.armed = value ?: false }
+    }
+
+    View(WindowCopyView::class) {
+      Name("LucentWindowCopyView")
+      Events("onReady")
+    }
+
+    View(SidewaysTouchView::class) {
+      Name("LucentSidewaysTouchView")
+    }
+
+    View(SymbolGlyphView::class) {
+      Name("LucentSymbolGlyphView")
+      Prop("fontFamily") { view: SymbolGlyphView, value: String? -> view.fontFamily = value ?: "" }
+      Prop("glyph") { view: SymbolGlyphView, value: String? -> view.glyph = value ?: "" }
+      Prop("color") { view: SymbolGlyphView, value: Color? -> view.color = value?.toArgb() ?: 0xFF000000.toInt() }
+    }
+
+    View(WindowKeyboardView::class) {
+      Name("LucentWindowKeyboardView")
+      Events("onKeyboard")
+    }
+
+    View(GlassLayerView::class) {
+      Name("LucentGlassLayerView")
+      Prop("group") { view: GlassLayerView, value: String? -> view.group = value ?: GlassRegistry.DEFAULT_GROUP }
     }
 
     View(GlassBlurView::class) {
@@ -257,6 +319,7 @@ class LucentModule : Module() {
       Prop("plain") { view: GlassView, value: Boolean? -> view.plain = value ?: false }
       Prop("alphaPass") { view: GlassView, value: Boolean? -> view.alphaPass = value ?: false }
       Prop("lift") { view: GlassView, value: Boolean? -> view.lift = value ?: false }
+      Prop("liftLayer") { view: GlassView, value: Int? -> view.liftLayer = value ?: 0 }
       Prop("outset") { view: GlassView, value: Float? -> view.outset = value ?: 0f }
       Prop("presence") { view: GlassView, value: Float? ->
         view.presence = value ?: 1f
@@ -270,6 +333,10 @@ class LucentModule : Module() {
       Prop("pressGrow") { view: GlassView, value: Float? -> view.pressGrow = value ?: 0f }
       Prop("pressGlow") { view: GlassView, value: Float? -> view.pressGlow = value ?: 0f }
       Prop("pressGlowSpread") { view: GlassView, value: Float? -> view.pressGlowSpread = value ?: 0f }
+      Prop("pressSpring") { view: GlassView, value: FloatArray? -> view.pressSpring = value?.takeIf { it.size >= 4 } }
+      Prop("pressLean") { view: GlassView, value: Float? -> view.pressLean = value ?: 1f }
+      Prop("pressFollow") { view: GlassView, value: Float? -> view.pressFollow = value ?: LIGHT_FOLLOW }
+      Prop("pressPull") { view: GlassView, value: FloatArray? -> view.pressPull = value?.takeIf { it.size >= 2 } }
       Prop("pressShapes") { view: GlassView, value: FloatArray? -> view.pressShapes = value }
 
       OnViewDidUpdateProps { view: GlassView ->

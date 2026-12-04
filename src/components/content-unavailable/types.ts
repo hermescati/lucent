@@ -17,6 +17,13 @@ export interface ContentUnavailableViewProps {
   description?: string;
   /** Controls below the description, such as a `Button` that tries again. */
   actions?: ReactNode;
+  /**
+   * Lucent. SwiftUI's search variant: `true` is `ContentUnavailableView.search` ("No Results"), a string
+   * `.search(text:)` ("No Results for “…”"), both with the system's magnifying glass and "Check the spelling or try a new
+   * search." in the user's language. `title`, `sf`, `md`, `description` and `actions` are then ignored, as SwiftUI's search
+   * view takes none of them.
+   */
+  search?: boolean | string;
   testID?: string;
   /** Layout only: margins, alignment and size. */
   style?: StyleProp<ViewStyle>;

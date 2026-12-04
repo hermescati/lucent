@@ -117,7 +117,7 @@ The `svg` icon supports `path`, `circle`, `ellipse`, `rect`, `line`, `polyline`,
 - **Layout**, as iOS 27 lays it out on the iPhone 18 Pro Max:
   - The bar sits 21dp from the sides and, with gesture navigation, 21dp above the bottom.
   - It fits its tabs: centred without a circle, or beside search's circle with an 8dp gap. With three tabs or more beside the circle, or under a bottom accessory, it fills its room.
-  - With five entries, or four beside the circle, the tabs keep iOS's proportions, a long label's tab wider than the rest, scaled to the room. Tabs are sized from their labels as SF Pro would set them, about 11% wider than Roboto.
+  - With five entries, or four beside the circle, the tabs keep iOS's proportions, a long label's tab wider than the rest, scaled to the room. Tabs are sized from their labels, which are Inter ([Theming](../theming.md#typeface)), within 1% of SF Pro's widths; with `typeface="system"` they're sized as SF would set them, about 11% wider than Roboto.
 - **`prominent`** on a trigger sets that tab apart in the circle, as iOS 27 does (one at a time; it takes the circle over search).
 - **Drag across the bar** and the lens follows your finger, landing on the tab you let go over.
 - **Tapping the current tab again** pops the tab's stack back to its first screen or, when already there, scrolls its `TabScrollView` to the top. The trigger's `disablePopToTop` and `disableScrollToTop` turn each off.

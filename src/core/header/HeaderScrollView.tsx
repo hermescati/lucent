@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { StyleSheet, type ScrollViewProps } from 'react-native';
+import { useContext, useEffect, useState } from 'react';
+import { Platform, StyleSheet, type ScrollViewProps } from 'react-native';
 import Animated, {
+  scrollTo,
   useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -16,6 +17,7 @@ import {
   useSearchLift,
   useToolbarInset,
 } from './scroll';
+import { SheetScrollContext } from '../sheetScroll';
 
 export type HeaderScrollViewProps = Omit<ScrollViewProps, 'onScroll'> & {
   onScroll?: ReturnType<typeof useAnimatedScrollHandler>;
@@ -51,13 +53,31 @@ export const HeaderScrollView = ({
   // Focused, a search in the navigation bar rises into the bar's row and the content follows it up.
   const lift = useSearchLift();
   const liftStyle = useAnimatedStyle(() => ({ marginTop: lift ? -lift.get() : 0 }));
-  const handler = useComposedEventHandler([headerScroll ?? null, onScroll ?? null]);
+  // In a sheet, it tells the sheet how far it has scrolled, and holds at its top while the sheet moves.
+  const sheetScroll = useContext(SheetScrollContext);
+  const sheetHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      if (!sheetScroll) return;
+      if (sheetScroll.pinned.get() && event.contentOffset.y > 0) {
+        if (!sheetScroll.touched.get()) sheetScroll.wheel();
+        scrollTo(scrollRef, 0, 0, false);
+        sheetScroll.scrollY.set(0);
+        return;
+      }
+      sheetScroll.scrollY.set(event.contentOffset.y);
+    },
+  });
+  const handler = useComposedEventHandler([headerScroll ?? null, onScroll ?? null, sheetScroll ? sheetHandler : null]);
   // Content that scrolls, but not far enough to collapse the large title, gets the room at its end that it lacks, as
   // iOS gives it: the title collapses all the way rather than stopping partway.
   const snap = useHeaderSnap();
   const [viewport, setViewport] = useState(0);
   const [size, setSize] = useState({ height: 0, room: 0 });
   const natural = size.height - size.room;
+  useEffect(() => {
+    sheetScroll?.scrollable.set(viewport > 0 && natural > viewport + 1);
+    if (natural > 0) sheetScroll?.reportHeight?.(natural);
+  }, [sheetScroll, viewport, natural]);
   const room = snap > 0 && viewport > 0 && natural > viewport ? Math.max(viewport + snap - natural, 0) : 0;
 
   const content = StyleSheet.flatten(contentContainerStyle) ?? {};
@@ -75,6 +95,8 @@ export const HeaderScrollView = ({
       contentInsetAdjustmentBehavior="automatic"
       scrollEventThrottle={scrollEventThrottle}
       contentOffset={start > 0 ? { x: 0, y: start } : undefined}
+      // No scroll bar on Android; an app can still ask for one.
+      showsVerticalScrollIndicator={Platform.OS !== 'android'}
       {...props}
       style={[props.style, liftStyle]}
       onScroll={handler}

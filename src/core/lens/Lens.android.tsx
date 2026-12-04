@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { StyleSheet } from 'react-native';
+import { I18nManager, StyleSheet } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -14,6 +14,11 @@ const lerp = (from: number, to: number, progress: number) => {
   'worklet';
   return from + (to - from) * progress;
 };
+
+// The layers sit at the parent's left edge and move by `lens.x`, counted from the left. Right to left, React Native
+// reads `left` as the start (the right edge) unless the app turned that swap off, so the edge is named as the end there.
+const fromLeft = (offset: number) =>
+  I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL ? { right: offset } : { left: offset };
 
 const bendOverrides = { pull: { refraction: 0 }, bulge: { rimPull: 0 }, both: {} } as const;
 
@@ -37,6 +42,7 @@ export const Lens = ({
   hazeMagnifyY,
   hazeBlurLead = 1,
   landGlass = false,
+  thumbOpacity,
   children,
 }: LensProps) => {
   const frosted = variant === 'knob';
@@ -145,13 +151,17 @@ export const Lens = ({
 
   const thumbStyle = useAnimatedStyle(() => {
     if (solid) {
-      return { opacity: 1, transform: [{ translateX: lens.x.get() }, { scaleX: 1 }, { scaleY: 1 }] };
+      // A solid thumb stops at the ends: the held lens's pull past them would push it out of its track, where the
+      // control clips it square.
+      const { min, max } = lens.bounds.get();
+      const x = max > min ? Math.min(max, Math.max(min, lens.x.get())) : lens.x.get();
+      return { opacity: thumbOpacity?.get() ?? 1, transform: [{ translateX: x }, { scaleX: 1 }, { scaleY: 1 }] };
     }
     const land = lens.land.get();
     const form = lens.form.get();
     const stretch = lens.stretch.get();
     return {
-      opacity: Math.min(1, lens.solid.get() * solidLead),
+      opacity: Math.min(1, lens.solid.get() * solidLead) * (thumbOpacity?.get() ?? 1),
       transform: [
         { translateX: lens.x.get() },
         {
@@ -173,7 +183,7 @@ export const Lens = ({
         style={[
           styles.layer,
           {
-            left: -thumb.width / 2,
+            ...fromLeft(-thumb.width / 2),
             top: centerY - thumb.height / 2,
             width: thumb.width,
             height: thumb.height,
@@ -194,7 +204,12 @@ export const Lens = ({
             pointerEvents="none"
             style={[
               styles.layer,
-              { left: -glass.width / 2, top: centerY - glass.height / 2, width: glass.width, height: glass.height },
+              {
+                ...fromLeft(-glass.width / 2),
+                top: centerY - glass.height / 2,
+                width: glass.width,
+                height: glass.height,
+              },
               glassStyle,
             ]}>
             <AnimatedNativeGlassView
@@ -216,7 +231,12 @@ export const Lens = ({
               pointerEvents="none"
               style={[
                 styles.layer,
-                { left: -glass.width / 2, top: centerY - glass.height / 2, width: glass.width, height: glass.height },
+                {
+                  ...fromLeft(-glass.width / 2),
+                  top: centerY - glass.height / 2,
+                  width: glass.width,
+                  height: glass.height,
+                },
                 frostStyle,
               ]}>
               <AnimatedNativeGlassView

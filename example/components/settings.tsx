@@ -1,7 +1,7 @@
 import { LucentProvider, setGlassFallback, type GlassFallback } from 'expo-lucent';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Appearance, useColorScheme } from 'react-native';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 
 import type { AccessoryKind } from '@/components/accessories';
 
@@ -9,12 +9,18 @@ export type Scheme = 'auto' | 'light' | 'dark';
 export type Minimize = 'never' | 'onScrollDown' | 'onScrollUp';
 
 export const accents = [
-  { name: 'Orange', color: '#FF8433' },
   { name: 'Blue', color: '#0A84FF' },
+  { name: 'Orange', color: '#FF8433' },
   { name: 'Green', color: '#30D158' },
   { name: 'Pink', color: '#FF375F' },
   { name: 'Purple', color: '#BF5AF2' },
 ] as const;
+
+// LucentProvider's typeface: Lucent's default (Inter on Android, SF on iOS), the platform's own, or a serif family.
+export type TypefaceChoice = 'default' | 'system' | 'serif';
+export const serifFamily = Platform.OS === 'ios' ? 'Georgia' : 'serif';
+const typefaceOf = (choice: TypefaceChoice) =>
+  choice === 'default' ? undefined : choice === 'system' ? 'system' : serifFamily;
 
 export type TabCount = 1 | 2 | 3 | 4 | 5;
 export type SearchPlacement = 'off' | 'circle' | 'tab';
@@ -23,6 +29,7 @@ export interface Settings {
   scheme: Scheme;
   tint: string;
   glassOpacity: number;
+  typeface: TypefaceChoice;
   minimize: Minimize;
   // Which bottom accessory the bar shows, if any.
   accessory: AccessoryKind;
@@ -39,6 +46,7 @@ const defaults: Settings = {
   scheme: 'auto',
   tint: accents[0].color,
   glassOpacity: 0.5,
+  typeface: 'default',
   minimize: 'onScrollDown',
   accessory: 'none',
   tabs: 3,
@@ -80,7 +88,11 @@ export const PlaygroundProvider = ({ children }: { children: ReactNode }) => {
     <Context value={value}>
       {/* React Navigation's theme, as the README's quick start sets it: headers and screen backgrounds read it. */}
       <ThemeProvider value={dark ? DarkTheme : DefaultTheme}>
-        <LucentProvider colorScheme={settings.scheme} tintColor={settings.tint} glassOpacity={settings.glassOpacity}>
+        <LucentProvider
+          colorScheme={settings.scheme}
+          tintColor={settings.tint}
+          glassOpacity={settings.glassOpacity}
+          typeface={typefaceOf(settings.typeface)}>
           {children}
         </LucentProvider>
       </ThemeProvider>

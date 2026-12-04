@@ -241,6 +241,14 @@ export const listColors = {
     chevron: 'rgba(60, 60, 67, 0.3)',
     destructive: '#FF383C',
     pressed: '#E5E5EA',
+    // In a sheet still glass, a card is a grey fill over it rather than white (iOS 27.2, iPhone 18 Pro Max: 242 to 227
+    // over the app's page colour, 226 to 213 over the glass); once the sheet turns opaque, it's `sheetCardOpaque`.
+    sheetCard: 'rgba(120, 120, 128, 0.12)',
+    sheetCardOpaque: '#FFFFFF',
+    // With them, the list paints the grouped grey under itself once the sheet is opaque (iOS 27.2: 242 at large).
+    sheetPageOpaque: '#F2F2F7',
+    // A plain list in a sheet has neither page nor row fill over the glass, and turns all white once it's opaque.
+    sheetPlainOpaque: '#FFFFFF',
     handle: '#C8C8CA',
     selectRing: '#C5C5C7',
     selected: '#D1D1D6',
@@ -258,6 +266,13 @@ export const listColors = {
     chevron: 'rgba(235, 235, 245, 0.3)',
     destructive: '#FF4245',
     pressed: '#2C2C2E',
+    // The same fill in dark (0 to 15 over black); opaque, a step above the sheet's #1C1C1E.
+    sheetCard: 'rgba(120, 120, 128, 0.12)',
+    sheetCardOpaque: '#2C2C2E',
+    // Under them, the elevated grouped background (28 at large).
+    sheetPageOpaque: '#1C1C1E',
+    // Plain, the elevated system background (not measured in dark; iOS's elevated #1C1C1E).
+    sheetPlainOpaque: '#1C1C1E',
     handle: '#5A5A5E',
     selectRing: '#5A5A5E',
     selected: '#3A3A3C',

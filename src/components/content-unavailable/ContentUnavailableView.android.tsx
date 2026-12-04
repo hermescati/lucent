@@ -1,42 +1,102 @@
-import { SymbolView } from 'expo-symbols';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { contentColors, description as descriptionText, layout, title as titleText } from './tokens';
+import { content, contentColors, symbolScale } from './tokens';
 import type { ContentUnavailableViewProps } from './types';
-import { useLucentTheme } from '../../theme/LucentProvider';
+import { ControlSizeContext } from '../../core/controlSize';
+import { useHeaderInset, useToolbarInset } from '../../core/header/scroll';
+import { MaterialSymbol } from '../../core/icons/MaterialSymbol';
+import { useTabBarReach } from '../../core/tabs/TabBarReach';
+import { large, lineHeightFor, textCategory, title3 } from '../../core/textSize';
+import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
-/** iOS's empty state: a grey symbol, a bold title, a grey description and the actions, centred in the space it fills. */
+// SwiftUI's search variant: its symbol and words (in English; iOS uses the user's language).
+const searchSymbol = 'search';
+const searchTitle = (text?: string) => (text ? `No Results for “${text}”` : 'No Results');
+const searchDescription = 'Check the spelling or try a new search.';
+
+/**
+ * SwiftUI's `ContentUnavailableView` as iOS 27.2 draws it: a grey symbol, a bold title, a grey description and the
+ * actions, small and stacked, centred in the space between the screen's bars as iOS centres it in its safe area.
+ */
 export const ContentUnavailableView = ({
   title,
   md,
   description,
   actions,
+  search,
   testID,
   style,
 }: ContentUnavailableViewProps) => {
   const { scheme } = useLucentTheme();
   const colors = contentColors[scheme];
+  const secondary = colors.secondary;
+  const { fontScale } = useWindowDimensions();
+  const font = useFontResolver();
+  // iOS steps through its text sizes rather than scaling smoothly: title3 at the nearest one, its line from UIKit's table.
+  const category = textCategory(fontScale);
+  const size = title3[category];
+  const line = lineHeightFor(size);
+  // What floats over the bottom of the screen: the tab bar and a stack's bottom toolbar.
+  const tabBar = useTabBarReach();
+  const toolbar = useToolbarInset();
+  // A header the content runs under: iOS centres the view below it, in the safe area.
+  const header = useHeaderInset();
+  const { bottom } = useSafeAreaInsets();
+  const below = tabBar ? tabBar.rest + content.tabBarSafeArea : Math.max(toolbar, bottom);
+  const searching = search !== undefined && search !== false;
+  const symbol = searching ? searchSymbol : md;
+  const heading = searching ? searchTitle(typeof search === 'string' ? search : undefined) : title;
+  const details = searching ? searchDescription : description;
+  const shown = actions && !searching ? actions : null;
+  const symbolSize = content.symbol * symbolScale[category];
   return (
-    <View testID={testID} style={[styles.fill, !md && styles.lifted, style]}>
-      {md ? (
-        <SymbolView
-          name={{ android: md }}
-          size={layout.symbol}
-          tintColor={colors.secondary}
-          style={[styles.symbol, !title && !description && styles.alone]}
-        />
+    <View
+      testID={testID}
+      // Under the header, its empty space lets touches through to the bar: only its actions take them.
+      pointerEvents="box-none"
+      style={[styles.fill, { paddingTop: header, paddingBottom: below }, style]}>
+      {symbol ? (
+        // Lucent's own, unscaled: expo-symbols' glyph grows with Android's font scale past its box and is clipped.
+        <MaterialSymbol name={symbol} size={symbolSize} tintColor={secondary} />
       ) : null}
-      {title ? (
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-          {title}
+      {heading ? (
+        // Plain text, as VoiceOver reads iOS's title: no heading.
+        <Text
+          allowFontScaling={false}
+          style={[
+            styles.text,
+            font(size, '700'),
+            { fontSize: size, lineHeight: line + size * content.titleLineMore },
+            symbol ? { marginTop: content.symbolGap } : null,
+            { color: colors.text },
+          ]}>
+          {heading}
         </Text>
       ) : null}
-      {description ? (
-        <Text style={[styles.description, title ? styles.belowTitle : null, { color: colors.secondary }]}>
-          {description}
+      {details ? (
+        <Text
+          allowFontScaling={false}
+          style={[
+            styles.text,
+            font(size),
+            { fontSize: size, lineHeight: line },
+            heading
+              ? { marginTop: (content.titleGap * size) / title3[large] }
+              : symbol
+                ? { marginTop: content.symbolGap }
+                : null,
+            { color: secondary },
+          ]}>
+          {details}
         </Text>
       ) : null}
-      {actions ? <View style={styles.actions}>{actions}</View> : null}
+      {shown ? (
+        // Small and stacked, as SwiftUI's own buttons are there.
+        <ControlSizeContext.Provider value="small">
+          <View style={styles.actions}>{shown}</View>
+        </ControlSizeContext.Provider>
+      ) : null}
     </View>
   );
 };
@@ -47,24 +107,8 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: layout.margin,
+    paddingHorizontal: content.margin,
   },
-  lifted: { paddingBottom: layout.lift },
-  symbol: { width: layout.symbol, height: layout.symbol, marginBottom: layout.symbolGap },
-  alone: { marginBottom: 0 },
-  title: {
-    fontSize: titleText.fontSize,
-    lineHeight: titleText.lineHeight,
-    fontWeight: '700',
-    textAlign: 'center',
-    includeFontPadding: false,
-  },
-  description: {
-    fontSize: descriptionText.fontSize,
-    lineHeight: descriptionText.lineHeight,
-    textAlign: 'center',
-    includeFontPadding: false,
-  },
-  belowTitle: { marginTop: layout.descriptionGap },
-  actions: { marginTop: layout.actionsGap, alignItems: 'center' },
+  text: { textAlign: 'center', includeFontPadding: false },
+  actions: { marginTop: content.actionsGap, alignItems: 'center', gap: content.actionGap },
 });

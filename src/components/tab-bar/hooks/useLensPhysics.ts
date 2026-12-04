@@ -1,10 +1,11 @@
-import { useFrameCallback, withDelay, withSpring } from 'react-native-reanimated';
+import { withDelay, withSpring } from 'react-native-reanimated';
 
 import { clamp01, fullHeight, lerp } from '../helpers/bar';
 import { pillWidthAt, slotCenterAt } from '../helpers/slots';
 import { layout, motion } from '../tokens';
 import type { BarPress } from './useBarPress';
 import type { BarState } from './useBarState';
+import { useSteadyFrameCallback } from '../../../core/frameCallback';
 
 // Below this, a hand-integrated value (the jelly, the squish, the smoothed speeds) is at rest.
 const restBelow = 1e-4;
@@ -68,7 +69,8 @@ export const useLensPhysics = (bar: BarState & BarPress) => {
     wallSide,
   } = bar;
 
-  useFrameCallback((frame) => {
+  useSteadyFrameCallback((frame) => {
+    'worklet';
     const width = itemWidth.get();
     if (width <= 0) {
       return;

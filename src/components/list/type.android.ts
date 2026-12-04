@@ -1,16 +1,15 @@
 import { useWindowDimensions } from 'react-native';
 
-import { textCategory } from '../../core/textSize';
+import { list } from './tokens';
+import { bodyType, textCategory } from '../../core/textSize';
+import { useFontResolver } from '../../theme/LucentProvider';
 
 // UIKit's Dynamic Type sizes and line heights, extra small to the largest accessibility size, for the text styles a
 // list uses. Lists set their text from these rather than Android's scaling, which grows large text less than iOS does
 // (Android 14's non-linear scaling): a row's height comes out as iOS's at every size (measured on iOS 27.2: a one-line
 // row 52pt at Large and 59 at XXXL, a stacked one 99 at AX1 and 111 at AX2).
 type Table = [number, number][];
-// prettier-ignore
-const body: Table = [
-  [14, 19], [15, 20], [16, 21], [17, 22], [19, 24], [21, 26], [23, 29], [28, 34], [33, 40], [40, 48], [47, 56], [53, 62],
-];
+const body: Table = bodyType;
 // prettier-ignore
 const subheadline: Table = [
   [12, 16], [13, 18], [14, 19], [15, 20], [17, 22], [19, 24], [21, 28], [25, 31], [30, 37], [36, 43], [42, 50], [49, 58],
@@ -27,17 +26,25 @@ const large = 3;
 // The first accessibility size, from which a row's value goes under its title.
 const accessibility = 7;
 
-/** A list's text at the user's text size, as iOS sizes it. The texts these go on turn Android's own scaling off. */
+/**
+ * A list's text at the user's text size, as iOS sizes it, in the theme's typeface. The texts these go on turn Android's
+ * own scaling off.
+ */
 export const useListType = () => {
+  const font = useFontResolver();
   const index = textCategory(useWindowDimensions().fontScale);
-  const style = (table: Table) => ({ fontSize: table[index][0], lineHeight: table[index][1] });
+  const style = (table: Table, weight: '400' | '600' = '400') => ({
+    fontSize: table[index][0],
+    lineHeight: table[index][1],
+    ...font(table[index][0], weight),
+  });
   return {
     // Body: a row's title and value, a header's action. Headline (a header) is the same size, semibold.
     title: style(body),
     supporting: style(subheadline),
-    header: style(body),
-    prominent: style(title3),
-    footer: style(footnote),
+    header: style(body, list.header.fontWeight),
+    prominent: style(title3, list.prominent.fontWeight),
+    footer: style(footnote, list.footer.fontWeight),
     // How much bigger body text is than at Large, for the symbols that grow with it, and how much taller its line.
     grow: body[index][0] / body[large][0],
     taller: body[index][1] - body[large][1],
