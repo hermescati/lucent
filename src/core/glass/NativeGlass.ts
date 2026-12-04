@@ -171,7 +171,12 @@ export interface NativeGlassViewProps extends ViewProps {
   pressGrow?: number;
   pressGlow?: number;
   pressGlowSpread?: number;
+  // The press's light drawn over the glass's children, not in the glass under them: a sheet's rows and page background.
+  pressGlowOver?: boolean;
   pressShapes?: number[];
+  // A gesture taking the touch over (a sheet's drag) leaves the press on and following the finger until it lifts, as
+  // iOS 27.2 keeps a sheet's bar button pressed while the button's touch drags the sheet. Lucent's own.
+  holdPress?: boolean;
   // Per surface: the press spring [in ω, in damping, out ω, out damping], how much it leans toward the finger (1, or 0),
   // and a pull from where the finger went down [stretch per its own length dragged, shift per point].
   pressSpring?: number[];

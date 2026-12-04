@@ -10,6 +10,7 @@ import Animated, {
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSpring,
   withTiming,
@@ -152,7 +153,7 @@ const project = (velocity: number) => {
 export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFrameProps) => {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { scheme, glassOpacity, color } = useLucentTheme();
+  const { scheme, glassOpacity, color, solid } = useLucentTheme();
   const colors = sheetColors[scheme];
   const highContrast = useHighTextContrast();
   // Toward Tinted, the glass grows more opaque; toward Clear, it stays.
@@ -516,6 +517,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   // The content's insets come from the detent it rests at: no status bar, and the home indicator only under a large
   // sheet.
   const restInset = tops[settled] === floatFrom ? 0 : sheet.inset;
+  const reduceMotion = useReducedMotion();
   // With a footer along the bottom, the content above it has no bottom edge of the screen to keep clear of.
   const footer = (options as { unstable_sheetFooter?: () => ReactNode }).unstable_sheetFooter;
   const sheetInsets = useMemo(
@@ -560,6 +562,17 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
           levelLean={0}
           tint={tint}
           cornerRadius={radius}
+          // Floating and dark, a touch anywhere on it presses it, grown evenly and lit under the finger, through a drag
+          // of the sheet until the finger lifts; it neither leans nor stretches after the finger (pressPull of nothing).
+          // Drawn solid, a press would only shade the whole sheet: it doesn't press.
+          interactive={restInset !== 0 && scheme === 'dark' && !solid}
+          holdPress
+          pressGrow={reduceMotion ? 0 : sheet.press.grow}
+          pressGlow={sheet.press.glow}
+          pressGlowSpread={sheet.press.glowSpread}
+          pressGlowOver
+          pressLean={0}
+          pressPull={[0, 0]}
           animatedProps={glassProps}
           // Two frames on, past the frames that mounting the screen takes, so its start isn't lost.
           onLayout={

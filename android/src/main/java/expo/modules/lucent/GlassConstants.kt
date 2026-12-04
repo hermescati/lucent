@@ -57,6 +57,9 @@ internal const val PRESS_STRETCH = 0.01f
 internal const val PULL_STRETCH = 0.000256f
 internal const val PULL_SHIFT = 0.014f
 internal const val PULL_REACH = 700f
+// A held press (a sheet's bar button dragging the sheet) stretches by the finger's travel instead: iOS 27.2's Done, dragged
+// 275pt down a sheet, goes 9% narrower and 8.4% taller.
+internal const val HELD_STRETCH = 0.00031f
 // A pressed shape this many times as wide as it's tall holds more than one button: its light follows the finger along it.
 internal const val WIDE_SHAPE = 1.5f
 internal const val FOLLOW_TIME = 0.05f
@@ -78,3 +81,5 @@ internal fun seeThroughScreen(view: View): Boolean {
     false
   }
 }
+// Steps in the Gaussian of a press's light drawn over the glass's children.
+internal const val GLOW_OVER_STOPS = 8

@@ -257,7 +257,7 @@ abstract class GlassEffect(context: Context, appContext: AppContext) :
     state[i++] = (if (shapePress) shapeLightX(glowFollowX) else if (interactive) lightOf(glowFollowX, width.toFloat()) else glowX) * density + outPx
     state[i++] = (if (shapePress) shapeLight(glowFollowY, pressedRect.centerY()) else if (interactive) lightOf(glowFollowY, height.toFloat()) else glowY) * density + outPx
     state[i++] = (if (interactive || shapePress) pressGlowSpread else glowSpread) * density
-    state[i++] = if (shapePress) (pressShapes?.getOrNull(pressedShape) ?: 0f) * glowLevel else if (interactive) pressGlow * glowLevel else glowStrength
+    state[i++] = if (shapePress) (pressShapes?.getOrNull(pressedShape) ?: 0f) * glowLevel else if (interactive) (if (pressGlowOver) 0f else pressGlow) * glowLevel else glowStrength
     state[i++] = shadowRadius * density
     state[i++] = shadowOffset * density
     state[i++] = shadowSpread * density

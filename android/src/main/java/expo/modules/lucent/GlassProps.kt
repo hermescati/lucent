@@ -200,6 +200,9 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
   var pressGrow = 0f
   var pressGlow = 0f
   var pressGlowSpread = 0f
+  // The press's light drawn over what the glass holds rather than in the glass under it, as iOS 27.2 lights a pressed
+  // sheet over its rows and its page background.
+  var pressGlowOver = false
   var pressShapes: FloatArray? = null
   // Per surface (unset, the bar buttons' measured values): the press spring [in ω, in damping, out ω, out damping]; how
   // much the press leans and stretches toward where the finger is on it (1 as the buttons, 0 as an alert's card); and a
