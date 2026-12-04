@@ -111,6 +111,21 @@ Lucent ships Apple's defaults: system colours, iOS spacing and radii, glass pres
 | Rendering | Native (Expo / SwiftUI / UIKit)                                                                                                                                                                                                                                                                                    | Lucent native module (shader, glass views) + React Native + Reanimated                |
 | Requires  | Per entry point (rule 8). Everything together: expo-router, expo-glass-effect, expo-symbols, expo-haptics, react-native-reanimated 4, react-native-worklets, react-native-gesture-handler 3, react-native-keyboard-controller, react-native-screens, react-native-safe-area-context, `@expo/ui`, react-native-svg. |                                                                                       |
 
+## Versioning
+
+Lucent follows semver, with each bump tied to what changed:
+
+| Bump      | When                                         | From 0.1.0 |
+| --------- | -------------------------------------------- | ---------- |
+| **Patch** | Fixes, closer matching to iOS, docs          | 0.1.1      |
+| **Minor** | New components or new props                  | 0.2.0      |
+| **Major** | A new iOS design to follow (iOS 27 → iOS 28) | 1.0.0      |
+
+- A release takes the biggest pending changeset's bump; the CHANGELOG still lists every entry under it.
+- Lucent stays on 0.x until the API settles. While on 0.x, a breaking API change (a renamed or removed prop) is a minor.
+- **1.0 is iOS 27**, 2.0 iOS 28, and so on. After 1.0, majors only come with a new iOS: a prop to rename or remove is
+  deprecated first (it keeps working, with a warning) and removed at the next iOS major.
+
 ## Open questions
 
 1. **Icons:** Expo uses `sf` + `md` (Material Symbols via `expo-symbols`). Should Lucent also map SF Symbol names to bundled lookalikes on Android so one name works on both? Proposal: no for now; `sf` + `md` is Expo's pattern.
