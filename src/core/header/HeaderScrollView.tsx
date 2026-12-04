@@ -17,6 +17,7 @@ import {
   useSearchLift,
   useToolbarInset,
 } from './scroll';
+import { AnimatedScrollView } from '../physics/AnimatedScrollView';
 import { SheetScrollContext } from '../sheetScroll';
 
 export type HeaderScrollViewProps = Omit<ScrollViewProps, 'onScroll'> & {
@@ -25,6 +26,8 @@ export type HeaderScrollViewProps = Omit<ScrollViewProps, 'onScroll'> & {
   scrollRef?: AnimatedRef<Animated.ScrollView>;
   /** Another bar's reach over its bottom, as a tab bar's; it clears whichever of that and a bottom toolbar is taller. */
   bottomInset?: number;
+  /** Whether the content clears the bars over it, as UIKit's `contentInsetAdjustmentBehavior` other than `never`. */
+  clearsBars?: boolean;
 };
 
 const scrollEventThrottle = 16;
@@ -41,13 +44,16 @@ export const HeaderScrollView = ({
   contentContainerStyle,
   scrollRef: givenRef,
   bottomInset = 0,
+  clearsBars = true,
   ...props
 }: HeaderScrollViewProps) => {
   const ownRef = useAnimatedRef<Animated.ScrollView>();
   const scrollRef = givenRef ?? ownRef;
-  const inset = Math.max(bottomInset, useToolbarInset());
+  const toolbarInset = useToolbarInset();
+  const inset = clearsBars ? Math.max(bottomInset, toolbarInset) : 0;
   const headerScroll = useHeaderScroll(scrollRef);
-  const headerInset = useHeaderInset();
+  const barInset = useHeaderInset();
+  const headerInset = clearsBars ? barInset : 0;
   // Past a search field that iOS starts hidden under the title.
   const start = useHeaderStart();
   // Focused, a search in the navigation bar rises into the bar's row and the content follows it up.
@@ -90,7 +96,7 @@ export const HeaderScrollView = ({
   ];
 
   return (
-    <Animated.ScrollView
+    <AnimatedScrollView
       ref={scrollRef}
       contentInsetAdjustmentBehavior="automatic"
       scrollEventThrottle={scrollEventThrottle}

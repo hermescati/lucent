@@ -1,6 +1,6 @@
 import { AndroidHaptics, performAndroidHapticsAsync } from 'expo-haptics';
 import { createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type ScrollViewProps } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent, type ScrollViewProps } from 'react-native';
 import { GestureDetector, useNativeGesture, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -45,7 +45,7 @@ import {
   useHeaderSnap,
   useToolbarInset,
 } from '../../core/header/scroll';
-import { ListScrollViewContext } from '../../core/scroll';
+import { ListScrollViewContext, PlainScrollView } from '../../core/scroll';
 import { SheetScrollContext } from '../../core/sheetScroll';
 import { SheetEntryContext } from '../../core/sheets';
 import { Spinner } from '../../core/spinner';
@@ -415,7 +415,7 @@ export const ListScroll = ({
       onContentSizeChange: (_: number, h: number) => contentHeight.set(h),
       scrollRef,
       // The plain scroll view takes the ref itself; the screen's own take it as `scrollRef`.
-      ...(Scroll === ScrollView ? { ref: scrollRef } : null),
+      ...(Scroll === PlainScrollView ? { ref: scrollRef } : null),
     },
     onRefresh ? (
       <View>

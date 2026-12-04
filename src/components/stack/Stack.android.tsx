@@ -23,7 +23,6 @@ import {
   useWindowDimensions,
   View,
   type ColorValue,
-  ScrollView,
   type ScrollViewProps,
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -69,7 +68,7 @@ import { HeaderScrollView } from '../../core/header/HeaderScrollView';
 import { HeaderScrollProvider } from '../../core/header/scroll.android';
 import { useHasKeyboardProvider } from '../../core/keyboard';
 import { ScreenOverlayHost } from '../../core/overlay';
-import { ListScrollViewContext } from '../../core/scroll';
+import { ListScrollViewContext, PlainScrollView } from '../../core/scroll';
 import { holdSheets } from '../../core/sheets';
 import { useInsideTabs, useTabBarReach } from '../../core/tabs/TabBarReach';
 import { useLucentTheme } from '../../theme/LucentProvider';
@@ -282,7 +281,7 @@ const ScreenLayout = ({ args, layout }: { args: LayoutArgs; layout: StackProps['
   // A list on the screen scrolls in a view its header follows; one the tabs above gave already does, and minimizes the
   // tab bar as well.
   const outerListScroll = useContext(ListScrollViewContext);
-  const listScroll = outerListScroll === ScrollView ? headerListScrollView : outerListScroll;
+  const listScroll = outerListScroll === PlainScrollView ? headerListScrollView : outerListScroll;
   const tint = typeof options.headerTintColor === 'string' ? options.headerTintColor : undefined;
   const inTabs = useInsideTabs();
   const placement = search ? searchPlacement(search.props, bottomToolbar, inTabs) : undefined;

@@ -35,6 +35,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   var decelerationRate = NORMAL_RATE
   var bounces = true
   var alwaysBounce = true
+  // The app's `scrollEnabled`: React Native's own is always off, as this view does the scrolling.
+  var scrollEnabled = true
 
   private val density = resources.displayMetrics.density
   private val slop = SLOP_PT * density
@@ -67,11 +69,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
 
   override fun onViewAdded(child: View?) {
     super.onViewAdded(child)
-    if (child is ReactScrollView) {
-      scrollView = child
-      // React Native's own drag and fling would fight this one's.
-      child.scrollEnabled = false
-    }
+    // React Native's own drag and fling would fight this one's: JS turns them off (`scrollEnabled={false}`).
+    if (child is ReactScrollView) scrollView = child
   }
 
   private fun range(): Float {
@@ -127,8 +126,14 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     content?.translationY = -(drawn - inBounds)
   }
 
-  override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+  override fun onInterceptTouchEvent(event: MotionEvent): Boolean = watch(event)
+
+  // Follows a touch until it becomes a drag: past the slop, more along the scroll than across. True once it has, or
+  // when it caught a fling. Run both while a child holds the touch (from onInterceptTouchEvent) and when nothing under
+  // the finger took it and this view did (from onTouchEvent), where Android no longer asks it to intercept.
+  private fun watch(event: MotionEvent): Boolean {
     val view = scrollView ?: return false
+    if (!scrollEnabled) return false
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         downX = event.x
@@ -181,8 +186,13 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
 
   override fun onTouchEvent(event: MotionEvent): Boolean {
     val view = scrollView ?: return false
-    if (!dragging) return event.actionMasked == MotionEvent.ACTION_DOWN
-    velocity?.addMovement(event)
+    if (!dragging) {
+      // The touch came to this view itself: it becomes a drag here, or stays a touch on nothing.
+      if (!watch(event)) return scrollEnabled
+      if (event.actionMasked != MotionEvent.ACTION_MOVE) return true
+    } else {
+      velocity?.addMovement(event)
+    }
     when (event.actionMasked) {
       MotionEvent.ACTION_MOVE -> {
         if (event.y != dragStartY) reportDrag()

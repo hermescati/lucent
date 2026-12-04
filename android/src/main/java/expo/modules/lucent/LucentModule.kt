@@ -131,6 +131,7 @@ class LucentModule : Module() {
       }
       Prop("bounces") { view: ScrollPhysicsView, value: Boolean? -> view.bounces = value ?: true }
       Prop("alwaysBounce") { view: ScrollPhysicsView, value: Boolean? -> view.alwaysBounce = value ?: true }
+      Prop("scrollEnabled") { view: ScrollPhysicsView, value: Boolean? -> view.scrollEnabled = value ?: true }
     }
 
     View(SymbolGlyphView::class) {
