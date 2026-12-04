@@ -8,23 +8,27 @@ To see each component working and change its props on a device, run the [playgro
 
 ## Components
 
-| Component                                                     | Exports                                                                                               | Copies                                 |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| [Glass](components/glass.md)                                  | `GlassView`, `GlassContainer`, `GlassBackdrop`, `isLiquidGlassAvailable`, `isGlassEffectAPIAvailable` | `expo-glass-effect`                    |
-| [Tab bar](components/tabs.md)                                 | `NativeTabs`, `TabScrollView`, `TabScrollMarker`, `useTabBarScroll`, `useTabBarInset`                 | `expo-router/native-tabs`              |
-| [Navigation bar](components/stack.md)                         | `Stack`, `useHeaderScroll`, `useHeaderInset`, `useToolbarInset`                                       | expo-router's `Stack`                  |
-| [Search bar](components/search.md)                            | `SearchBar`, `useTabSearch`                                                                           | expo-router's `Stack.SearchBar`        |
-| [Sheet](components/sheet.md)                                  | `Stack` screens with `presentation: 'formSheet'`                                                      | expo-router's `formSheet`              |
-| [Switch](components/switch.md)                                | `Switch`                                                                                              | `@expo/ui`                             |
-| [Slider](components/slider.md)                                | `Slider`                                                                                              | `@expo/ui`                             |
-| [Segmented control](components/segmented-control.md)          | `SegmentedControl`                                                                                    | `@expo/ui/community/segmented-control` |
-| [Button](components/button.md)                                | `Button`                                                                                              | `@expo/ui`                             |
-| [Progress view](components/progress-view.md)                  | `ProgressView`                                                                                        | SwiftUI (no Expo counterpart)          |
-| [Stepper](components/stepper.md)                              | `Stepper`                                                                                             | SwiftUI (no Expo counterpart)          |
-| [Content unavailable view](components/content-unavailable.md) | `ContentUnavailableView`                                                                              | `@expo/ui` (SwiftUI only)              |
-| [Lists](components/lists.md)                                  | `List`, `ListItem`, `FieldGroup`                                                                      | `@expo/ui`                             |
-| [Text fields](components/text-fields.md)                      | `TextInput`, `TextEditor`                                                                             | `@expo/ui` (`TextEditor`: SwiftUI)     |
-| [Alert](components/alert.md)                                  | `Alert`                                                                                               | React Native's `Alert`                 |
+<!-- lucent:components:start -->
+
+| Component                                                     | Exports                                                                                               | Copies                          |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------- |
+| [Tab bar](components/tabs.md)                                 | `NativeTabs`, `TabScrollView`, `TabScrollMarker`, `useTabBarScroll`, `useTabBarInset`                 | expo-router's `NativeTabs`      |
+| [Navigation bar](components/stack.md)                         | `Stack`, `useHeaderScroll`, `useHeaderInset`, `useToolbarInset`                                       | expo-router's `Stack`           |
+| [Sheet](components/sheet.md)                                  | `Stack` screens with `presentation: 'formSheet'`                                                      | expo-router's `formSheet`       |
+| [Search bar](components/search.md)                            | `SearchBar`, `useTabSearch`                                                                           | expo-router's `Stack.SearchBar` |
+| [Glass](components/glass.md)                                  | `GlassView`, `GlassContainer`, `GlassBackdrop`, `isLiquidGlassAvailable`, `isGlassEffectAPIAvailable` | `expo-glass-effect`             |
+| [Alert](components/alert.md)                                  | `Alert`                                                                                               | React Native's `Alert`          |
+| [Lists](components/lists.md)                                  | `List`, `ListItem`, `FieldGroup`                                                                      | `@expo/ui`                      |
+| [Text fields](components/text-fields.md)                      | `TextInput`, `TextEditor`                                                                             | `@expo/ui`, SwiftUI             |
+| [Content unavailable view](components/content-unavailable.md) | `ContentUnavailableView`                                                                              | SwiftUI                         |
+| [Button](components/button.md)                                | `Button`, `useButtonColor`                                                                            | `@expo/ui`                      |
+| [Switch](components/switch.md)                                | `Switch`                                                                                              | `@expo/ui`                      |
+| [Segmented control](components/segmented-control.md)          | `SegmentedControl`                                                                                    | `@expo/ui`                      |
+| [Slider](components/slider.md)                                | `Slider`                                                                                              | `@expo/ui`                      |
+| [Stepper](components/stepper.md)                              | `Stepper`                                                                                             | SwiftUI                         |
+| [Progress view](components/progress-view.md)                  | `ProgressView`                                                                                        | SwiftUI                         |
+
+<!-- lucent:components:end -->
 
 ## Guides
 

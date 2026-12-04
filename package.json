@@ -41,6 +41,8 @@
     "open:ios": "node internal/module_scripts/open-ios.js",
     "open:android": "node internal/module_scripts/open-android.js",
     "compare": "node internal/compare.js",
+    "docs:tables": "node scripts/docs-tables.mjs",
+    "docs:check": "node scripts/docs-tables.mjs --check",
     "check:package": "publint --level error && attw --pack . --ignore-rules unexpected-module-syntax",
     "changeset": "changeset",
     "release": "changeset publish",

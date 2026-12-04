@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Button
+family: controls
+order: 1
+copies: `@expo/ui`
+android: Every SwiftUI style, size, shape and role, with glass that lifts
+exports: Button, useButtonColor
+-->
+
 # Button
 
 The button iOS 26 and 27 draw in an app's own screens, sheets and forms: a filled, bordered, plain, borderless or

@@ -26,41 +26,45 @@ Screens don't branch on the platform. They import from `expo-lucent` and get the
 
 Each component's page has a recording on Android, its props, and how Android behaves.
 
+<!-- lucent:components:start -->
+
 ### Navigation
 
 From `expo-lucent/navigation`.
 
-| Component                                  | Exports                                                                          | Copies                          | On Android                                                                         |
-| ------------------------------------------ | -------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------- |
-| [Tab bar](docs/components/tabs.md)         | `NativeTabs`, `TabScrollView`, `useTabBarScroll`                                 | expo-router's `NativeTabs`      | The floating glass bar: the lens, dragging between tabs, minimizing, the accessory |
-| [Navigation bar](docs/components/stack.md) | `Stack`, `Stack.Toolbar`, `useHeaderScroll`, `useHeaderInset`, `useToolbarInset` | expo-router's `Stack`           | Glass bar buttons and bottom toolbar, the large title, iOS's push and swipe back   |
-| [Sheet](docs/components/sheet.md)          | `Stack` screens with `presentation: 'formSheet'`                                 | expo-router's `formSheet`       | The floating glass card: detents, the grabber, dimming, stacked sheets             |
-| [Search bar](docs/components/search.md)    | `SearchBar`, `useTabSearch`                                                      | expo-router's `Stack.SearchBar` | The search tab morphs into a field that rides the keyboard                         |
+| Component                                  | Exports                                                                               | Copies                          | On Android                                                                         |
+| ------------------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------- |
+| [Tab bar](docs/components/tabs.md)         | `NativeTabs`, `TabScrollView`, `TabScrollMarker`, `useTabBarScroll`, `useTabBarInset` | expo-router's `NativeTabs`      | The floating glass bar: the lens, dragging between tabs, minimizing, the accessory |
+| [Navigation bar](docs/components/stack.md) | `Stack`, `useHeaderScroll`, `useHeaderInset`, `useToolbarInset`                       | expo-router's `Stack`           | Glass bar buttons and bottom toolbar, the large title, iOS's push and swipe back   |
+| [Sheet](docs/components/sheet.md)          | `Stack` screens with `presentation: 'formSheet'`                                      | expo-router's `formSheet`       | The floating glass card: detents, the grabber, dimming, stacked sheets             |
+| [Search bar](docs/components/search.md)    | `SearchBar`, `useTabSearch`                                                           | expo-router's `Stack.SearchBar` | The search tab morphs into a field that rides the keyboard                         |
 
 ### Glass, alerts and content
 
 From `expo-lucent`.
 
-| Component                                                          | Exports                                        | Copies                 | On Android                                                        |
-| ------------------------------------------------------------------ | ---------------------------------------------- | ---------------------- | ----------------------------------------------------------------- |
-| [Glass](docs/components/glass.md)                                  | `GlassView`, `GlassContainer`, `GlassBackdrop` | `expo-glass-effect`    | The refraction shader that bends, blurs and lights what's behind  |
-| [Alert](docs/components/alert.md)                                  | `Alert`                                        | React Native's `Alert` | A glass card over the app, with prompts and stacked buttons       |
-| [Lists](docs/components/lists.md)                                  | `List`, `ListItem`, `FieldGroup`               | `@expo/ui`             | Grouped and plain lists, swipe actions, reordering, the index bar |
-| [Text fields](docs/components/text-fields.md)                      | `TextInput`, `TextEditor`                      | `@expo/ui`, SwiftUI    | iOS's fields, cursor, selection handles and glass loupe           |
-| [Content unavailable view](docs/components/content-unavailable.md) | `ContentUnavailableView`                       | SwiftUI                | iOS's empty state: symbol, title, description and actions         |
+| Component                                                          | Exports                                                                                               | Copies                 | On Android                                                        |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------- |
+| [Glass](docs/components/glass.md)                                  | `GlassView`, `GlassContainer`, `GlassBackdrop`, `isLiquidGlassAvailable`, `isGlassEffectAPIAvailable` | `expo-glass-effect`    | The refraction shader that bends, blurs and lights what's behind  |
+| [Alert](docs/components/alert.md)                                  | `Alert`                                                                                               | React Native's `Alert` | A glass card over the app, with prompts and stacked buttons       |
+| [Lists](docs/components/lists.md)                                  | `List`, `ListItem`, `FieldGroup`                                                                      | `@expo/ui`             | Grouped and plain lists, swipe actions, reordering, the index bar |
+| [Text fields](docs/components/text-fields.md)                      | `TextInput`, `TextEditor`                                                                             | `@expo/ui`, SwiftUI    | iOS's fields, cursor, selection handles and glass loupe           |
+| [Content unavailable view](docs/components/content-unavailable.md) | `ContentUnavailableView`                                                                              | SwiftUI                | iOS's empty state: symbol, title, description and actions         |
 
 ### Controls
 
 From `expo-lucent`.
 
-| Component                                                 | Exports            | Copies     | On Android                                                       |
-| --------------------------------------------------------- | ------------------ | ---------- | ---------------------------------------------------------------- |
-| [Button](docs/components/button.md)                       | `Button`           | `@expo/ui` | Every SwiftUI style, size, shape and role, with glass that lifts |
-| [Switch](docs/components/switch.md)                       | `Switch`           | `@expo/ui` | The toggle whose thumb turns into a glass lens                   |
-| [Segmented control](docs/components/segmented-control.md) | `SegmentedControl` | `@expo/ui` | The track with a glass thumb you tap or drag across segments     |
-| [Slider](docs/components/slider.md)                       | `Slider`           | `@expo/ui` | The thin track with a glass-lens thumb                           |
-| [Stepper](docs/components/stepper.md)                     | `Stepper`          | SwiftUI    | The grey capsule, each side greying at its end                   |
-| [Progress view](docs/components/progress-view.md)         | `ProgressView`     | SwiftUI    | iOS's spinner and thin capsule bar                               |
+| Component                                                 | Exports                    | Copies     | On Android                                                       |
+| --------------------------------------------------------- | -------------------------- | ---------- | ---------------------------------------------------------------- |
+| [Button](docs/components/button.md)                       | `Button`, `useButtonColor` | `@expo/ui` | Every SwiftUI style, size, shape and role, with glass that lifts |
+| [Switch](docs/components/switch.md)                       | `Switch`                   | `@expo/ui` | The toggle whose thumb turns into a glass lens                   |
+| [Segmented control](docs/components/segmented-control.md) | `SegmentedControl`         | `@expo/ui` | The track with a glass thumb you tap or drag across segments     |
+| [Slider](docs/components/slider.md)                       | `Slider`                   | `@expo/ui` | The thin track with a glass-lens thumb                           |
+| [Stepper](docs/components/stepper.md)                     | `Stepper`                  | SwiftUI    | The grey capsule, each side greying at its end                   |
+| [Progress view](docs/components/progress-view.md)         | `ProgressView`             | SwiftUI    | iOS's spinner and thin capsule bar                               |
+
+<!-- lucent:components:end -->
 
 [Theming](docs/theming.md) (`LucentProvider`, `useLucentTheme`, `useLucentFont`) sets the accent, colour scheme, glass opacity, colours and, on Android, the typeface (Inter by default).
 

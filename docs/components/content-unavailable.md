@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Content unavailable view
+family: content
+order: 5
+copies: SwiftUI
+android: iOS's empty state: symbol, title, description and actions
+exports: ContentUnavailableView
+-->
+
 # Content unavailable view
 
 The empty state iOS 17 and later draw when a screen has nothing to show: a grey symbol, a bold title, a description

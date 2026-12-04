@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Text fields
+family: content
+order: 4
+copies: `@expo/ui`, SwiftUI
+android: iOS's fields, cursor, selection handles and glass loupe
+exports: TextInput, TextEditor
+-->
+
 # Text fields
 
 The fields iOS 26 and 27 draw for typing: a single line, a password, a field that grows a line at a time, and a box of

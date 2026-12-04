@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Slider
+family: controls
+order: 4
+copies: `@expo/ui`
+android: The thin track with a glass-lens thumb
+exports: Slider
+-->
+
 # Slider
 
 Pick a number from a range by dragging. Same API as the `Slider` from [`@expo/ui`](https://docs.expo.dev/versions/v58.0.0/sdk/ui/).

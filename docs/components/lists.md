@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Lists
+family: content
+order: 3
+copies: `@expo/ui`
+android: Grouped and plain lists, swipe actions, reordering, the index bar
+exports: List, ListItem, FieldGroup
+-->
+
 # Lists
 
 `List`, `ListItem` and `FieldGroup`: scrolling lists of rows, as iOS 26 and 27 draw them. They copy `@expo/ui`'s universal `List`, `ListItem` and `FieldGroup`, so Expo's docs apply, with a few Lucent extras for what iOS rows show.

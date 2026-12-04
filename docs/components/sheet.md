@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Sheet
+family: navigation
+order: 3
+copies: expo-router's `formSheet`
+android: The floating glass card: detents, the grabber, dimming, stacked sheets
+api: `Stack` screens with `presentation: 'formSheet'`
+-->
+
 # Sheet
 
 A `Stack` screen presented as a sheet, as iOS 26 and 27 draw them: a card that rises from the bottom, rests at its

@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Navigation bar
+family: navigation
+order: 2
+copies: expo-router's `Stack`
+android: Glass bar buttons and bottom toolbar, the large title, iOS's push and swipe back
+exports: Stack, useHeaderScroll, useHeaderInset, useToolbarInset
+-->
+
 # Navigation bar
 
 iOS 26's navigation bar and bottom toolbar: glass back button, glass bar buttons grouped into capsules, the large title that collapses into the bar as you scroll, the scroll edge that blurs content away under it, and the toolbar's capsules floating over the bottom of the content. Same API as [expo-router's `Stack`](https://docs.expo.dev/versions/v58.0.0/sdk/router/), including `Stack.Screen`, `Stack.Toolbar` (`.Button`, `.Spacer`, `.View`, `.Label`, `.Icon`), `Stack.Title`, `Stack.Screen.BackButton` and `Stack.Header`.

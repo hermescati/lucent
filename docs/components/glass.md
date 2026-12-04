@@ -1,3 +1,12 @@
+<!-- lucent:component
+name: Glass
+family: content
+order: 1
+copies: `expo-glass-effect`
+android: The refraction shader that bends, blurs and lights what's behind
+exports: GlassView, GlassContainer, GlassBackdrop, isLiquidGlassAvailable, isGlassEffectAPIAvailable
+-->
+
 # Glass
 
 The Liquid Glass material. Same API as [`expo-glass-effect`](https://docs.expo.dev/versions/v58.0.0/sdk/glass-effect/): `GlassView`, `GlassContainer`, `isLiquidGlassAvailable` and `isGlassEffectAPIAvailable`.
