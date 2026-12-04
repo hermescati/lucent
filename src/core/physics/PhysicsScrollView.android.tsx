@@ -1,6 +1,8 @@
 import { requireNativeView } from 'expo';
-import type { ComponentProps } from 'react';
+import { useContext, type ComponentProps } from 'react';
 import { ScrollView as NativeScrollView, StyleSheet, type ViewProps } from 'react-native';
+
+import { SheetScrollContext } from '../sheetScroll';
 
 interface PhysicsProps extends ViewProps {
   decelerationRate?: number;
@@ -45,6 +47,23 @@ export const PhysicsScrollView = ({
   ...props
 }: ComponentProps<typeof NativeScrollView> & RefreshPhysics) => {
   const rate = typeof decelerationRate === 'number' ? decelerationRate : rates[decelerationRate ?? 'normal'];
+  // In a sheet, React Native's own scrolling, as before: the sheet's drag decides, frame by frame on the UI thread,
+  // whether the sheet or the content takes the finger, and holds the content at its top by scrolling it back, which
+  // this view's drag would undo. Sharing one drag between the two is in docs/later.md (Scrolling).
+  if (useContext(SheetScrollContext)) {
+    return (
+      <NativeScrollView
+        ref={ref}
+        {...props}
+        style={style}
+        horizontal={horizontal}
+        bounces={bounces}
+        alwaysBounceVertical={alwaysBounceVertical}
+        decelerationRate={decelerationRate}
+        scrollEnabled={scrollEnabled}
+      />
+    );
+  }
   return (
     <ScrollPhysics
       style={[styles.base, style]}
