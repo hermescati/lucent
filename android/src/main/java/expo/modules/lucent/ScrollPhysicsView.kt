@@ -1,0 +1,304 @@
+package expo.modules.lucent
+
+import android.content.Context
+import android.view.Choreographer
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
+import com.facebook.react.uimanager.events.NativeGestureUtil
+import com.facebook.react.views.scroll.ReactScrollView
+import com.facebook.react.views.scroll.ReactScrollViewHelper
+import expo.modules.kotlin.AppContext
+import expo.modules.kotlin.views.ExpoView
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+
+/**
+ * iOS's scroll physics on React Native's own Android scroll view, which it holds. React Native's view still lays out its
+ * content, scrolls when told and sends its scroll events; this view takes the drag from it and moves it as UIScrollView
+ * does (measured on the iOS 27.2 simulator):
+ *
+ * - the content follows the finger 1:1, once it has gone 10pt (the slop isn't made up);
+ * - a flick carries on, its remaining distance shrinking by `decelerationRate` (0.998) each millisecond;
+ * - past an edge the content stretches as UIKit's rubber band, (1 − 1/(x·0.55/d + 1))·d for a pull of x in a view d
+ *   long, drawn by moving the content rather than the scroll offset, which React Native keeps in range;
+ * - a flick that reaches an edge, or a release past one, goes back on a critically damped spring of ω 10.5 rad/s,
+ *   carrying the velocity it has.
+ *
+ * Vertical only for now.
+ */
+class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
+  var decelerationRate = NORMAL_RATE
+  var bounces = true
+  var alwaysBounce = true
+
+  private val density = resources.displayMetrics.density
+  private val slop = SLOP_PT * density
+
+  private var scrollView: ReactScrollView? = null
+  private val content: View?
+    get() = scrollView?.getChildAt(0)
+
+  // The drag.
+  private var downX = 0f
+  private var downY = 0f
+  private var dragging = false
+  private var dragStartY = 0f
+  private var dragStartPosition = 0f
+  private var velocity: VelocityTracker? = null
+
+  // Where the content is, in pixels along the scroll: from 0 to range in bounds, below 0 or past range when stretched.
+  // Past an edge this is the stretch drawn, not the finger's pull.
+  private var position = 0f
+
+  // The motion after a release.
+  private enum class Motion { NONE, FLING, SPRING }
+  private var motion = Motion.NONE
+  private var motionStart = 0L
+  private var motionFrom = 0f
+  private var motionVelocity = 0f // px per ms
+  private var springEdge = 0f
+
+  override fun onViewAdded(child: View?) {
+    super.onViewAdded(child)
+    if (child is ReactScrollView) {
+      scrollView = child
+      // React Native's own drag and fling would fight this one's.
+      child.scrollEnabled = false
+    }
+  }
+
+  private fun range(): Float {
+    val view = scrollView ?: return 0f
+    val content = content ?: return 0f
+    return max(0f, (content.height - view.height).toFloat())
+  }
+
+  private fun extent(): Float = (scrollView?.height ?: height).toFloat()
+
+  private fun canBounce(): Boolean = bounces && (alwaysBounce || range() > 0f)
+
+  // UIKit's rubber band: how far the content goes for a pull of `pull` past the edge.
+  private fun stretch(pull: Float): Float {
+    val d = extent()
+    return (1f - 1f / (pull * BAND / d + 1f)) * d
+  }
+
+  // The pull that gives a stretch of `band`: where a finger landing on stretched content picks it up.
+  private fun pullFor(band: Float): Float {
+    val d = extent()
+    val b = min(band, d * 0.999f)
+    return d / BAND * (b / (d - b))
+  }
+
+  // The content where the finger's travel puts it: 1:1 in bounds, through the rubber band past either edge.
+  private fun positionFor(unstretched: Float): Float {
+    val top = 0f
+    val bottom = range()
+    return when {
+      unstretched < top -> if (canBounce()) top - stretch(top - unstretched) else top
+      unstretched > bottom -> if (canBounce()) bottom + stretch(unstretched - bottom) else bottom
+      else -> unstretched
+    }
+  }
+
+  // The finger's travel that puts the content at `drawn`: the inverse of positionFor.
+  private fun unstretchedFor(drawn: Float): Float {
+    val bottom = range()
+    return when {
+      drawn < 0f -> -pullFor(-drawn)
+      drawn > bottom -> bottom + pullFor(drawn - bottom)
+      else -> drawn
+    }
+  }
+
+  private fun apply(drawn: Float) {
+    val view = scrollView ?: return
+    position = drawn
+    val bottom = range()
+    val inBounds = drawn.coerceIn(0f, bottom)
+    if (view.scrollY != inBounds.toInt()) view.scrollTo(0, Math.round(inBounds))
+    content?.translationY = -(drawn - inBounds)
+  }
+
+  override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+    val view = scrollView ?: return false
+    when (event.actionMasked) {
+      MotionEvent.ACTION_DOWN -> {
+        downX = event.x
+        downY = event.y
+        dragging = false
+        velocity?.recycle()
+        velocity = VelocityTracker.obtain().apply { addMovement(event) }
+        position = view.scrollY.toFloat() - (content?.translationY ?: 0f)
+        // A touch during a fling or a spring stops it there, and the tap goes no further, as on iOS.
+        if (motion != Motion.NONE) {
+          stop()
+          startDrag(event)
+          return true
+        }
+      }
+      MotionEvent.ACTION_MOVE -> {
+        velocity?.addMovement(event)
+        val dy = event.y - downY
+        val dx = event.x - downX
+        if (abs(dy) > slop && abs(dy) > abs(dx)) {
+          startDrag(event)
+          return true
+        }
+      }
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+        velocity?.recycle()
+        velocity = null
+      }
+    }
+    return false
+  }
+
+  private fun startDrag(event: MotionEvent) {
+    val view = scrollView ?: return
+    dragging = true
+    dragStartY = event.y
+    dragStartPosition = unstretchedFor(position)
+    parent?.requestDisallowInterceptTouchEvent(true)
+    NativeGestureUtil.notifyNativeGestureStarted(view, event)
+    ReactScrollViewHelper.emitScrollBeginDragEvent(view)
+  }
+
+  override fun onTouchEvent(event: MotionEvent): Boolean {
+    val view = scrollView ?: return false
+    if (!dragging) return event.actionMasked == MotionEvent.ACTION_DOWN
+    velocity?.addMovement(event)
+    when (event.actionMasked) {
+      MotionEvent.ACTION_MOVE -> {
+        apply(positionFor(dragStartPosition - (event.y - dragStartY)))
+      }
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+        dragging = false
+        val tracker = velocity
+        tracker?.computeCurrentVelocity(1)
+        // Content velocity in px per ms: the finger going up moves the content forward.
+        val v = if (event.actionMasked == MotionEvent.ACTION_UP) -(tracker?.yVelocity ?: 0f) else 0f
+        tracker?.recycle()
+        velocity = null
+        NativeGestureUtil.notifyNativeGestureEnded(view, event)
+        ReactScrollViewHelper.emitScrollEndDragEvent(view, 0f, v)
+        release(v)
+      }
+    }
+    return true
+  }
+
+  // How fast the stretched content moves for each pixel of the finger's pull past the edge: the band's slope.
+  private fun bandSlope(band: Float): Float {
+    val d = extent()
+    val k = pullFor(band) * BAND / d + 1f
+    return BAND / (k * k)
+  }
+
+  private fun release(v: Float) {
+    val bottom = range()
+    when {
+      // Past an edge the content moves slower than the finger, by the band's slope.
+      position < 0f -> spring(0f, v * bandSlope(-position))
+      position > bottom -> spring(bottom, v * bandSlope(position - bottom))
+      abs(v) * 1000f / density > MIN_FLING_PT_S -> fling(v)
+      else -> motion = Motion.NONE
+    }
+  }
+
+  private fun fling(v: Float) {
+    motion = Motion.FLING
+    motionFrom = position
+    motionVelocity = v
+    motionStart = System.nanoTime()
+    scrollView?.let { ReactScrollViewHelper.emitScrollMomentumBeginEvent(it, 0, Math.round(v * 1000f)) }
+    Choreographer.getInstance().postFrameCallback(frame)
+  }
+
+  // Back to `edge` from where the content is, moving at `v`. UIKit's spring starts toward the edge at ω times the
+  // stretch on top of the velocity it has (measured: a held pull released goes back as a plain exponential at ω, a flick
+  // crossing an edge leaves it at its own speed), so a stretched release doesn't creep before it goes.
+  private fun spring(edge: Float, v: Float) {
+    motion = Motion.SPRING
+    springEdge = edge
+    motionFrom = position - edge
+    motionVelocity = v - SPRING_OMEGA / 1000f * motionFrom
+    motionStart = System.nanoTime()
+    Choreographer.getInstance().postFrameCallback(frame)
+  }
+
+  private fun stop() {
+    if (motion == Motion.NONE) return
+    motion = Motion.NONE
+    Choreographer.getInstance().removeFrameCallback(frame)
+    scrollView?.let { ReactScrollViewHelper.emitScrollMomentumEndEvent(it) }
+  }
+
+  private val frame: Choreographer.FrameCallback =
+    Choreographer.FrameCallback { frameTimeNanos ->
+      val t = max(0f, (frameTimeNanos - motionStart) / 1_000_000f)
+      when (motion) {
+        Motion.FLING -> {
+          val rate = decelerationRate
+          val k = ln(rate)
+          // x(t) = x0 + v0·(rate^t − 1)/ln(rate); v(t) = v0·rate^t.
+          val x = motionFrom + motionVelocity * (rate.pow(t) - 1f) / k
+          val v = motionVelocity * rate.pow(t)
+          val bottom = range()
+          if ((x < 0f || x > bottom) && canBounce()) {
+            // Crossed an edge: the spring takes it from the edge with the velocity it has there.
+            apply(x.coerceIn(0f, bottom))
+            spring(if (x < 0f) 0f else bottom, v)
+            return@FrameCallback
+          }
+          apply(x.coerceIn(0f, bottom))
+          if (abs(v) * 1000f / density < STOP_PT_S || (x <= 0f || x >= bottom)) {
+            stop()
+            return@FrameCallback
+          }
+        }
+        Motion.SPRING -> {
+          val w = SPRING_OMEGA / 1000f
+          val x0 = motionFrom
+          val v0 = motionVelocity
+          // Critically damped: x(t) = (x0 + (v0 + ω·x0)·t)·e^(−ωt).
+          val decay = exp(-w * t)
+          val x = (x0 + (v0 + w * x0) * t) * decay
+          val v = (v0 - w * (v0 + w * x0) * t) * decay
+          if (abs(x) < 0.5f && abs(v) * 1000f / density < STOP_PT_S) {
+            apply(springEdge)
+            stop()
+            return@FrameCallback
+          }
+          apply(springEdge + x)
+        }
+        Motion.NONE -> return@FrameCallback
+      }
+      Choreographer.getInstance().postFrameCallback(frame)
+    }
+
+  override fun onDetachedFromWindow() {
+    super.onDetachedFromWindow()
+    Choreographer.getInstance().removeFrameCallback(frame)
+    motion = Motion.NONE
+  }
+
+  companion object {
+    const val NORMAL_RATE = 0.998f
+    const val FAST_RATE = 0.99f
+    // Points the finger goes before a drag scrolls (measured: a 500pt drag moves the content 490).
+    private const val SLOP_PT = 10f
+    // UIKit's rubber band constant.
+    private const val BAND = 0.55f
+    // The bounce: a critically damped spring, ω in rad/s (measured 10.5).
+    private const val SPRING_OMEGA = 10.5f
+    // A release slower than this doesn't fling; a fling stops when it drops under STOP (points per second).
+    private const val MIN_FLING_PT_S = 50f
+    private const val STOP_PT_S = 10f
+  }
+}

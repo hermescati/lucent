@@ -124,6 +124,15 @@ class LucentModule : Module() {
       Name("LucentSidewaysTouchView")
     }
 
+    View(ScrollPhysicsView::class) {
+      Name("LucentScrollPhysicsView")
+      Prop("decelerationRate") { view: ScrollPhysicsView, value: Float? ->
+        view.decelerationRate = value ?: ScrollPhysicsView.NORMAL_RATE
+      }
+      Prop("bounces") { view: ScrollPhysicsView, value: Boolean? -> view.bounces = value ?: true }
+      Prop("alwaysBounce") { view: ScrollPhysicsView, value: Boolean? -> view.alwaysBounce = value ?: true }
+    }
+
     View(SymbolGlyphView::class) {
       Name("LucentSymbolGlyphView")
       Prop("fontFamily") { view: SymbolGlyphView, value: String? -> view.fontFamily = value ?: "" }

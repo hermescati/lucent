@@ -1,7 +1,8 @@
+import { ScrollView } from 'expo-lucent';
 import { Stack } from 'expo-lucent/navigation';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { rowCount, rowSize, scrollParamsOf, scrollPropsOf } from '@/components/scrolling';
 import { usePalette } from '@/components/ui';

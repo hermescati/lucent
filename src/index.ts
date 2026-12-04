@@ -10,6 +10,7 @@ export * from './components/content-unavailable';
 export * from './components/list';
 export * from './components/text-input';
 export * from './components/alert';
+export * from './components/scroll-view';
 export { LucentProvider, useLucentFont, useLucentTheme } from './theme/LucentProvider';
 export type { LucentFont, LucentProviderProps, LucentTheme } from './theme/LucentProvider';
 export type { LucentTextStyle, LucentTypeface, LucentTypefaceFaces } from './theme/typography';
