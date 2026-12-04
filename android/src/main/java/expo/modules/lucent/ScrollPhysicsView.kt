@@ -47,6 +47,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   private var downX = 0f
   private var downY = 0f
   private var dragging = false
+  // Whether the drag has told JS it began: a touch that only catches a fling isn't a drag until it moves.
+  private var dragReported = false
   private var dragStartY = 0f
   private var dragStartPosition = 0f
   private var velocity: VelocityTracker? = null
@@ -138,7 +140,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
         // A touch during a fling or a spring stops it there, and the tap goes no further, as on iOS.
         if (motion != Motion.NONE) {
           stop()
-          startDrag(event)
+          startDrag(event, report = false)
           return true
         }
       }
@@ -159,13 +161,21 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     return false
   }
 
-  private fun startDrag(event: MotionEvent) {
+  private fun startDrag(event: MotionEvent, report: Boolean = true) {
     val view = scrollView ?: return
     dragging = true
+    dragReported = false
     dragStartY = event.y
     dragStartPosition = unstretchedFor(position)
     parent?.requestDisallowInterceptTouchEvent(true)
     NativeGestureUtil.notifyNativeGestureStarted(view, event)
+    if (report) reportDrag()
+  }
+
+  private fun reportDrag() {
+    val view = scrollView ?: return
+    if (dragReported) return
+    dragReported = true
     ReactScrollViewHelper.emitScrollBeginDragEvent(view)
   }
 
@@ -175,6 +185,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     velocity?.addMovement(event)
     when (event.actionMasked) {
       MotionEvent.ACTION_MOVE -> {
+        if (event.y != dragStartY) reportDrag()
         apply(positionFor(dragStartPosition - (event.y - dragStartY)))
       }
       MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -186,8 +197,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
         tracker?.recycle()
         velocity = null
         NativeGestureUtil.notifyNativeGestureEnded(view, event)
-        ReactScrollViewHelper.emitScrollEndDragEvent(view, 0f, v)
-        release(v)
+        if (dragReported) ReactScrollViewHelper.emitScrollEndDragEvent(view, 0f, v)
+        release(if (dragReported) v else 0f)
       }
     }
     return true

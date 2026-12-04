@@ -2,7 +2,7 @@ import { ScrollView } from 'expo-lucent';
 import { Stack } from 'expo-lucent/navigation';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { rowCount, rowSize, scrollParamsOf, scrollPropsOf } from '@/components/scrolling';
 import { usePalette } from '@/components/ui';
@@ -10,6 +10,10 @@ import { usePalette } from '@/components/ui';
 /**
  * The scroll view the settings make, over rows of a fixed size, each numbered and ruled every 10 points, so a recording
  * reads as offsets. Pages are a screen each. No large title: the bar stays still while the content is measured.
+ *
+ * A readout in the corner shows the offset `onScroll` reports, the last drag or momentum event and the last row tapped,
+ * to check the events arrive and that a drag or a touch stopping a fling doesn't tap. It sits clear of the middle, which
+ * recordings track.
  */
 export default function ScrollViewScreen() {
   const link = useLocalSearchParams<Record<string, string>>();
@@ -22,6 +26,10 @@ export default function ScrollViewScreen() {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const page = horizontal ? size.width : size.height;
   const extent = pages ? page : rowSize;
+  const [offset, setOffset] = useState(0);
+  const [event, setEvent] = useState('—');
+  const [tapped, setTapped] = useState('—');
+  const axis = horizontal ? 'x' : 'y';
   return (
     <>
       <Stack.Screen options={{ title: 'Scroll View', headerLargeTitle: false }} />
@@ -30,6 +38,12 @@ export default function ScrollViewScreen() {
         {...scrollPropsOf(params)}
         contentInsetAdjustmentBehavior="automatic"
         onLayout={(event) => setSize(event.nativeEvent.layout)}
+        scrollEventThrottle={16}
+        onScroll={(event) => setOffset(event.nativeEvent.contentOffset[axis])}
+        onScrollBeginDrag={() => setEvent('drag began')}
+        onScrollEndDrag={() => setEvent('drag ended')}
+        onMomentumScrollBegin={() => setEvent('momentum began')}
+        onMomentumScrollEnd={() => setEvent('momentum ended')}
         style={{ backgroundColor: palette.background }}>
         {params.keyboardDismiss !== 'none' ? (
           <TextInput
@@ -39,8 +53,9 @@ export default function ScrollViewScreen() {
           />
         ) : null}
         {Array.from({ length: count }, (_, index) => (
-          <View
+          <Pressable
             key={index}
+            onPress={() => setTapped(`row ${index}`)}
             style={[
               horizontal ? styles.column : styles.row,
               pages && (horizontal ? { width: page } : { height: page }),
@@ -58,9 +73,14 @@ export default function ScrollViewScreen() {
               />
             ))}
             <Text style={[styles.label, { color: palette.text }]}>{index}</Text>
-          </View>
+          </Pressable>
         ))}
       </ScrollView>
+      <View pointerEvents="none" style={[styles.readout, { backgroundColor: palette.surface }]}>
+        <Text style={[styles.readoutText, { color: palette.text }]}>
+          {`${axis} ${offset.toFixed(1)}\n${event}\ntapped ${tapped}`}
+        </Text>
+      </View>
     </>
   );
 }
@@ -72,4 +92,6 @@ const styles = StyleSheet.create({
   tickY: { position: 'absolute', left: 0, width: 12, height: 1 },
   tickX: { position: 'absolute', top: 0, width: 1, height: 12 },
   label: { fontSize: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  readout: { position: 'absolute', top: 124, right: 8, padding: 6, borderRadius: 8, opacity: 0.9 },
+  readoutText: { fontSize: 11, lineHeight: 14, fontVariant: ['tabular-nums'] },
 });
