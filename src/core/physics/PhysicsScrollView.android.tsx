@@ -1,9 +1,11 @@
 import { requireNativeView } from 'expo';
-import { useContext, type ComponentProps } from 'react';
-import { ScrollView as NativeScrollView, StyleSheet, type ViewProps } from 'react-native';
+import { useCallback, useContext, useEffect, type ComponentProps, type Ref } from 'react';
+import { ScrollView as NativeScrollView, StyleSheet, type ScrollViewInstance, type ViewProps } from 'react-native';
+import { useAnimatedRef } from 'react-native-reanimated';
 
 import { useLucentTheme } from '../../theme/LucentProvider';
 import { SheetScrollContext } from '../sheetScroll';
+import { SidewaysScrollContext } from '../sidewaysScroll';
 
 interface PhysicsProps extends ViewProps {
   decelerationRate?: number;
@@ -89,6 +91,19 @@ export const PhysicsScrollView = ({
   ...props
 }: ComponentProps<typeof NativeScrollView> & RefreshPhysics) => {
   const { scheme } = useLucentTheme();
+  // Horizontal, it tells the stack's swipe back where it is, which leaves its sideways drags to it.
+  const sideways = useAnimatedRef<ScrollViewInstance>();
+  const register = useContext(SidewaysScrollContext);
+  const sidewaysOn = horizontal === true && scrollEnabled !== false;
+  useEffect(() => (register && sidewaysOn ? register(sideways as never) : undefined), [register, sidewaysOn, sideways]);
+  const setRef = useCallback(
+    (node: ScrollViewInstance | null) => {
+      sideways(node);
+      if (typeof ref === 'function') ref(node);
+      else if (ref) (ref as { current: ScrollViewInstance | null }).current = node;
+    },
+    [sideways, ref],
+  );
   const rate = typeof decelerationRate === 'number' ? decelerationRate : rates[decelerationRate ?? 'normal'];
   // In a sheet, React Native's own scrolling, as before: the sheet's drag decides, frame by frame on the UI thread,
   // whether the sheet or the content takes the finger, and holds the content at its top by scrolling it back, which
@@ -151,7 +166,7 @@ export const PhysicsScrollView = ({
       indicatorInsetRight={scrollIndicatorInsets?.right ?? 0}>
       {/* Its own drag, fling and scroll bar off: this view moves it and draws iOS's indicator. */}
       <NativeScrollView
-        ref={ref}
+        ref={setRef as Ref<ScrollViewInstance>}
         {...props}
         // React Native closes the keyboard at a drag's start for on-drag only; interactive does the same here until
         // the keyboard can follow the finger (docs/later.md, Scrolling).
