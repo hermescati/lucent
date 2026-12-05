@@ -205,6 +205,12 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   private var springEdge = 0f
   private var springOmega = SPRING_OMEGA
   private var springDamping = 1f
+  // When a release's motion starts: the finger's lift, so its first frame already moves on from there (frames are timed
+  // by their vsync, which comes before the code that handles the lift). Zero outside a release: from now.
+  private var releaseAt = 0L
+
+  private fun motionClock(): Long = if (releaseAt != 0L) releaseAt else System.nanoTime()
+
   // Whether JS was told momentum began: a fling, or a release past an edge (UIKit decelerates back from one), but not a
   // refresh's rest coming or going.
   private var momentumReported = false
@@ -260,6 +266,9 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   private val indicatorRect = RectF()
   private var indicatorSeenAt = Float.NaN
   private var indicatorMovedAt = 0L
+  // The hold that the pending redraw ends, by its start.
+  private var indicatorFadeAt = -1L
+  private val indicatorFade = Runnable { invalidate() }
 
   override fun dispatchDraw(canvas: Canvas) {
     super.dispatchDraw(canvas)
@@ -284,8 +293,14 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     val still = now - indicatorMovedAt
     if (indicatorMovedAt == 0L || still >= INDICATOR_HOLD_MS + INDICATOR_FADE_MS) return
     val fade = if (still <= INDICATOR_HOLD_MS) 1f else 1f - (still - INDICATOR_HOLD_MS).toFloat() / INDICATOR_FADE_MS
-    if (still <= INDICATOR_HOLD_MS) postInvalidateDelayed(INDICATOR_HOLD_MS - still + 1)
-    else postInvalidateOnAnimation()
+    // Held: one redraw as the hold ends, moved on by each movement rather than queued again on every frame of it.
+    if (still <= INDICATOR_HOLD_MS) {
+      if (indicatorFadeAt != indicatorMovedAt) {
+        indicatorFadeAt = indicatorMovedAt
+        removeCallbacks(indicatorFade)
+        postDelayed(indicatorFade, INDICATOR_HOLD_MS - still + 1)
+      }
+    } else postInvalidateOnAnimation()
 
     // The track: between the bars, 3pt in from each end; along the bottom, above the bars, when horizontal.
     val start =
@@ -609,7 +624,11 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     velocity = null
     NativeGestureUtil.notifyNativeGestureEnded(view, event)
     if (dragReported) emit(end = true, v = v)
+    // From the lift (the same monotonic clock as the frames'), at most a frame back: a held cancel ends late.
+    val now = System.nanoTime()
+    releaseAt = if (up) (event.eventTime * 1_000_000L).coerceIn(now - FRAME_NS, now) else now
     release(if (dragReported) v else 0f)
+    releaseAt = 0L
   }
 
   // How fast the stretched content moves for each pixel of the finger's pull past the edge: the band's slope.
@@ -718,7 +737,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     motion = Motion.FLING
     motionFrom = position
     motionVelocity = v
-    motionStart = System.nanoTime()
+    motionStart = motionClock()
     reportMomentum(v)
     Choreographer.getInstance().postFrameCallback(frame)
   }
@@ -734,14 +753,20 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   // velocity it has (measured: a held pull released goes back as a plain exponential at ω, a flick crossing an edge
   // leaves it at its own speed), so a stretched release doesn't creep before it goes.
   private fun spring(edge: Float, v: Float, omega: Float = SPRING_OMEGA) {
+    Choreographer.getInstance().removeFrameCallback(frame)
+    springFrom(edge, v, omega, motionClock())
+    Choreographer.getInstance().postFrameCallback(frame)
+  }
+
+  // The bounce's state, from `start`, without scheduling a frame.
+  private fun springFrom(edge: Float, v: Float, omega: Float, start: Long) {
     motion = Motion.SPRING
     springEdge = edge
     springOmega = omega
     springDamping = 1f
     motionFrom = position - edge
     motionVelocity = v - omega / 1000f * motionFrom
-    motionStart = System.nanoTime()
-    Choreographer.getInstance().postFrameCallback(frame)
+    motionStart = start
   }
 
   // To `edge` on a spring of `omega` and `damping`, from the velocity it has: a page settling.
@@ -753,7 +778,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     springDamping = damping
     motionFrom = position - edge
     motionVelocity = v
-    motionStart = System.nanoTime()
+    motionStart = motionClock()
     Choreographer.getInstance().postFrameCallback(frame)
   }
 
@@ -766,7 +791,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     springDamping = 1f
     motionFrom = position - edge
     motionVelocity = 0f
-    motionStart = System.nanoTime()
+    motionStart = motionClock()
     Choreographer.getInstance().postFrameCallback(frame)
   }
 
@@ -792,9 +817,15 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
           val bottom = bottom()
           val top = top()
           if ((x < top || x > bottom) && canBounce()) {
-            // Crossed an edge: the spring takes it from the edge with the velocity it has there.
-            apply(x.coerceIn(top, bottom))
-            spring(if (x < top) top else bottom, v)
+            // Crossed an edge: the spring takes it from the edge, from the moment it got there, with the velocity it had
+            // there, and draws this frame already: x(t꜀) = edge where rate^t꜀ = 1 + k·(edge − x0)/v0.
+            val edge = if (x < top) top else bottom
+            val reach = 1f + k * (edge - motionFrom) / motionVelocity
+            val tc = if (reach > 0f) min(t, ln(reach) / k) else t
+            val crossedAt = motionStart + (tc * 1_000_000f).toLong()
+            position = edge
+            springFrom(edge, motionVelocity * rate.pow(tc), SPRING_OMEGA, crossedAt)
+            if (springStep(frameTimeNanos)) Choreographer.getInstance().postFrameCallback(frame)
             return@FrameCallback
           }
           if (!flingTarget.isNaN()) {
@@ -816,39 +847,44 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
             return@FrameCallback
           }
         }
-        Motion.SPRING -> {
-          val w = springOmega / 1000f
-          val x0 = motionFrom
-          val v0 = motionVelocity
-          val z = springDamping
-          val x: Float
-          val v: Float
-          if (z >= 1f) {
-            // Critically damped: x(t) = (x0 + (v0 + ω·x0)·t)·e^(−ωt).
-            val decay = exp(-w * t)
-            x = (x0 + (v0 + w * x0) * t) * decay
-            v = (v0 - w * (v0 + w * x0) * t) * decay
-          } else {
-            // Underdamped: x(t) = e^(−ζωt)·(x0·cos(ωd·t) + (v0 + ζω·x0)/ωd·sin(ωd·t)), ωd = ω·√(1 − ζ²).
-            val wd = w * sqrt(1f - z * z)
-            val decay = exp(-z * w * t)
-            val b = (v0 + z * w * x0) / wd
-            val c = cos(wd * t)
-            val sn = sin(wd * t)
-            x = decay * (x0 * c + b * sn)
-            v = decay * ((b * wd - z * w * x0) * c - (x0 * wd + z * w * b) * sn)
-          }
-          if (abs(x) < 0.5f && abs(v) * 1000f / density < STOP_PT_S) {
-            apply(springEdge)
-            stop()
-            return@FrameCallback
-          }
-          apply(springEdge + x)
-        }
+        Motion.SPRING -> if (!springStep(frameTimeNanos)) return@FrameCallback
         Motion.NONE -> return@FrameCallback
       }
       Choreographer.getInstance().postFrameCallback(frame)
     }
+
+  // The spring at this frame: drawn, and whether it goes on.
+  private fun springStep(frameTimeNanos: Long): Boolean {
+    val t = max(0f, (frameTimeNanos - motionStart) / 1_000_000f)
+    val w = springOmega / 1000f
+    val x0 = motionFrom
+    val v0 = motionVelocity
+    val z = springDamping
+    val x: Float
+    val v: Float
+    if (z >= 1f) {
+      // Critically damped: x(t) = (x0 + (v0 + ω·x0)·t)·e^(−ωt).
+      val decay = exp(-w * t)
+      x = (x0 + (v0 + w * x0) * t) * decay
+      v = (v0 - w * (v0 + w * x0) * t) * decay
+    } else {
+      // Underdamped: x(t) = e^(−ζωt)·(x0·cos(ωd·t) + (v0 + ζω·x0)/ωd·sin(ωd·t)), ωd = ω·√(1 − ζ²).
+      val wd = w * sqrt(1f - z * z)
+      val decay = exp(-z * w * t)
+      val b = (v0 + z * w * x0) / wd
+      val c = cos(wd * t)
+      val sn = sin(wd * t)
+      x = decay * (x0 * c + b * sn)
+      v = decay * ((b * wd - z * w * x0) * c - (x0 * wd + z * w * b) * sn)
+    }
+    if (abs(x) < 0.5f && abs(v) * 1000f / density < STOP_PT_S) {
+      apply(springEdge)
+      stop()
+      return false
+    }
+    apply(springEdge + x)
+    return true
+  }
 
   // React Native's own scroll view has its scrolling off (`scrollEnabled={false}`), which also tells TalkBack it doesn't
   // scroll: TalkBack then neither scrolls it a page (VoiceOver's three-finger swipe on iOS) nor scrolls on to the rows
@@ -968,6 +1004,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     motion = Motion.NONE
     heldCancel?.let(::removeCallbacks)
     heldCancel = null
+    removeCallbacks(indicatorFade)
+    indicatorFadeAt = -1L
   }
 
   companion object {
@@ -995,6 +1033,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     // How long a drag cancelled by gesture handler waits for its gesture to carry on: the next event can come several
     // frames late on a busy main thread.
     private const val HELD_CANCEL_MS = 150L
+    // A frame at 60Hz, in ns: how far back a release's motion may start.
+    internal const val FRAME_NS = 16_666_667L
     // A release slower than this doesn't fling; a fling stops when it drops under STOP (points per second).
     internal const val MIN_FLING_PT_S = 50f
     internal const val STOP_PT_S = 10f

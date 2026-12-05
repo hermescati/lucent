@@ -25,6 +25,7 @@ import expo.modules.lucent.ScrollPhysicsView.Companion.MIN_FLING_PT_S
 import expo.modules.lucent.ScrollPhysicsView.Companion.NORMAL_RATE
 import expo.modules.lucent.ScrollPhysicsView.Companion.SCROLL_TO_MS
 import expo.modules.lucent.ScrollPhysicsView.Companion.SLOP_PT
+import expo.modules.lucent.ScrollPhysicsView.Companion.FRAME_NS
 import expo.modules.lucent.ScrollPhysicsView.Companion.RELEASE_OMEGA
 import expo.modules.lucent.ScrollPhysicsView.Companion.SPRING_OMEGA
 import expo.modules.lucent.ScrollPhysicsView.Companion.STOP_PT_S
@@ -79,6 +80,11 @@ class EditorScroll private constructor(private val input: EditText) :
   private var motionStart = 0L
   private var springEdge = 0f
   private var springOmega = SPRING_OMEGA
+  // When a release's motion starts: the finger's lift (ScrollPhysicsView's). Zero outside a release: from now.
+  private var releaseAt = 0L
+
+  private fun motionClock(): Long = if (releaseAt != 0L) releaseAt else System.nanoTime()
+
   // An eased scroll to the cursor: where to.
   private var easeTo = 0f
 
@@ -91,6 +97,9 @@ class EditorScroll private constructor(private val input: EditText) :
   private val bar = RectF()
   private var seenAt = Float.NaN
   private var movedAt = 0L
+  // The hold that the pending redraw ends, by its start.
+  private var fadeAt = -1L
+  private val fadeRedraw = Runnable { input.invalidate() }
   var indicatorColor = 0x59000000
 
   // Text set as it mounts leaves Android scrolled to its end, where the selection is, once it's laid out; iOS shows an
@@ -327,7 +336,10 @@ class EditorScroll private constructor(private val input: EditText) :
         velocity = null
         if (dragging || caught) {
           NativeGestureUtil.notifyNativeGestureEnded(input, event)
+          val now = System.nanoTime()
+          releaseAt = (event.eventTime * 1_000_000L).coerceIn(now - FRAME_NS, now)
           release(if (dragging) v else 0f)
+          releaseAt = 0L
           dragging = false
           caught = false
           return true
@@ -379,20 +391,43 @@ class EditorScroll private constructor(private val input: EditText) :
     motion = Motion.FLING
     motionFrom = position
     motionVelocity = v
-    motionStart = System.nanoTime()
+    motionStart = motionClock()
     Choreographer.getInstance().postFrameCallback(frame)
   }
 
   // Critically damped back to `edge`, from the velocity it has, at `omega` (ScrollPhysicsView's bounce and release).
   private fun spring(edge: Float, v: Float, omega: Float = SPRING_OMEGA) {
     Choreographer.getInstance().removeFrameCallback(frame)
+    springFrom(edge, v, omega, motionClock())
+    Choreographer.getInstance().postFrameCallback(frame)
+  }
+
+  // The bounce's state, from `start`, without scheduling a frame.
+  private fun springFrom(edge: Float, v: Float, omega: Float, start: Long) {
     motion = Motion.SPRING
     springEdge = edge
     springOmega = omega
     motionFrom = position - edge
     motionVelocity = v - omega / 1000f * motionFrom
-    motionStart = System.nanoTime()
-    Choreographer.getInstance().postFrameCallback(frame)
+    motionStart = start
+  }
+
+  // The spring at this frame: drawn, and whether it goes on.
+  private fun springStep(frameTimeNanos: Long): Boolean {
+    val t = max(0f, (frameTimeNanos - motionStart) / 1_000_000f)
+    val w = springOmega / 1000f
+    val x0 = motionFrom
+    val v0 = motionVelocity
+    val decay = exp(-w * t)
+    val x = (x0 + (v0 + w * x0) * t) * decay
+    val v = (v0 - w * (v0 + w * x0) * t) * decay
+    if (abs(x) < 0.5f && abs(v) * 1000f / density < STOP_PT_S) {
+      apply(springEdge)
+      stop()
+      return false
+    }
+    apply(springEdge + x)
+    return true
   }
 
   private fun stop() {
@@ -411,8 +446,13 @@ class EditorScroll private constructor(private val input: EditText) :
           val end = range()
           val top = top()
           if (x < top || x > end) {
-            apply(x.coerceIn(top, end))
-            spring(if (x < top) top else end, v)
+            // From the edge, from the moment it got there, drawing this frame already (ScrollPhysicsView's).
+            val edge = if (x < top) top else end
+            val reach = 1f + k * (edge - motionFrom) / motionVelocity
+            val tc = if (reach > 0f) min(t, ln(reach) / k) else t
+            position = edge
+            springFrom(edge, motionVelocity * NORMAL_RATE.pow(tc), SPRING_OMEGA, motionStart + (tc * 1_000_000f).toLong())
+            if (springStep(frameTimeNanos)) Choreographer.getInstance().postFrameCallback(frame)
             return@FrameCallback
           }
           apply(x)
@@ -421,20 +461,7 @@ class EditorScroll private constructor(private val input: EditText) :
             return@FrameCallback
           }
         }
-        Motion.SPRING -> {
-          val w = springOmega / 1000f
-          val x0 = motionFrom
-          val v0 = motionVelocity
-          val decay = exp(-w * t)
-          val x = (x0 + (v0 + w * x0) * t) * decay
-          val v = (v0 - w * (v0 + w * x0) * t) * decay
-          if (abs(x) < 0.5f && abs(v) * 1000f / density < STOP_PT_S) {
-            apply(springEdge)
-            stop()
-            return@FrameCallback
-          }
-          apply(springEdge + x)
-        }
+        Motion.SPRING -> if (!springStep(frameTimeNanos)) return@FrameCallback
         Motion.EASE -> {
           val f = min(1f, t / SCROLL_TO_MS)
           apply(motionFrom + (easeTo - motionFrom) * easing.getInterpolation(f))
@@ -463,7 +490,14 @@ class EditorScroll private constructor(private val input: EditText) :
     val still = now - movedAt
     if (movedAt == 0L || still >= INDICATOR_HOLD_MS + INDICATOR_FADE_MS) return
     val fade = if (still <= INDICATOR_HOLD_MS) 1f else 1f - (still - INDICATOR_HOLD_MS).toFloat() / INDICATOR_FADE_MS
-    if (still <= INDICATOR_HOLD_MS) input.postInvalidateDelayed(INDICATOR_HOLD_MS - still + 1) else input.postInvalidateOnAnimation()
+    // Held: one redraw as the hold ends, moved on by each movement rather than queued again on every frame of it.
+    if (still <= INDICATOR_HOLD_MS) {
+      if (fadeAt != movedAt) {
+        fadeAt = movedAt
+        input.removeCallbacks(fadeRedraw)
+        input.postDelayed(fadeRedraw, INDICATOR_HOLD_MS - still + 1)
+      }
+    } else input.postInvalidateOnAnimation()
 
     val inset = INDICATOR_INSET * density
     val start = inset
@@ -508,6 +542,7 @@ class EditorScroll private constructor(private val input: EditText) :
           input.setOnTouchListener(null)
           input.setScroller(null)
           input.overlay.remove(existing)
+          input.removeCallbacks(existing.fadeRedraw)
           existing.stop()
           editors.remove(input)
         }
