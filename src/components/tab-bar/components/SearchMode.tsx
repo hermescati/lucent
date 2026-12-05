@@ -328,7 +328,7 @@ export const SearchMode = ({
             <Animated.View style={[styles.layer, inputStyle]}>
               <TextInput
                 ref={input}
-                style={[styles.input, fieldFont, mirrored && styles.inputMirrored, { color: color.text }]}
+                style={[styles.input, styles.inputBox, fieldFont, mirrored && styles.inputMirrored, { color: color.text }]}
                 value={query}
                 onChangeText={setQuery}
                 placeholder={placeholder}
@@ -352,7 +352,7 @@ export const SearchMode = ({
                     style={[
                       styles.input,
                       fieldFont,
-                      mirrored && styles.inputMirrored,
+                      mirrored && styles.placeholderMirrored,
                       { color: color.placeholderActive },
                     ]}
                     numberOfLines={1}>
@@ -369,7 +369,7 @@ export const SearchMode = ({
                 style={[
                   styles.input,
                   fieldFont,
-                  mirrored && styles.inputMirrored,
+                  mirrored && styles.placeholderMirrored,
                   { color: query ? color.text : color.placeholder },
                 ]}
                 numberOfLines={1}>
@@ -440,6 +440,19 @@ const styles = StyleSheet.create({
   // From the reading side, whatever the text, as iOS's field aligns in a right-to-left language.
   inputMirrored: {
     textAlign: 'right',
+  },
+  // A text's copy of it, placed rather than aligned: React Native's Android text takes `textAlign: 'right'` in a
+  // right-to-left view as its paragraph's start, the left for a placeholder in English. Its own width, at the start of
+  // the right-to-left field, sits it at the right whatever its script.
+  placeholderMirrored: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+  },
+  // The text field the pill's height, its line centred in it: Android 15 gives a text field the line height its
+  // locale prefers at least (taller in Arabic), which React Native doesn't measure, and the line, taller than a field
+  // sized to the font, scrolled up and lost its tops.
+  inputBox: {
+    height: '100%',
   },
   layer: {
     ...StyleSheet.absoluteFill,
