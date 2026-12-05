@@ -137,7 +137,21 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     if (horizontal) content.translationX = -stretch else content.translationY = -stretch
   }
 
-  private fun along(event: MotionEvent): Float = if (horizontal) event.x else event.y
+  // Where the fingers are: their centre, as UIScrollView's pan follows, leaving out the one lifting on a pointer up, so
+  // a finger put down or lifted mid-drag doesn't move the content (a trackpad's scroll on the emulator is two fingers).
+  private fun centre(event: MotionEvent, horizontalAxis: Boolean): Float {
+    val lifting = if (event.actionMasked == MotionEvent.ACTION_POINTER_UP) event.actionIndex else -1
+    var sum = 0f
+    var count = 0
+    for (i in 0 until event.pointerCount) {
+      if (i == lifting) continue
+      sum += if (horizontalAxis) event.getX(i) else event.getY(i)
+      count++
+    }
+    return if (count == 0) (if (horizontalAxis) event.x else event.y) else sum / count
+  }
+
+  private fun along(event: MotionEvent): Float = centre(event, horizontal)
 
   // React Native's helpers take either of its scroll views, by type.
   private fun emit(begin: Boolean = false, end: Boolean = false, momentum: Boolean = false, v: Float = 0f) {
@@ -433,8 +447,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
         // caught a fling, a spring or a scroll holds the content until it lifts, as on iOS.
         if (dragging && event.downTime == gestureDown) return true
         gestureDown = event.downTime
-        downX = event.x
-        downY = event.y
+        downX = centre(event, true)
+        downY = centre(event, false)
         dragging = false
         claimed = false
         velocity?.recycle()
@@ -457,8 +471,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
       }
       MotionEvent.ACTION_MOVE -> {
         track(event)
-        val dy = event.y - downY
-        val dx = event.x - downX
+        val dy = centre(event, false) - downY
+        val dx = centre(event, true) - downX
         val moved = if (horizontal) dx else dy
         val across = if (horizontal) dy else dx
         if (horizontal && !claimed && abs(dx) > CLAIM_PT * density && abs(dx) > abs(dy)) {
@@ -468,6 +482,14 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
         if (abs(moved) > slop && abs(moved) > abs(across)) {
           startDrag(event)
           return true
+        }
+      }
+      // A finger put down or lifted before the drag: the centre moves, which isn't a drag.
+      MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {
+        track(event)
+        if (!dragging) {
+          downX = centre(event, true)
+          downY = centre(event, false)
         }
       }
       MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -520,6 +542,11 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
       MotionEvent.ACTION_MOVE -> {
         if (along(event) != dragStart) reportDrag()
         apply(positionFor(dragStartPosition - (along(event) - dragStart)))
+      }
+      // A finger put down or lifted mid-drag: the drag goes on from where the content is, about the new centre.
+      MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {
+        dragStart = along(event)
+        dragStartPosition = unstretchedFor(position)
       }
       MotionEvent.ACTION_CANCEL -> {
         // Gesture handler cancels the touch as its native gesture around this view activates (a list's), then hands
@@ -574,7 +601,9 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     val tracker = velocity
     tracker?.computeCurrentVelocity(1)
     // Content velocity in px per ms: the finger going up (or left) moves the content forward.
-    val fingerV = if (horizontal) tracker?.xVelocity else tracker?.yVelocity
+    // The last finger's: the tracker's own default is the first finger, which may have lifted.
+    val id = event.getPointerId(event.actionIndex)
+    val fingerV = if (horizontal) tracker?.getXVelocity(id) else tracker?.getYVelocity(id)
     val v = if (up) -(fingerV ?: 0f) else 0f
     tracker?.recycle()
     velocity = null

@@ -240,14 +240,29 @@ class EditorScroll private constructor(private val input: EditText) :
     invalidateSelf()
   }
 
+  // The fingers' centre on screen, leaving out one lifting, as ScrollPhysicsView follows (UIScrollView's pan): a finger
+  // put down or lifted mid-drag doesn't move the text.
+  private fun centre(event: MotionEvent, x: Boolean): Float {
+    val lifting = if (event.actionMasked == MotionEvent.ACTION_POINTER_UP) event.actionIndex else -1
+    val shift = if (x) event.rawX - event.x else event.rawY - event.y
+    var sum = 0f
+    var count = 0
+    for (i in 0 until event.pointerCount) {
+      if (i == lifting) continue
+      sum += if (x) event.getX(i) else event.getY(i)
+      count++
+    }
+    return shift + if (count == 0) (if (x) event.x else event.y) else sum / count
+  }
+
   override fun onTouch(view: View, event: MotionEvent): Boolean {
     // Text that fits doesn't scroll: React Native lets the page have the touch.
     if (!scrolls() && motion == Motion.NONE && !dragging) return false
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         untouched = false
-        downX = event.rawX
-        downY = event.rawY
+        downX = centre(event, true)
+        downY = centre(event, false)
         dragging = false
         letGo = false
         caught = false
@@ -269,8 +284,8 @@ class EditorScroll private constructor(private val input: EditText) :
         velocity?.addMovement(event)
         if (letGo) return true
         if (!dragging) {
-          val dy = event.rawY - downY
-          val dx = event.rawX - downX
+          val dy = centre(event, false) - downY
+          val dx = centre(event, true) - downX
           if (abs(dy) > slop && abs(dy) > abs(dx)) {
             // The finger going up moves the text forward.
             val forward = dy < 0f
@@ -288,13 +303,24 @@ class EditorScroll private constructor(private val input: EditText) :
           // Under the slop, Android's own drag mustn't start either.
           return true
         }
-        apply(positionFor(dragStartPosition - (event.rawY - dragStart)))
+        apply(positionFor(dragStartPosition - (centre(event, false) - dragStart)))
         return true
+      }
+      MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {
+        velocity?.addMovement(event)
+        if (dragging) {
+          dragStart = centre(event, false)
+          dragStartPosition = unstretchedFor(position)
+        } else {
+          downX = centre(event, true)
+          downY = centre(event, false)
+        }
+        return dragging || caught
       }
       MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
         val tracker = velocity
         tracker?.computeCurrentVelocity(1)
-        val v = if (event.actionMasked == MotionEvent.ACTION_UP) -(tracker?.yVelocity ?: 0f) else 0f
+        val v = if (event.actionMasked == MotionEvent.ACTION_UP) -(tracker?.getYVelocity(event.getPointerId(event.actionIndex)) ?: 0f) else 0f
         tracker?.recycle()
         velocity = null
         if (dragging || caught) {
@@ -326,7 +352,7 @@ class EditorScroll private constructor(private val input: EditText) :
 
   private fun startDrag(event: MotionEvent) {
     dragging = true
-    dragStart = event.rawY
+    dragStart = centre(event, false)
     dragStartPosition = unstretchedFor(position)
     input.parent?.requestDisallowInterceptTouchEvent(true)
     // What TextView had of the touch (a long press waiting) goes, and JS's (TextInput focuses itself on a press).
