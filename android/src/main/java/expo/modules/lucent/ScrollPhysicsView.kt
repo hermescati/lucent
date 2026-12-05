@@ -429,6 +429,9 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     if (!scrollEnabled) return false
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
+        // The same touch again: gesture handler's native gesture around this view (a list's) asks it too. A touch that
+        // caught a fling, a spring or a scroll holds the content until it lifts, as on iOS.
+        if (dragging && event.downTime == gestureDown) return true
         gestureDown = event.downTime
         downX = event.x
         downY = event.y
@@ -436,6 +439,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
         claimed = false
         velocity?.recycle()
         velocity = VelocityTracker.obtain().apply { addMovement(event) }
+        tracked = event.eventTime
         position = offset() + shownStretch()
         // A touch during a fling, a spring or an animated scrollTo stops it there, and the tap goes no further, as on iOS.
         val animator = scrollAnimator()
@@ -452,7 +456,7 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
         }
       }
       MotionEvent.ACTION_MOVE -> {
-        velocity?.addMovement(event)
+        track(event)
         val dy = event.y - downY
         val dx = event.x - downX
         val moved = if (horizontal) dx else dy
@@ -508,8 +512,9 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
       // The touch came to this view itself: it becomes a drag here, or stays a touch on nothing.
       if (!watch(event)) return scrollEnabled
       if (event.actionMasked != MotionEvent.ACTION_MOVE) return true
-    } else {
-      velocity?.addMovement(event)
+    } else if (event.actionMasked != MotionEvent.ACTION_CANCEL) {
+      // Not a cancel: the tracker forgets the gesture on one, and gesture handler's comes mid-drag.
+      track(event)
     }
     when (event.actionMasked) {
       MotionEvent.ACTION_MOVE -> {
@@ -518,9 +523,14 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
       }
       MotionEvent.ACTION_CANCEL -> {
         // Gesture handler cancels the touch as its native gesture around this view activates (a list's), then hands
-        // this view the rest of the same gesture itself: held for two frames, the drag goes on with its velocity if
-        // the gesture does, as React Native's ScrollView carries on.
-        if (heldCancel == null) {
+        // this view the rest of the same gesture itself: its cancel (made up, at 0,0 with a down time of its own) is
+        // held a while, and the drag goes on with its velocity if the gesture does, as React Native's ScrollView
+        // carries on. Android's own cancel (a parent took the touch) ends the drag.
+        val madeUp = event.downTime != gestureDown && event.x == 0f && event.y == 0f
+        if (!madeUp) {
+          flushCancel()
+          endDrag(event, up = false)
+        } else if (heldCancel == null) {
           val cancel = MotionEvent.obtain(event)
           val end = Runnable {
             heldCancel = null
@@ -534,6 +544,16 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
       MotionEvent.ACTION_UP -> endDrag(event, up = true)
     }
     return true
+  }
+
+  // Each event once: under gesture handler's native gesture (a list's) the same move comes from it and from Android's
+  // dispatch, and the tracker reads a repeat at the same time as no movement.
+  private var tracked = -1L
+
+  private fun track(event: MotionEvent) {
+    if (event.actionMasked == MotionEvent.ACTION_MOVE && event.eventTime <= tracked) return
+    tracked = event.eventTime
+    velocity?.addMovement(event)
   }
 
   // The touch that started the drag, by its down time, which every later event of the same gesture carries.
@@ -938,8 +958,9 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     private const val PAGE_DAMPING = 0.87f
     // An animated scrollTo's length, in ms (UIKit's setContentOffset(animated:), measured on 27.2 at 290 and 540pt).
     internal const val SCROLL_TO_MS = 291L
-    // How long a cancelled drag waits for its gesture to carry on: two frames.
-    private const val HELD_CANCEL_MS = 34L
+    // How long a drag cancelled by gesture handler waits for its gesture to carry on: the next event can come several
+    // frames late on a busy main thread.
+    private const val HELD_CANCEL_MS = 150L
     // A release slower than this doesn't fling; a fling stops when it drops under STOP (points per second).
     internal const val MIN_FLING_PT_S = 50f
     internal const val STOP_PT_S = 10f
