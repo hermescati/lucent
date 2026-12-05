@@ -461,7 +461,10 @@ function GHWrapper({ children, gestureDetectorBridge, goBackGesture, screensRefs
     // A drag that starts on a bar is its buttons', which hold the touch as the finger moves over them; the swipe
     // starts below the bar and above a bottom toolbar.
     hitSlop,
-    activeOffsetX: [-swipeMotion.activateAfter, swipeMotion.activateAfter],
+    // Only toward the way back, as iOS's: a drag the other way fails it at once and stays with what's under the finger
+    // (a horizontal scroll view's fast flick, whose first move can be past the threshold before the view claims it).
+    activeOffsetX: ahead * swipeMotion.activateAfter,
+    failOffsetX: -ahead * swipeMotion.activateAfter,
     failOffsetY: [-swipeMotion.verticalSlack, swipeMotion.verticalSlack],
     onActivate: (payload) => {
       const pointer = forwards(payload as unknown as PanEvent, screenWidth.get());
