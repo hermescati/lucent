@@ -47,8 +47,8 @@ import kotlin.math.sqrt
  * - a flick carries on, its remaining distance shrinking by `decelerationRate` (0.998) each millisecond;
  * - past an edge the content stretches as UIKit's rubber band, (1 − 1/(x·0.55/d + 1))·d for a pull of x in a view d
  *   long, drawn by moving the content rather than the scroll offset, which React Native keeps in range;
- * - a flick that reaches an edge, or a release past one, goes back on a critically damped spring of ω 10.5 rad/s,
- *   carrying the velocity it has.
+ * - a flick that reaches an edge goes back on a critically damped spring of ω 11.55 rad/s, carrying the velocity it
+ *   has; a stretch let go goes back slower, as a plain exponential at ω 9.47.
  *
  * - iOS's scroll indicator, drawn over the content: a 3pt capsule 3pt in, along a track inset by the bars, as long as the
  *   track times the view over the content (at least 36pt), shrinking by the stretch past an end (to 7pt), shown while the
@@ -626,8 +626,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     if (position < top || position > bottom) reportMomentum(v)
     when {
       // Past an edge the content moves slower than the finger, by the band's slope (1:1 within a refresh's lead).
-      position < top -> spring(top, v * if (top - position <= lead) 1f else bandSlope(top - position - lead))
-      position > bottom -> spring(bottom, v * bandSlope(position - bottom))
+      position < top -> spring(top, v * if (top - position <= lead) 1f else bandSlope(top - position - lead), RELEASE_OMEGA)
+      position > bottom -> spring(bottom, v * bandSlope(position - bottom), RELEASE_OMEGA)
       pagingEnabled && viewLength() > 0 -> page(v)
       snapToInterval > 0f || snapToOffsets.isNotEmpty() -> snap(v)
       abs(v) * 1000f / density > MIN_FLING_PT_S -> fling(v)
@@ -729,16 +729,17 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     emit(begin = true, momentum = true, v = v)
   }
 
-  // Back to `edge` from where the content is, moving at `v`. UIKit's spring starts toward the edge at ω times the
-  // stretch on top of the velocity it has (measured: a held pull released goes back as a plain exponential at ω, a flick
-  // crossing an edge leaves it at its own speed), so a stretched release doesn't creep before it goes.
-  private fun spring(edge: Float, v: Float) {
+  // Back to `edge` from where the content is, moving at `v`, at `omega`: SPRING_OMEGA for a flick's bounce,
+  // RELEASE_OMEGA for a stretch let go. UIKit's spring starts toward the edge at ω times the stretch on top of the
+  // velocity it has (measured: a held pull released goes back as a plain exponential at ω, a flick crossing an edge
+  // leaves it at its own speed), so a stretched release doesn't creep before it goes.
+  private fun spring(edge: Float, v: Float, omega: Float = SPRING_OMEGA) {
     motion = Motion.SPRING
     springEdge = edge
-    springOmega = SPRING_OMEGA
+    springOmega = omega
     springDamping = 1f
     motionFrom = position - edge
-    motionVelocity = v - SPRING_OMEGA / 1000f * motionFrom
+    motionVelocity = v - omega / 1000f * motionFrom
     motionStart = System.nanoTime()
     Choreographer.getInstance().postFrameCallback(frame)
   }
@@ -978,8 +979,12 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     private const val CLAIM_PT = 4f
     // UIKit's rubber band constant.
     internal const val BAND = 0.55f
-    // The bounce: a critically damped spring, ω in rad/s (measured 10.5).
-    internal const val SPRING_OMEGA = 10.5f
+    // The bounce: a critically damped spring, ω in rad/s (iOS 27.2: ω 11.48 ± 0.1, ζ 1.00–1.04 over five flicks
+    // into the top, fit with a free crossing time; this value measures 11.48 on a release build).
+    internal const val SPRING_OMEGA = 11.55f
+    // A stretch let go: back as a plain exponential, slower than the bounce (iOS 27.2: ω 9.36 ± 0.1 over ten releases
+    // from 71 to 226pt deep; this value measures 9.37 on a release build).
+    internal const val RELEASE_OMEGA = 9.47f
     // A refresh's rest coming and going: the list's measured spring, 420ms with no bounce (ω = 2π / 0.42).
     private const val REFRESH_OMEGA = 14.96f
     // A page settling: a spring just under critical damping, ω in rad/s (iOS 27.2: ω 15.1–16.5, ζ 0.84–0.88).

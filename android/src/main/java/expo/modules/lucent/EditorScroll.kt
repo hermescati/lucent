@@ -25,6 +25,7 @@ import expo.modules.lucent.ScrollPhysicsView.Companion.MIN_FLING_PT_S
 import expo.modules.lucent.ScrollPhysicsView.Companion.NORMAL_RATE
 import expo.modules.lucent.ScrollPhysicsView.Companion.SCROLL_TO_MS
 import expo.modules.lucent.ScrollPhysicsView.Companion.SLOP_PT
+import expo.modules.lucent.ScrollPhysicsView.Companion.RELEASE_OMEGA
 import expo.modules.lucent.ScrollPhysicsView.Companion.SPRING_OMEGA
 import expo.modules.lucent.ScrollPhysicsView.Companion.STOP_PT_S
 import java.util.WeakHashMap
@@ -77,6 +78,7 @@ class EditorScroll private constructor(private val input: EditText) :
   private var motionVelocity = 0f // px per ms
   private var motionStart = 0L
   private var springEdge = 0f
+  private var springOmega = SPRING_OMEGA
   // An eased scroll to the cursor: where to.
   private var easeTo = 0f
 
@@ -366,8 +368,8 @@ class EditorScroll private constructor(private val input: EditText) :
     val end = range()
     val top = top()
     when {
-      position < top -> spring(top, v * bandSlope(top - position))
-      position > end -> spring(end, v * bandSlope(position - end))
+      position < top -> spring(top, v * bandSlope(top - position), RELEASE_OMEGA)
+      position > end -> spring(end, v * bandSlope(position - end), RELEASE_OMEGA)
       abs(v) * 1000f / density > MIN_FLING_PT_S -> fling(v)
       else -> motion = Motion.NONE
     }
@@ -381,13 +383,14 @@ class EditorScroll private constructor(private val input: EditText) :
     Choreographer.getInstance().postFrameCallback(frame)
   }
 
-  // Critically damped back to `edge`, from the velocity it has (ScrollPhysicsView's bounce).
-  private fun spring(edge: Float, v: Float) {
+  // Critically damped back to `edge`, from the velocity it has, at `omega` (ScrollPhysicsView's bounce and release).
+  private fun spring(edge: Float, v: Float, omega: Float = SPRING_OMEGA) {
     Choreographer.getInstance().removeFrameCallback(frame)
     motion = Motion.SPRING
     springEdge = edge
+    springOmega = omega
     motionFrom = position - edge
-    motionVelocity = v - SPRING_OMEGA / 1000f * motionFrom
+    motionVelocity = v - omega / 1000f * motionFrom
     motionStart = System.nanoTime()
     Choreographer.getInstance().postFrameCallback(frame)
   }
@@ -419,7 +422,7 @@ class EditorScroll private constructor(private val input: EditText) :
           }
         }
         Motion.SPRING -> {
-          val w = SPRING_OMEGA / 1000f
+          val w = springOmega / 1000f
           val x0 = motionFrom
           val v0 = motionVelocity
           val decay = exp(-w * t)
