@@ -586,7 +586,8 @@ class TextCaret private constructor(val input: EditText) :
         swiping = Math.hypot((event.rawX - downX).toDouble(), (event.rawY - downY).toDouble()) > slop
       }
       if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) downOn = null
-      if (swiping && action == MotionEvent.ACTION_UP) {
+      // An editor scrolling with its own drag (EditorScroll) takes the lift itself, keeping it from the text.
+      if (swiping && action == MotionEvent.ACTION_UP && on != null && !EditorScroll.holds(on.input)) {
         swiping = false
         val cancel = MotionEvent.obtain(event).apply { this.action = MotionEvent.ACTION_CANCEL }
         val handled = base.dispatchTouchEvent(cancel)
@@ -690,6 +691,7 @@ class TextCaret private constructor(val input: EditText) :
       shiftY: Float,
       lineHeight: Float,
       grows: Boolean,
+      scrollInset: Float = 0f,
     ) {
       val caret = carets.getOrPut(input) { TextCaret(input) }
       caret.enabled = enabled
@@ -712,6 +714,9 @@ class TextCaret private constructor(val input: EditText) :
       }
       caret.watchMenu()
       scrollIndicator(input, grows)
+      // A multiline field that scrolls (a TextEditor) scrolls with iOS's physics and draws iOS's indicator.
+      val multiline = (input.inputType and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+      EditorScroll.set(input, multiline && !grows, scrollInset)
       input.invalidate()
     }
   }

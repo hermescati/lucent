@@ -50,7 +50,7 @@ class LucentModule : Module() {
 
     // iOS's text cursor and selection handles, drawn in a text field itself (TextCaret); `shiftY`, how far the field's
     // drawn off its line, and `lineHeight` in dp; `grows`, a multiline field that grows with its text and never scrolls.
-    Function("setTextCaret") { tag: Int, color: Double, handleColor: Double, enabled: Boolean, shiftY: Double, lineHeight: Double, grows: Boolean ->
+    Function("setTextCaret") { tag: Int, color: Double, handleColor: Double, enabled: Boolean, shiftY: Double, lineHeight: Double, grows: Boolean, scrollInset: Double ->
       val context = appContext.reactContext as? ReactContext ?: return@Function
       android.os.Handler(android.os.Looper.getMainLooper()).post {
         val view = try {
@@ -60,7 +60,7 @@ class LucentModule : Module() {
         }
         val input = view as? EditText ?: return@post
         val density = input.resources.displayMetrics.density
-        TextCaret.set(input, color.toLong().toInt(), handleColor.toLong().toInt(), enabled, (shiftY * density).toFloat(), (lineHeight * density).toFloat(), grows)
+        TextCaret.set(input, color.toLong().toInt(), handleColor.toLong().toInt(), enabled, (shiftY * density).toFloat(), (lineHeight * density).toFloat(), grows, (scrollInset * density).toFloat())
       }
     }
 
@@ -122,6 +122,40 @@ class LucentModule : Module() {
 
     View(SidewaysTouchView::class) {
       Name("LucentSidewaysTouchView")
+    }
+
+    View(ScrollPhysicsView::class) {
+      Name("LucentScrollPhysicsView")
+      Prop("decelerationRate") { view: ScrollPhysicsView, value: Float? ->
+        view.decelerationRate = value ?: ScrollPhysicsView.NORMAL_RATE
+      }
+      Prop("bounces") { view: ScrollPhysicsView, value: Boolean? -> view.bounces = value ?: true }
+      Prop("alwaysBounce") { view: ScrollPhysicsView, value: Boolean? -> view.alwaysBounce = value ?: true }
+      Prop("scrollEnabled") { view: ScrollPhysicsView, value: Boolean? -> view.scrollEnabled = value ?: true }
+      Prop("showsIndicator") { view: ScrollPhysicsView, value: Boolean? -> view.showsIndicator = value ?: true }
+      Prop("indicatorColor") { view: ScrollPhysicsView, value: Color? ->
+        view.indicatorColor = value?.toArgb() ?: 0x80FFFFFF.toInt()
+      }
+      Prop("indicatorInsetTop") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetTop = value ?: 0f }
+      Prop("indicatorInsetBottom") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetBottom = value ?: 0f }
+      Prop("indicatorInsetLeft") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetLeft = value ?: 0f }
+      Prop("indicatorInsetRight") { view: ScrollPhysicsView, value: Float? -> view.indicatorInsetRight = value ?: 0f }
+      Prop("pagingEnabled") { view: ScrollPhysicsView, value: Boolean? -> view.pagingEnabled = value ?: false }
+      Prop("snapToInterval") { view: ScrollPhysicsView, value: Float? -> view.snapToInterval = value ?: 0f }
+      Prop("snapToOffsets") { view: ScrollPhysicsView, value: List<Float>? -> view.snapToOffsets = value ?: emptyList() }
+      Prop("disableIntervalMomentum") { view: ScrollPhysicsView, value: Boolean? ->
+        view.disableIntervalMomentum = value ?: false
+      }
+      Prop("snapToAlignment") { view: ScrollPhysicsView, value: String? -> view.snapToAlignment = value ?: "start" }
+      Prop("snapToStart") { view: ScrollPhysicsView, value: Boolean? -> view.snapToStart = value ?: true }
+      Prop("snapToEnd") { view: ScrollPhysicsView, value: Boolean? -> view.snapToEnd = value ?: true }
+      Prop("contentInsetTop") { view: ScrollPhysicsView, value: Float? -> view.contentInsetTop = value ?: 0f }
+      Prop("contentInsetBottom") { view: ScrollPhysicsView, value: Float? -> view.contentInsetBottom = value ?: 0f }
+      Prop("contentInsetLeft") { view: ScrollPhysicsView, value: Float? -> view.contentInsetLeft = value ?: 0f }
+      Prop("contentInsetRight") { view: ScrollPhysicsView, value: Float? -> view.contentInsetRight = value ?: 0f }
+      Prop("refreshLead") { view: ScrollPhysicsView, value: Float? -> view.refreshLead = value ?: 0f }
+      Prop("refreshRest") { view: ScrollPhysicsView, value: Float? -> view.refreshRest = value ?: 0f }
+      Prop("refreshing") { view: ScrollPhysicsView, value: Boolean? -> view.refreshing = value ?: false }
     }
 
     View(SymbolGlyphView::class) {

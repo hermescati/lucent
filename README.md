@@ -43,13 +43,14 @@ From `expo-lucent/navigation`.
 
 From `expo-lucent`.
 
-| Component                                                          | Exports                                                                                               | Copies                 | On Android                                                        |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------- |
-| [Glass](docs/components/glass.md)                                  | `GlassView`, `GlassContainer`, `GlassBackdrop`, `isLiquidGlassAvailable`, `isGlassEffectAPIAvailable` | `expo-glass-effect`    | The refraction shader that bends, blurs and lights what's behind  |
-| [Alert](docs/components/alert.md)                                  | `Alert`                                                                                               | React Native's `Alert` | A glass card over the app, with prompts and stacked buttons       |
-| [Lists](docs/components/lists.md)                                  | `List`, `ListItem`, `FieldGroup`                                                                      | `@expo/ui`             | Grouped and plain lists, swipe actions, reordering, the index bar |
-| [Text fields](docs/components/text-fields.md)                      | `TextInput`, `TextEditor`                                                                             | `@expo/ui`, SwiftUI    | iOS's fields, cursor, selection handles and glass loupe           |
-| [Content unavailable view](docs/components/content-unavailable.md) | `ContentUnavailableView`                                                                              | SwiftUI                | iOS's empty state: symbol, title, description and actions         |
+| Component                                                          | Exports                                                                                               | Copies                 | On Android                                                          |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------- |
+| [Glass](docs/components/glass.md)                                  | `GlassView`, `GlassContainer`, `GlassBackdrop`, `isLiquidGlassAvailable`, `isGlassEffectAPIAvailable` | `expo-glass-effect`    | The refraction shader that bends, blurs and lights what's behind    |
+| [Alert](docs/components/alert.md)                                  | `Alert`                                                                                               | React Native's `Alert` | A glass card over the app, with prompts and stacked buttons         |
+| [Lists](docs/components/lists.md)                                  | `List`, `ListItem`, `FieldGroup`                                                                      | `@expo/ui`             | Grouped and plain lists, swipe actions, reordering, the index bar   |
+| [Scrolling](docs/components/scrolling.md)                          | `ScrollView`, `FlatList`, `SectionList`                                                               | React Native           | iOS's drag, fling, rubber band, bounce, paging and scroll indicator |
+| [Text fields](docs/components/text-fields.md)                      | `TextInput`, `TextEditor`                                                                             | `@expo/ui`, SwiftUI    | iOS's fields, cursor, selection handles and glass loupe             |
+| [Content unavailable view](docs/components/content-unavailable.md) | `ContentUnavailableView`                                                                              | SwiftUI                | iOS's empty state: symbol, title, description and actions           |
 
 ### Controls
 

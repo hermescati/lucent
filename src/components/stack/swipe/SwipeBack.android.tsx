@@ -7,16 +7,33 @@
  * any pan at all. This is that detector, adapted from react-native-screens (MIT): the measure fixed, and the pan set
  * up as iOS 26's, which starts anywhere on the screen once a drag goes right and leaves vertical scrolls alone.
  */
-import { useContext, useEffect, useLayoutEffect, useMemo, type RefObject, type ReactNode } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type RefObject,
+  type ReactNode,
+} from 'react';
 import { findNodeHandle, I18nManager, StyleSheet, useWindowDimensions } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { measure, startScreenTransition, useEvent, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { GestureDetector, GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
+import {
+  measure,
+  startScreenTransition,
+  useEvent,
+  useSharedValue,
+  type AnimatedRef,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { GHContext } from 'react-native-screens/src/contexts';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 // The context react-native-screens' screen stack reads its gesture detector from. It isn't in the package's public
 // entry, but it is what `GestureDetectorProvider` fills, and the screen stack imports it from here too.
 
 import { AnimatedPredictiveBack, type BackStep } from '../../../core/back/PredictiveBack.android';
+import { SidewaysScrollContext } from '../../../core/sidewaysScroll';
 import { createLucentContext } from '../../../theme/context';
 import { swipeMotion } from '../tokens';
 
@@ -454,6 +471,14 @@ function GHWrapper({ children, gestureDetectorBridge, goBackGesture, screensRefs
   const barBottom = swipe?.bars.bottom ?? 0;
   // The same object while the bars stay put: a new one sets the gesture up again.
   const hitSlop = useMemo(() => ({ top: -barTop, bottom: -barBottom }), [barTop, barBottom]);
+  // The horizontal scroll views on its screens (SidewaysScrollContext): a touch that lands on one fails the swipe at
+  // once, and the drag is the scroll view's, as on iOS. Decided at the touch, because gesture handler sees each move
+  // before the views do: a fast flick's first move can be past the swipe's threshold before the scroll view claims it.
+  const [sideways, setSideways] = useState<AnimatedRef<never>[]>([]);
+  const registerSideways = useCallback((ref: AnimatedRef<never>) => {
+    setSideways((now) => [...now, ref]);
+    return () => setSideways((now) => now.filter((one) => one !== ref));
+  }, []);
   const pan = usePanGesture({
     // Only with a screen to go back to: otherwise it would take sideways drags from everything under it for nothing, a
     // stack around tabs from every screen in them, their bars' buttons too.
@@ -461,7 +486,27 @@ function GHWrapper({ children, gestureDetectorBridge, goBackGesture, screensRefs
     // A drag that starts on a bar is its buttons', which hold the touch as the finger moves over them; the swipe
     // starts below the bar and above a bottom toolbar.
     hitSlop,
-    activeOffsetX: [-swipeMotion.activateAfter, swipeMotion.activateAfter],
+    // Only toward the way back, as iOS's: a drag the other way fails it at once and stays with what's under the finger
+    // (a horizontal scroll view's fast flick, whose first move can be past the threshold before the view claims it).
+    activeOffsetX: ahead * swipeMotion.activateAfter,
+    failOffsetX: -ahead * swipeMotion.activateAfter,
+    onTouchesDown: (event) => {
+      const touch = event.allTouches[0];
+      if (!touch) return;
+      for (const ref of sideways) {
+        const box = measure(ref);
+        if (
+          box &&
+          touch.absoluteX >= box.pageX &&
+          touch.absoluteX <= box.pageX + box.width &&
+          touch.absoluteY >= box.pageY &&
+          touch.absoluteY <= box.pageY + box.height
+        ) {
+          GestureStateManager.fail(event.handlerTag);
+          return;
+        }
+      }
+    },
     failOffsetY: [-swipeMotion.verticalSlack, swipeMotion.verticalSlack],
     onActivate: (payload) => {
       const pointer = forwards(payload as unknown as PanEvent, screenWidth.get());
@@ -509,7 +554,9 @@ function GHWrapper({ children, gestureDetectorBridge, goBackGesture, screensRefs
 
   return (
     <>
-      <GestureDetector gesture={pan}>{children}</GestureDetector>
+      <SidewaysScrollContext value={registerSideways}>
+        <GestureDetector gesture={pan}>{children}</GestureDetector>
+      </SidewaysScrollContext>
       <AnimatedPredictiveBack
         pointerEvents="none"
         style={styles.back}

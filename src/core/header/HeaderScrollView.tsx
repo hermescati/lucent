@@ -17,6 +17,7 @@ import {
   useSearchLift,
   useToolbarInset,
 } from './scroll';
+import { AnimatedScrollView } from '../physics/AnimatedScrollView';
 import { SheetScrollContext } from '../sheetScroll';
 
 export type HeaderScrollViewProps = Omit<ScrollViewProps, 'onScroll'> & {
@@ -25,6 +26,8 @@ export type HeaderScrollViewProps = Omit<ScrollViewProps, 'onScroll'> & {
   scrollRef?: AnimatedRef<Animated.ScrollView>;
   /** Another bar's reach over its bottom, as a tab bar's; it clears whichever of that and a bottom toolbar is taller. */
   bottomInset?: number;
+  /** Whether the content clears the bars over it, as UIKit's `contentInsetAdjustmentBehavior` other than `never`. */
+  clearsBars?: boolean;
 };
 
 const scrollEventThrottle = 16;
@@ -41,13 +44,16 @@ export const HeaderScrollView = ({
   contentContainerStyle,
   scrollRef: givenRef,
   bottomInset = 0,
+  clearsBars = true,
   ...props
 }: HeaderScrollViewProps) => {
   const ownRef = useAnimatedRef<Animated.ScrollView>();
   const scrollRef = givenRef ?? ownRef;
-  const inset = Math.max(bottomInset, useToolbarInset());
+  const toolbarInset = useToolbarInset();
+  const inset = clearsBars ? Math.max(bottomInset, toolbarInset) : 0;
   const headerScroll = useHeaderScroll(scrollRef);
-  const headerInset = useHeaderInset();
+  const barInset = useHeaderInset();
+  const headerInset = clearsBars ? barInset : 0;
   // Past a search field that iOS starts hidden under the title.
   const start = useHeaderStart();
   // Focused, a search in the navigation bar rises into the bar's row and the content follows it up.
@@ -83,20 +89,25 @@ export const HeaderScrollView = ({
   const content = StyleSheet.flatten(contentContainerStyle) ?? {};
   const basePadding = content.paddingBottom ?? content.paddingVertical ?? content.padding ?? 0;
   const baseTop = content.paddingTop ?? content.paddingVertical ?? content.padding ?? 0;
+  // A horizontal scroll view's content clears the navigation bar but runs under the bars below, as UIKit adjusts only its
+  // top; its scroll indicator still clears them (measured on iOS 27.2).
+  const contentBottom = props.horizontal ? 0 : inset;
   const padded = [
     contentContainerStyle,
-    (inset > 0 || room > 0) && typeof basePadding === 'number' ? { paddingBottom: basePadding + inset + room } : null,
+    (contentBottom > 0 || room > 0) && typeof basePadding === 'number'
+      ? { paddingBottom: basePadding + contentBottom + room }
+      : null,
     headerInset > 0 && typeof baseTop === 'number' ? { paddingTop: baseTop + headerInset } : null,
   ];
 
   return (
-    <Animated.ScrollView
+    <AnimatedScrollView
       ref={scrollRef}
       contentInsetAdjustmentBehavior="automatic"
       scrollEventThrottle={scrollEventThrottle}
       contentOffset={start > 0 ? { x: 0, y: start } : undefined}
-      // No scroll bar on Android; an app can still ask for one.
-      showsVerticalScrollIndicator={Platform.OS !== 'android'}
+      // Android's scroll indicator (PhysicsScrollView) runs between the bars, as iOS insets its own.
+      {...(Platform.OS === 'android' ? { indicatorBarInsets: { top: headerInset, bottom: inset } } : null)}
       {...props}
       style={[props.style, liftStyle]}
       onScroll={handler}

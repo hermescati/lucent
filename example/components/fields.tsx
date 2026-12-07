@@ -7,6 +7,13 @@ const pink = '#FF375F';
  * only the ones it takes (`fieldKinds`).
  */
 export const fieldSettings = {
+  text: {
+    label: 'Text',
+    values: [
+      { key: 'empty', label: 'Empty' },
+      { key: 'long', label: '60 numbered lines' },
+    ],
+  },
   placeholder: {
     label: 'placeholder',
     values: [
@@ -209,9 +216,12 @@ export const fieldKinds: Record<FieldKind, { name: string; summary: string; opti
   editor: {
     name: 'TextEditor',
     summary: 'A box of text that scrolls inside, for longer writing',
-    options: ['height', ...typing, 'editable', 'maxLength', 'autoFocus', ...look],
+    options: ['text', 'height', ...typing, 'editable', 'maxLength', 'autoFocus', ...look],
   },
 };
+
+/** Text long enough to scroll an editor, each line numbered, so a recording reads as offsets. */
+export const longText = Array.from({ length: 60 }, (_, index) => `Line ${index + 1}`).join('\n');
 
 export const fieldHref = (kind: FieldKind) => `/components/fields/${kind}` as Href;
 export const aloneHref = (kind: FieldKind, params: FieldParams) =>

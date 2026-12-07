@@ -1,6 +1,6 @@
 import { AndroidHaptics, performAndroidHapticsAsync } from 'expo-haptics';
 import { createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type ScrollViewProps } from 'react-native';
+import { StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { GestureDetector, useNativeGesture, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -38,14 +38,8 @@ import type { ListProps } from './types';
 import { useSteadyFrameCallback } from '../../core/frameCallback';
 import { AnimatedNativeGlassView } from '../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../core/glass/material';
-import {
-  useContentReach,
-  useHeaderInset,
-  useHeaderOffset,
-  useHeaderSnap,
-  useToolbarInset,
-} from '../../core/header/scroll';
-import { ListScrollViewContext } from '../../core/scroll';
+import { useContentReach, useHeaderInset, useHeaderSnap, useToolbarInset } from '../../core/header/scroll';
+import { ListScrollViewContext, PlainScrollView } from '../../core/scroll';
 import { SheetScrollContext } from '../../core/sheetScroll';
 import { SheetEntryContext } from '../../core/sheets';
 import { Spinner } from '../../core/spinner';
@@ -287,12 +281,14 @@ export const ListScroll = ({
   const pull = useSharedValue(0);
   const refreshingNow = useSharedValue(false);
   const drawn = useSharedValue(0);
-  const pulledFrom = useSharedValue(0);
   const fading = useSharedValue(0);
-  // The screen's large title, if it has one, comes down with the content, and the spinner takes its place.
-  const headerOffset = useHeaderOffset();
+  // Whether a finger is on the content: a refresh starts only while one pulls it.
+  const pulling = useSharedValue(false);
+  // The scroll view holds the content at the refresh's rest while this is on (ScrollPhysicsView's `refreshing`).
+  const [refreshing, setRefreshing] = useState(false);
+  // The screen's large title, if it has one, comes down with the content (the scroll view's negative offset), and the
+  // spinner takes its place.
   const overTitle = useHeaderSnap() > 0;
-  const [height, setHeight] = useState(0);
   // The spinner is there only while the content is pulled down or refreshing: turning, unseen, it would keep the UI
   // thread busy for nothing. It turns once a refresh starts.
   const [spinnerState, setSpinnerState] = useState<'none' | 'drawing' | 'spinning'>('none');
@@ -302,43 +298,54 @@ export const ListScroll = ({
       if (now !== before) scheduleOnRN(setSpinnerState, now);
     },
   );
-  useAnimatedReaction(
-    () => pull.get(),
-    (now, before) => {
-      if (headerOffset && scrollY.get() <= 1 && (now > 0 || (before ?? 0) > 0)) headerOffset.set(-now);
-    },
-  );
-  const { lead, band, spokes, size, rest, fade, spring } = list.refresh;
+  const { lead, spokes, size, rest, fade } = list.refresh;
   const full = spokes.pull[spokes.pull.length - 1];
 
   const finish = useCallback(() => {
-    // Done: the spinner shrinks and fades where it is, then the content goes back up.
+    // Done: the spinner shrinks and fades where it is, then the content goes back up (the scroll view's own spring).
     fading.set(
       withTiming(1, { duration: fade, easing: Easing.out(Easing.cubic) }, (finished) => {
         if (!finished) return;
         refreshingNow.set(false);
-        pull.set(withSpring(0, spring));
+        scheduleOnRN(setRefreshing, false);
       }),
     );
-  }, [fading, fade, refreshingNow, pull, spring]);
+  }, [fading, fade, refreshingNow]);
   const start = useCallback(() => {
     if (!onRefresh) return;
+    setRefreshing(true);
     performAndroidHapticsAsync(AndroidHaptics.Segment_Tick);
     onRefresh().finally(finish);
   }, [onRefresh, finish]);
 
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
+      const y = event.contentOffset.y;
       // While a dragged row scrolls the list, the offset it scrolled to stands: scroll events arrive a frame or more
       // behind, and would pull the row back and forth under the finger.
-      if (finger.get() < 0) scrollY.set(event.contentOffset.y);
+      if (finger.get() < 0) scrollY.set(Math.max(0, y));
+      if (!onRefresh) return;
+      // Pulled down past the top, the scroll view's offset goes below 0 (ScrollPhysicsView): the spinner draws its
+      // spokes from it, and the refresh starts as the last is drawn, finger still down.
+      const next = Math.max(0, -y);
+      pull.set(next);
+      if (refreshingNow.get()) return;
+      drawn.set(interpolate(next, spokes.pull, spokes.drawn, 'clamp'));
+      if (next >= full && pulling.get()) {
+        refreshingNow.set(true);
+        fading.set(0);
+        scheduleOnRN(start);
+      }
     },
     // Scrolling closes a row's open actions, as iOS's does.
     onBeginDrag: () => {
       openRow.set(-1);
       moving.set(true);
+      pulling.set(true);
     },
     onEndDrag: (event) => {
+      pulling.set(false);
+      if (!refreshingNow.get()) drawn.set(0);
       if (Math.abs(event.velocity?.y ?? 0) < 0.01) moving.set(false);
     },
     onMomentumBegin: () => {
@@ -351,47 +358,10 @@ export const ListScroll = ({
   // In a sheet, the list scrolls alongside the sheet's drag, which takes over at the list's top.
   const sheetScroll = useContext(SheetScrollContext);
   const native = useNativeGesture(sheetScroll ? { simultaneousWith: sheetScroll.pan } : {});
-  // Down from the top, the content follows the finger one to one for a way, then with iOS's rubber band, harder the
-  // further it goes. The refresh starts as the spinner's last spoke is drawn, finger still down.
-  const pan = usePanGesture({
-    enabled: Boolean(onRefresh),
-    activeOffsetY: 10,
-    failOffsetX: [-15, 15],
-    simultaneousWith: native,
-    // A drag that starts while a refresh runs picks the content up where it rests.
-    onActivate: () => {
-      pulledFrom.set(pull.get());
-    },
-    onUpdate: (event) => {
-      const x = pulledFrom.get() + event.translationY;
-      if (scrollY.get() > 1 || x <= 0) {
-        if (pull.get() !== 0 && !refreshingNow.get()) pull.set(0);
-        if (!refreshingNow.get()) drawn.set(0);
-        return;
-      }
-      const d = height || 800;
-      const next = x <= lead ? x : lead + (1 - 1 / (((x - lead) * band) / d + 1)) * d;
-      pull.set(next);
-      // Once it runs, the content still follows the finger, and the spinner turns.
-      if (refreshingNow.get()) return;
-      drawn.set(interpolate(next, spokes.pull, spokes.drawn, 'clamp'));
-      if (next >= full) {
-        refreshingNow.set(true);
-        fading.set(0);
-        scheduleOnRN(start);
-      }
-    },
-    onDeactivate: (event) => {
-      // Let go, the content settles: where a refresh runs, or back up, carrying the finger's speed (slowed by the band).
-      const velocity = event.velocityY * band;
-      pull.set(withSpring(refreshingNow.get() ? rest : 0, { ...spring, velocity }));
-      if (!refreshingNow.get()) drawn.set(0);
-    },
-  });
-  const contentStyle = useAnimatedStyle(() => ({ transform: [{ translateY: pull.get() }] }));
-  // In the large title's place as the title comes down, or with no large title, in the middle of the room the pull makes.
+  // In the large title's place as the title comes down, or with no large title, in the middle of the room the pull makes:
+  // above the content, which the pull moves down with the spinner in it.
   const spinnerStyle = useAnimatedStyle(() => {
-    const middle = overTitle ? -list.refresh.overTitle : pull.get() / 2;
+    const middle = (overTitle ? -list.refresh.overTitle : pull.get() / 2) - pull.get();
     const going = fading.get();
     return {
       opacity: 1 - going,
@@ -408,14 +378,14 @@ export const ListScroll = ({
       style: [styles.fill, { backgroundColor: background }, style],
       contentContainerStyle: styles.content,
       overScrollMode: 'never',
-      showsVerticalScrollIndicator: false,
       onScroll: onScroll as unknown as ScrollViewProps['onScroll'],
       scrollEventThrottle: 16,
-      onLayout: (event: LayoutChangeEvent) => setHeight(event.nativeEvent.layout.height),
       onContentSizeChange: (_: number, h: number) => contentHeight.set(h),
       scrollRef,
+      // The pull and the refresh's rest, which the scroll view holds the content at while it runs.
+      ...(onRefresh ? { refreshLead: lead, refreshRest: rest, refreshing } : null),
       // The plain scroll view takes the ref itself; the screen's own take it as `scrollRef`.
-      ...(Scroll === ScrollView ? { ref: scrollRef } : null),
+      ...(Scroll === PlainScrollView ? { ref: scrollRef } : null),
     },
     onRefresh ? (
       <View>
@@ -424,7 +394,7 @@ export const ListScroll = ({
             <Spinner size={size} drawn={drawn} spinning={spinnerState === 'spinning'} />
           ) : null}
         </Animated.View>
-        <Animated.View style={contentStyle}>{children}</Animated.View>
+        {children}
       </View>
     ) : (
       children
@@ -436,15 +406,7 @@ export const ListScroll = ({
         <ListScrollGestureContext value={native}>
           <ListIndexContext value={report}>
             <View style={styles.fill}>
-              {onRefresh ? (
-                <GestureDetector gesture={pan}>
-                  <View style={styles.fill}>
-                    <GestureDetector gesture={native}>{scroll}</GestureDetector>
-                  </View>
-                </GestureDetector>
-              ) : (
-                <GestureDetector gesture={native}>{scroll}</GestureDetector>
-              )}
+              <GestureDetector gesture={native}>{scroll}</GestureDetector>
               {indexBar}
             </View>
           </ListIndexContext>

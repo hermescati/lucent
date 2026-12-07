@@ -1,7 +1,7 @@
 <!-- lucent:component
 name: Text fields
 family: content
-order: 4
+order: 5
 copies: `@expo/ui`, SwiftUI
 android: iOS's fields, cursor, selection handles and glass loupe
 exports: TextInput, TextEditor

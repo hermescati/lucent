@@ -5,23 +5,43 @@ measured on iOS 27.2 (iPhone 18 Pro Max simulator) before it's built.
 
 ## Scrolling
 
-Android's scrolling feels dead next to iOS's, on pages and in text alike. One native engine with iOS's behaviour,
-used by Lucent's own `ScrollView` and `FlatList` (React Native's API, the physics native) and by the text fields'
-own scrolling:
+Built: iOS's scroll physics on Android ([docs/components/scrolling.md](components/scrolling.md)), shared by `List` and
+the text fields. Still to do:
 
-- the content follows the finger 1:1;
-- a flick keeps going and slows down on iOS's long curve;
-- past an edge, a rubber band with growing resistance, springing back on release;
-- iOS's scroll indicator, shrinking while stretched (today's Android fields already draw it: 3pt, 3pt in, black at 35%);
-- a tap during a flick stops it without placing the cursor;
-- content that fits hands the swipe to the page around it.
+### Scrolling in sheets
 
-The overscroll also feeds pull to refresh and the nav bar's large title, which grows when a page is pulled down.
+The scrolling PR leaves sheets on React Native's own scrolling: no rubber band or iOS deceleration inside a sheet yet,
+and a list's pull to refresh doesn't run in one. The sheet's drag (a gesture-handler pan, on the UI thread) decides
+frame by frame whether the sheet or the content takes the finger, and holds the content at its top by scrolling it back;
+the physics view moves the content from the finger itself, so it undoes that, and the two gestures fight over the touch.
 
-To measure first: the deceleration, how far the band stretches per pull, the spring back, the indicator's shrink,
-whether short content bounces, and the handoff between an editor and the page it sits in.
+To do: decide it natively, in the physics view, with one drag shared between the sheet and its content: the sheet's
+position, its detents and spring, and the content's scroll and stretch. Then recheck the sheet's motion against its iOS
+recordings (expand on scroll, drag down from the content's top, the hard stop at the largest detent, flings).
 
-Order: after the text fields and Alert.
+### Swipe back over sideways controls
+
+A horizontal scroll view now fails the stack's swipe back at touch-down (SidewaysScrollContext), as on iOS. A control
+held by `SidewaysTouchView` still claims a sideways drag after 4pt, which cancels the swipe back before its own 10pt;
+gesture handler sees each event before the views do, so a flick fast enough to move more than 10pt in its first event
+starts the swipe back first.
+
+To do: register `SidewaysTouchView`'s controls the same way, so the swipe back steps aside at the touch.
+
+### The keyboard following the finger
+
+`keyboardDismissMode="interactive"`: on iOS the keyboard follows a drag that reaches it and, on release, closes or
+comes back. On Android it closes at the drag's start for now, as `on-drag` does. Not measured yet: the simulator
+wouldn't show its on-screen keyboard (Device Hub kept a hardware keyboard attached, even with its "Simulate hardware
+keyboard" setting off).
+
+To measure on iOS 27.2: where the keyboard starts following (the finger reaching its top edge, or before), whether it
+moves 1:1, what decides close or return on release (velocity, distance), the motion of each, and whether the content
+and its inset follow the keyboard.
+
+To do on Android (11 and up): the physics view takes the keyboard's position during its drag with
+`WindowInsetsController.controlWindowInsetsAnimation(ime)` and finishes it shown or hidden on release; below 11, as
+`on-drag`.
 
 ## Spell-check suggestions
 

@@ -82,6 +82,12 @@ const screens: Entry[] = [
     group: 'navigation',
   },
   {
+    name: 'Scrolling',
+    summary: 'ScrollView: iOS’s fling, rubber band, paging and scroll indicator, on Android too',
+    href: '/components/scrolling',
+    group: 'views',
+  },
+  {
     name: 'Content Unavailable',
     summary: 'ContentUnavailableView: an empty state with a symbol, a title, what to do and search’s “No Results”',
     href: '/components/content-unavailable',

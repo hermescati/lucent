@@ -20,6 +20,8 @@ export const useTabBarScroll = () => {
   // Only a drag or its fling minimizes the bar: not the content starting scrolled past a hidden search field, nor a
   // scroll to the top.
   const touched = useSharedValue(false);
+  // A finger on the content, rather than a fling.
+  const dragging = useSharedValue(false);
 
   return useAnimatedScrollHandler({
     onScroll: (event) => {
@@ -32,6 +34,14 @@ export const useTabBarScroll = () => {
       if (offset <= motion.collapseTopOffset) {
         travelled.set(0);
         setTabBarCollapsed(collapse, 0);
+        return;
+      }
+      // Past the end (the scroll physics' stretch): a drag that pulls the content up past it brings the bar back, as soon
+      // as it's past, and a fling's overshoot doesn't count either way (both measured on iOS 27.2).
+      const end = event.contentSize.height - event.layoutMeasurement.height;
+      if (end > 0 && offset > end + 0.5) {
+        travelled.set(0);
+        if (dragging.get()) setTabBarCollapsed(collapse, 0);
         return;
       }
       if (!touched.get()) {
@@ -49,12 +59,14 @@ export const useTabBarScroll = () => {
     },
     onBeginDrag: () => {
       touched.set(true);
+      dragging.set(true);
     },
     onMomentumBegin: () => {
       touched.set(true);
     },
     onEndDrag: () => {
       touched.set(false);
+      dragging.set(false);
     },
     onMomentumEnd: () => {
       touched.set(false);
