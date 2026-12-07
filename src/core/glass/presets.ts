@@ -83,17 +83,24 @@ export const glassViewPress = {
   wideGrow: { base: 20, perShorter: 0.1, least: 4 },
   glow: 0.125,
   wideGlowPerLevel: 1 / 254,
+  // Dark glass brightens more: +55 under 120pt, 1.15 levels a point grown + 7 from 120 (+25 for 120 × 48, +13 for
+  // 200 × 140, +11 for 320 × 200; iOS 27.2 over grey).
+  dark: { glow: 0.215, perGrow: 1.15, base: 7 },
   glowSpread: 68,
 };
 
 /** How many points a pressed GlassView grows along its longer side, and how strongly it lights. */
-export const glassViewPressOf = (width: number, height: number) => {
+export const glassViewPressOf = (width: number, height: number, scheme: GlassScheme = 'light') => {
   const longer = Math.max(width, height);
   const shorter = Math.min(width, height);
-  if (longer < glassViewPress.wideFrom) return { grow: glassViewPress.grow, glow: glassViewPress.glow };
+  const dark = glassViewPress.dark;
+  if (longer < glassViewPress.wideFrom) {
+    return { grow: glassViewPress.grow, glow: scheme === 'dark' ? dark.glow : glassViewPress.glow };
+  }
   const { base, perShorter, least } = glassViewPress.wideGrow;
   const grow = Math.min(glassViewPress.grow, Math.max(least, base - perShorter * shorter));
-  return { grow, glow: 1.1 * grow * glassViewPress.wideGlowPerLevel };
+  const levels = scheme === 'dark' ? dark.perGrow * grow + dark.base : 1.1 * grow;
+  return { grow, glow: levels * glassViewPress.wideGlowPerLevel };
 };
 
 export const lensPresets: Record<GlassScheme, GlassMaterial> = {

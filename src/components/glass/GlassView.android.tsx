@@ -9,6 +9,7 @@ import { AnimatedNativeGlassView } from '../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../core/glass/material';
 import { glassMorph, glassMorphAt } from '../../core/glass/morph';
 import { glassViewPress, glassViewPressOf } from '../../core/glass/presets';
+import { useLucentTheme } from '../../theme/LucentProvider';
 
 export const GlassView = ({
   glassEffectStyle,
@@ -34,7 +35,8 @@ export const GlassView = ({
     useGlassMaterial('regular', colorScheme, shorter),
     useGlassMaterial('clear', colorScheme, shorter),
   );
-  const press = glassViewPressOf(size.width, size.height);
+  const { scheme } = useLucentTheme(undefined, colorScheme);
+  const press = glassViewPressOf(size.width, size.height, scheme);
   // With Reduce Motion, iOS's pressed glass neither grows nor follows a dragged finger; it still brightens.
   const reduceMotion = useReducedMotion();
   const { clearness, presence } = useGlassStyleMotion(effect.style, effect.animate, effect.duration);

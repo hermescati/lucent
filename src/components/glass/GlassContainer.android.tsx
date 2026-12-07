@@ -8,6 +8,7 @@ import { AnimatedNativeGlassView } from '../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../core/glass/material';
 import { glassMorph, glassMorphAt } from '../../core/glass/morph';
 import { glassViewPress, glassViewPressOf } from '../../core/glass/presets';
+import { useLucentTheme } from '../../theme/LucentProvider';
 
 const maxShapes = 4;
 const containerBlend = { base: 8, perSpacing: 0.45 };
@@ -46,6 +47,7 @@ export const GlassContainer = ({ spacing = 0, children, ref, ...rest }: GlassCon
   const tint = visible.find((shape) => shape.tint !== undefined)?.tint;
   // With Reduce Motion, pressed glass only brightens, as iOS's.
   const reduceMotion = useReducedMotion();
+  const { scheme } = useLucentTheme();
 
   return (
     <ContainerContext.Provider value={context}>
@@ -73,7 +75,9 @@ export const GlassContainer = ({ spacing = 0, children, ref, ...rest }: GlassCon
               )
         }
         pressGlowSpread={glassViewPress.glowSpread}
-        pressShapes={drawn.map((shape) => (shape.interactive ? glassViewPressOf(shape.width, shape.height).glow : 0))}
+        pressShapes={drawn.map((shape) =>
+          shape.interactive ? glassViewPressOf(shape.width, shape.height, scheme).glow : 0,
+        )}
         shapes={
           drawn.length > 0
             ? drawn.flatMap((shape) => [shape.x, shape.y, shape.x + shape.width, shape.y + shape.height])
