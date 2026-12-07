@@ -1,5 +1,6 @@
 import type { GlassContainerProps } from 'expo-glass-effect';
 import { useCallback, useMemo, useState } from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { ContainerContext, type GlassShape } from './helpers/shared';
 import { NativeGlassView } from '../../core/glass/NativeGlass';
@@ -34,6 +35,8 @@ export const GlassContainer = ({ spacing = 0, children, ...rest }: GlassContaine
     Math.max(0, ...visible.map((shape) => Math.min(shape.width, shape.height))),
   );
   const tint = visible.find((shape) => shape.tint !== undefined)?.tint;
+  // With Reduce Motion, pressed glass only brightens, as iOS's.
+  const reduceMotion = useReducedMotion();
 
   return (
     <ContainerContext.Provider value={context}>
@@ -49,12 +52,16 @@ export const GlassContainer = ({ spacing = 0, children, ...rest }: GlassContaine
         cornerRadius={Math.max(0, ...visible.map((shape) => shape.radius))}
         pressSpring={glassViewPress.spring}
         // One growth for the whole container (the native press takes one): its largest pressable shape's.
-        pressGrow={Math.max(
-          0,
-          ...visible
-            .filter((shape) => shape.interactive)
-            .map((shape) => glassViewPressOf(shape.width, shape.height).grow),
-        )}
+        pressGrow={
+          reduceMotion
+            ? 0
+            : Math.max(
+                0,
+                ...visible
+                  .filter((shape) => shape.interactive)
+                  .map((shape) => glassViewPressOf(shape.width, shape.height).grow),
+              )
+        }
         pressGlowSpread={glassViewPress.glowSpread}
         pressShapes={visible.map((shape) => (shape.interactive ? glassViewPressOf(shape.width, shape.height).glow : 0))}
         shapes={

@@ -70,6 +70,7 @@ export const glassSettings = {
       { key: 'card', label: 'Card, 200 × 140, 34' },
       { key: 'panel', label: 'Panel, 320 × 200, 34' },
       { key: 'corners', label: 'Top corners 34, bottom 8' },
+      { key: 'start', label: 'Start corners 34, end 8' },
     ],
   },
   borderCurve: {
@@ -151,6 +152,17 @@ export const glassShapeOf = (params: GlassParams): ViewStyle => {
         borderTopRightRadius: 34,
         borderBottomLeftRadius: 8,
         borderBottomRightRadius: 8,
+        ...curve,
+      };
+    case 'start':
+      // Start and end swap sides right to left.
+      return {
+        width: 200,
+        height: 140,
+        borderTopStartRadius: 34,
+        borderBottomStartRadius: 34,
+        borderTopEndRadius: 8,
+        borderBottomEndRadius: 8,
         ...curve,
       };
     default:

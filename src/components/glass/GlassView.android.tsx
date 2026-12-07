@@ -1,7 +1,15 @@
 import type { GlassViewProps } from 'expo-glass-effect';
 import { useContext, useEffect, useId, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
-import { Easing, useAnimatedProps, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import {
+  Easing,
+  ReduceMotion,
+  useAnimatedProps,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { ContainerContext, cornersOf, radiusOf, resolveEffectStyle } from './helpers/shared';
 import { AnimatedNativeGlassView } from '../../core/glass/NativeGlass';
@@ -13,13 +21,14 @@ import { glassViewPress, glassViewPressOf } from '../../core/glass/presets';
 // - without `animationDuration`, UIView.animate's default spring, critically damped: the glass moves as ω 12.5 between
 //   regular and clear and back from none, ω 28 going to none (the material drops out ahead of the spring);
 // - with one, UIKit's ease-in-out over that many seconds.
+// Reduce Motion leaves it as it is (iOS 27.2 keeps the same curves), so Reanimated mustn't skip it.
 const styleOmega = { between: 12.5, toNone: 28 };
 const easeInOut = Easing.bezier(0.42, 0, 0.58, 1);
 
 const styleMotion = (target: number, omega: number, duration: number) =>
   duration > 0
-    ? withTiming(target, { duration, easing: easeInOut })
-    : withSpring(target, { stiffness: omega * omega, damping: 2 * omega, mass: 1 });
+    ? withTiming(target, { duration, easing: easeInOut, reduceMotion: ReduceMotion.Never })
+    : withSpring(target, { stiffness: omega * omega, damping: 2 * omega, mass: 1, reduceMotion: ReduceMotion.Never });
 
 export const GlassView = ({
   glassEffectStyle,
@@ -46,6 +55,8 @@ export const GlassView = ({
     useGlassMaterial('clear', colorScheme, shorter),
   );
   const press = glassViewPressOf(size.width, size.height);
+  // With Reduce Motion, iOS's pressed glass neither grows nor follows a dragged finger; it still brightens.
+  const reduceMotion = useReducedMotion();
   const clearness = useSharedValue(effect.style === 'clear' ? 1 : 0);
   const presence = useSharedValue(effect.style === 'none' ? 0 : 1);
   const shown = useRef(effect.style);
@@ -116,7 +127,7 @@ export const GlassView = ({
       pressSpring={glassViewPress.spring}
       pressPull={glassViewPress.pull}
       pressLean={glassViewPress.lean}
-      pressGrow={press.grow}
+      pressGrow={reduceMotion ? 0 : press.grow}
       pressGlow={press.glow}
       pressGlowSpread={glassViewPress.glowSpread}
       style={style}
