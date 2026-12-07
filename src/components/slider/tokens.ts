@@ -24,18 +24,27 @@ export const sliderMetrics = {
   accessibilitySteps: 10,
 } as const;
 
-// iOS 27.2's slider motion, fitted to simulator recordings (springs as Apple's { duration: 2π/ω, dampingRatio }).
+// iOS 27.2's slider motion, fitted to simulator recordings: springs as ω (rad/s) and ζ, written as stiffness ω² and
+// damping 2ζω; the lens's edge springs take ω directly.
 export const sliderMotion = {
   lens: {
     // Pressed, the thumb lifts into the lens at once (ω 38, ζ 0.62), its white fading a little ahead of it.
     pressDelay: 0,
-    pressSpring: { duration: 0.165, dampingRatio: 0.62 },
+    pressSpring: { stiffness: 38 ** 2, damping: 2 * 0.62 * 38, mass: 1 },
     // Let go, it shrinks back where it is (ω 11.5, ζ 0.72: a 3% dip), whitening just behind the shrink.
     slideAt: 0,
     holdAfterRelease: 0,
     arriveWithin: 30,
-    releaseShrink: { duration: 0.546, dampingRatio: 0.72 },
-    solidAt: 0.3,
+    releaseShrink: { stiffness: 11.5 ** 2, damping: 2 * 0.72 * 11.5, mass: 1 },
+    solidAt: 0.5,
+    solidSpring: { duration: 120, dampingRatio: 1 },
+    // It frosts as it shrinks: the fill under it blurs within about 70ms and it's milky white by 100–150ms, solid by
+    // 200ms (iOS 27.2, frame by frame). Reanimated's spring durations are in ms.
+    haze: { duration: 150, dampingRatio: 1 },
+    hazeDelay: 35,
+    // Frosted as it starts shrinking and kept frosted as it lands (no clear frame between the glass and the solid thumb).
+    frostOnArrive: true,
+    whiten: { duration: 160, dampingRatio: 1 },
     glide: true,
     // Back to a step it was pulled off: ω 47, ζ 0.72 (about 70ms).
     edges: { lead: 47, trail: 47 },
@@ -46,8 +55,9 @@ export const sliderMotion = {
     stretchSpan: 115,
     squash: 1.5,
   },
-  // Let go past an end, it springs back to it on ω 10 (ζ 0.84).
-  backFromEnd: { lead: 10, trail: 10 },
+  // Let go past an end, it springs back to it: iOS fits ω 10, ζ 0.84; the lens's critically damped edges match its
+  // timing (half in about 120ms, 90% in 300) at ω 14.
+  backFromEnd: { lead: 14, trail: 14 },
   // Past an end it follows UIScrollView's rubber band: (1 − 1 / (past · 0.55 / 19.5 + 1)) · 19.5.
   band: { constant: 0.55, dimension: 19.5 },
   // Between steps (or ticks without a step) the thumb sits at A + step · q⁴ / (q⁴ + (1 − q)⁴), q the finger's way

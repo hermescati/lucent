@@ -45,7 +45,7 @@ export interface LensOptions {
    */
   stretchAccel?: number;
   pressDelay?: number;
-  pressSpring?: { duration: number; dampingRatio: number };
+  pressSpring?: WithSpringConfig;
   liftFrostUntil?: number;
   landBump?: number;
   whitenDelay?: number;
@@ -83,7 +83,7 @@ export interface LensOptions {
   /** With `solidDelay`, how solid the landed lens turns at once (80ms), before the rest after the delay. */
   solidHold?: number;
   /** The shrink back to the thumb when a held lens is let go (`release`); `shrink` otherwise. */
-  releaseShrink?: { duration: number; dampingRatio: number };
+  releaseShrink?: WithSpringConfig;
   /** drop(): how the lens deflates where it is, and the edges' spring (ω) it then slides on. */
   dropShrink?: { duration: number; dampingRatio: number };
   dropEdges?: { lead: number; trail: number };
