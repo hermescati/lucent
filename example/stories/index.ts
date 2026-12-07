@@ -1,12 +1,11 @@
 import type { Href } from 'expo-router';
 
 import progressView from './progress-view';
-import slider from './slider';
 import stepper from './stepper';
 import type { Group, Story } from './types';
 
 /** Every story, in catalogue order. To add a component, write its story file and list it here. */
-export const stories: Story[] = [slider, progressView, stepper];
+export const stories: Story[] = [progressView, stepper];
 
 export const findStory = (slug: string) => stories.find((story) => story.slug === slug);
 
@@ -59,6 +58,12 @@ const screens: Entry[] = [
     name: 'Segmented Controls',
     summary: 'SegmentedControl: tap or drag the thumb, with sizes, symbols, tint and appearance',
     href: '/components/segmented-controls',
+    group: 'controls',
+  },
+  {
+    name: 'Sliders',
+    summary: 'Slider: drag or tap the track, with value icons, ticks, a neutral value, limits and a thumbless style',
+    href: '/components/sliders',
     group: 'controls',
   },
   {
