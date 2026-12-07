@@ -1,34 +1,14 @@
 import type { GlassViewProps } from 'expo-glass-effect';
-import { useContext, useEffect, useId, useRef, useState, type ComponentRef, type Ref } from 'react';
+import { useContext, useEffect, useId, useState, type ComponentRef, type Ref } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
-import {
-  Easing,
-  ReduceMotion,
-  useAnimatedProps,
-  useReducedMotion,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import { useAnimatedProps, useReducedMotion } from 'react-native-reanimated';
 
 import { ContainerContext, cornersOf, radiusOf, resolveEffectStyle } from './helpers/shared';
+import { useGlassStyleMotion } from './helpers/styleMotion';
 import { AnimatedNativeGlassView } from '../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../core/glass/material';
 import { glassMorph, glassMorphAt } from '../../core/glass/morph';
 import { glassViewPress, glassViewPressOf } from '../../core/glass/presets';
-
-// A style change with `animate`, as expo-glass-effect asks UIKit for one (iOS 27.2, simulator):
-// - without `animationDuration`, UIView.animate's default spring, critically damped: the glass moves as ω 12.5 between
-//   regular and clear and back from none, ω 28 going to none (the material drops out ahead of the spring);
-// - with one, UIKit's ease-in-out over that many seconds.
-// Reduce Motion leaves it as it is (iOS 27.2 keeps the same curves), so Reanimated mustn't skip it.
-const styleOmega = { between: 12.5, toNone: 28 };
-const easeInOut = Easing.bezier(0.42, 0, 0.58, 1);
-
-const styleMotion = (target: number, omega: number, duration: number) =>
-  duration > 0
-    ? withTiming(target, { duration, easing: easeInOut, reduceMotion: ReduceMotion.Never })
-    : withSpring(target, { stiffness: omega * omega, damping: 2 * omega, mass: 1, reduceMotion: ReduceMotion.Never });
 
 export const GlassView = ({
   glassEffectStyle,
@@ -57,28 +37,7 @@ export const GlassView = ({
   const press = glassViewPressOf(size.width, size.height);
   // With Reduce Motion, iOS's pressed glass neither grows nor follows a dragged finger; it still brightens.
   const reduceMotion = useReducedMotion();
-  const clearness = useSharedValue(effect.style === 'clear' ? 1 : 0);
-  const presence = useSharedValue(effect.style === 'none' ? 0 : 1);
-  const shown = useRef(effect.style);
-
-  useEffect(() => {
-    const from = shown.current;
-    shown.current = effect.style;
-    if (from === effect.style) return;
-    const clear = effect.style === 'clear' ? 1 : 0;
-    if (!effect.animate) {
-      if (effect.style !== 'none') clearness.set(clear);
-      presence.set(effect.style === 'none' ? 0 : 1);
-    } else if (effect.style === 'none') {
-      presence.set(styleMotion(0, styleOmega.toNone, effect.duration));
-    } else if (from === 'none') {
-      // Back from none, the glass arrives already as its style.
-      clearness.set(clear);
-      presence.set(styleMotion(1, styleOmega.between, effect.duration));
-    } else {
-      clearness.set(styleMotion(clear, styleOmega.between, effect.duration));
-    }
-  }, [effect.style, effect.animate, effect.duration, clearness, presence]);
+  const { clearness, presence } = useGlassStyleMotion(effect.style, effect.animate, effect.duration);
 
   useEffect(() => () => container?.set(id, null), [container, id]);
 
@@ -87,19 +46,26 @@ export const GlassView = ({
     ...glassMorphAt(morph, clearness.get()),
   }));
 
-  const layout = (event: LayoutChangeEvent) => {
-    const { x, y, width, height } = event.nativeEvent.layout;
-    setSize({ width, height });
-    container?.set(id, {
-      x,
-      y,
-      width,
-      height,
+  // Where it sits in its container, kept so a style change reaches the container without a new layout.
+  const [frame, setFrame] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!container || !frame) return;
+    container.set(id, {
+      ...frame,
+      ...size,
       radius,
       style: effect.style,
+      animate: effect.animate,
+      duration: effect.duration,
       interactive: isInteractive,
       tint: tintColor,
     });
+  }, [container, id, frame, size, radius, effect.style, effect.animate, effect.duration, isInteractive, tintColor]);
+
+  const layout = (event: LayoutChangeEvent) => {
+    const { x, y, width, height } = event.nativeEvent.layout;
+    setSize({ width, height });
+    if (container) setFrame({ x, y });
     onLayout?.(event);
   };
 

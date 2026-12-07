@@ -10,6 +10,9 @@ export interface GlassShape {
   height: number;
   radius: number;
   style: GlassStyle;
+  // How a change to its style moves (glassEffectStyle's animate and animationDuration, in ms).
+  animate: boolean;
+  duration: number;
   interactive: boolean;
   tint?: ColorValue;
 }

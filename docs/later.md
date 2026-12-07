@@ -82,3 +82,22 @@ In a ContentUnavailableView at a larger text size, iOS 27.2 wraps "Campaigns you
 leaves "here." alone. It's how iOS sets all its text, so it belongs to Lucent's text as a whole (titles, alerts,
 descriptions), not one component. Android has no such setting; a text's layout would have to be checked and a line
 break placed before the last line's word.
+
+## Glass
+
+Found in the glass redo's animation review (iOS 27.2, 2026-12-07); small enough to leave for now.
+
+### Reduce Motion changed while the app is open
+
+`GlassView` and `GlassContainer` read Reduce Motion once, as the app starts (Reanimated's `useReducedMotion`), so a
+pressed glass keeps growing and following the finger until the app restarts. UIKit picks the setting up live.
+
+To do: follow the setting as it changes (Android's animator duration scale observer, or Reanimated's own once it
+reports changes).
+
+### The haze rebuilt every frame of a style change
+
+A style change morphs the material's blur radii, so the haze's `RenderEffect` chain is rebuilt every frame: about one
+late frame per change on the emulator (2.3% janky, all render-thread draw; the UI thread is never late).
+
+To do: rebuild the chain only when a radius moves by half a pixel or more, and recheck on a real device.
