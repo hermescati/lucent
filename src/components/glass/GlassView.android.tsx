@@ -3,7 +3,7 @@ import { useContext, useEffect, useId, useState, type ComponentRef, type Ref } f
 import { View, type LayoutChangeEvent } from 'react-native';
 import { useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { ContainerContext, radiusOf, resolveEffectStyle } from './helpers/shared';
+import { ContainerContext, cornersOf, radiusOf, resolveEffectStyle } from './helpers/shared';
 import { AnimatedNativeGlassView } from '../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../core/glass/material';
 import { glassPress } from '../../core/glass/presets';
@@ -22,9 +22,12 @@ export const GlassView = ({
   const container = useContext(ContainerContext);
   const id = useId();
   const effect = resolveEffectStyle(glassEffectStyle);
-  const material = useGlassMaterial(effect.style, colorScheme);
   const radius = radiusOf(style);
+  const corners = cornersOf(style);
+  // Its longer side sizes the press's glow; its shorter side, the material (iOS 27's glass changes with it).
   const [side, setSide] = useState(0);
+  const [shorter, setShorter] = useState(0);
+  const material = useGlassMaterial(effect.style, colorScheme, shorter);
   const presence = useSharedValue(effect.style === 'none' ? 0 : 1);
 
   useEffect(() => {
@@ -39,7 +42,17 @@ export const GlassView = ({
   const layout = (event: LayoutChangeEvent) => {
     const { x, y, width, height } = event.nativeEvent.layout;
     setSide(Math.max(width, height));
-    container?.set(id, { x, y, width, height, radius, style: effect.style, interactive: isInteractive });
+    setShorter(Math.min(width, height));
+    container?.set(id, {
+      x,
+      y,
+      width,
+      height,
+      radius,
+      style: effect.style,
+      interactive: isInteractive,
+      tint: tintColor,
+    });
     onLayout?.(event);
   };
 
@@ -58,6 +71,10 @@ export const GlassView = ({
       lift
       animatedProps={animatedProps}
       cornerRadius={radius}
+      // UIKit's glass rounds every corner on the continuous curve, whatever borderCurve says (iOS 27.2: a 34pt corner
+      // fits it within 0.15pt, its tail reaching 45pt along the edge); 0 is a square corner.
+      cornerRadii={corners}
+      continuous={1}
       glassTint={tintColor}
       interactive={isInteractive}
       pressGrow={glassPress.grow}

@@ -165,8 +165,8 @@ abstract class GlassEffect(context: Context, appContext: AppContext) :
     if (weight <= 0f || radiusPx <= 0.5f) return near
     val spread = RenderEffect.createBlurEffect(radiusPx * 0.5f, radiusPx * 0.5f, Shader.TileMode.CLAMP)
     // Toned first (dark), detail already averages on the tone's curve, nearer iOS 27's without this.
-    val inShader = hazeIn.takeIf { first == null }
-    val outShader = hazeOut
+    val inShader = hazeIn.takeIf { first == null }?.also { it.setFloatUniform("lift", hazeLift) }
+    val outShader = hazeOut?.also { it.setFloatUniform("lift", hazeLift) }
     val wide = after(
       if (inShader == null || outShader == null) spread
       else RenderEffect.createChainEffect(
@@ -228,6 +228,7 @@ abstract class GlassEffect(context: Context, appContext: AppContext) :
     state[i++] = count.toFloat()
     state[i++] = cornerRadius * density * (if (pressedShape >= 0 && press != 0f) max(shapeScale().first, shapeScale().second) else 1f)
     state[i++] = blend * density
+    state[i++] = if (blendRound) 1f else 0f
     state[i++] = bezelPx
     state[i++] = refractionPx
     state[i++] = if (refractOutward) 1f else -1f
@@ -289,6 +290,8 @@ abstract class GlassEffect(context: Context, appContext: AppContext) :
     state[i++] = dropletBottom
     state[i++] = continuous
     state[i++] = radiusBottom * density
+    val pressScale = if (pressedShape >= 0 && press != 0f) max(shapeScale().first, shapeScale().second) else 1f
+    for (k in 0 until 4) state[i++] = cornerRadii?.let { it[k] * density * pressScale } ?: -1f
     state[i++] = wallSide
     state[i++] = wallRound
     state[i++] = wallLead
@@ -336,6 +339,7 @@ abstract class GlassEffect(context: Context, appContext: AppContext) :
     i = putColor(i, effectTint)
     state[i++] = tintDarken
     state[i++] = tintMix
+    state[i++] = tintScale
     val glowShapeAt = i
     val glowAt = if (shapePress) pressedShape else glowShape
     if (glowAt >= 0) {
@@ -365,6 +369,7 @@ abstract class GlassEffect(context: Context, appContext: AppContext) :
     state[i++] = toneBow
     state[i++] = frostBow
     state[i++] = if (tonePre && toneOn > 0f) 1f else 0f
+    state[i++] = hazeLift
     val pressPullAt = i
     val (pullX, pullY) = shapePullScale()
     val pressPulls = pressedShape >= 0 && press != 0f && (pullX != 1f || pullY != 1f)
@@ -385,6 +390,7 @@ abstract class GlassEffect(context: Context, appContext: AppContext) :
     glassShader.setFloatUniform("shapeCount", state[u++])
     glassShader.setFloatUniform("radius", state[u++])
     glassShader.setFloatUniform("blend", state[u++])
+    glassShader.setFloatUniform("blendRound", state[u++])
     glassShader.setFloatUniform("bezel", state[u++])
     glassShader.setFloatUniform("refraction", state[u++])
     glassShader.setFloatUniform("direction", state[u++])
@@ -440,6 +446,8 @@ abstract class GlassEffect(context: Context, appContext: AppContext) :
     u += 3
     glassShader.setFloatUniform("continuous", state[u++])
     glassShader.setFloatUniform("radiusBottom", state[u++])
+    glassShader.setFloatUniform("corners", state[u], state[u + 1], state[u + 2], state[u + 3])
+    u += 4
     glassShader.setFloatUniform("wall", state[u], state[u + 1], state[u + 2])
     u += 3
     glassShader.setFloatUniform("clipRect", state[u], state[u + 1], state[u + 2], state[u + 3])
@@ -474,7 +482,7 @@ abstract class GlassEffect(context: Context, appContext: AppContext) :
     glassShader.setColorUniform("rim", rim)
     glassShader.setColorUniform("shadow", shadow)
     glassShader.setColorUniform("colorTint", effectTint)
-    glassShader.setFloatUniform("colorTintModel", tintDarken, tintMix)
+    glassShader.setFloatUniform("colorTintModel", tintDarken, tintMix, tintScale)
     glassShader.setFloatUniform("glowShape", state[glowShapeAt], state[glowShapeAt + 1], state[glowShapeAt + 2], state[glowShapeAt + 3])
     glassShader.setFloatUniform("sampleClip", state[sampleClipAt], state[sampleClipAt + 1], state[sampleClipAt + 2], state[sampleClipAt + 3])
     glassShader.setFloatUniform("alphaPass", if (alphaPass) 1f else 0f)

@@ -216,6 +216,7 @@ class LucentModule : Module() {
         view.blend = value ?: 0f
         view.redrawIfSolid()
       }
+      Prop("blendRound") { view: GlassView, value: Boolean? -> view.blendRound = value ?: false }
       Prop("blurRadius") { view: GlassView, value: Float? -> view.blurRadius = value ?: 0f }
       Prop("bezel") { view: GlassView, value: Float? -> view.bezel = value ?: 0f }
       Prop("refraction") { view: GlassView, value: Float? -> view.refraction = value ?: 0f }
@@ -270,6 +271,7 @@ class LucentModule : Module() {
       Prop("rimOpticDarken") { view: GlassView, value: Float? -> view.rimOpticDarken = value ?: 0f }
       Prop("haze") { view: GlassView, value: Float? -> view.haze = value ?: 0f }
       Prop("hazeRadius") { view: GlassView, value: Float? -> view.hazeRadius = value ?: 0f }
+      Prop("hazeLift") { view: GlassView, value: Float? -> view.hazeLift = value ?: 0.2f }
       Prop("edgeAxis") { view: GlassView, value: Float? -> view.edgeAxis = value ?: 0f }
       Prop("prismAxis") { view: GlassView, value: Float? -> view.prismAxis = value ?: 0f }
       Prop("prismShift") { view: GlassView, value: Float? -> view.prismShift = value ?: 0f }
@@ -285,6 +287,7 @@ class LucentModule : Module() {
       Prop("dropletBottom") { view: GlassView, value: Float? -> view.dropletBottom = value ?: 0f }
       Prop("continuous") { view: GlassView, value: Float? -> view.continuous = value ?: 0f }
       Prop("radiusBottom") { view: GlassView, value: Float? -> view.radiusBottom = value ?: 0f }
+      Prop("cornerRadii") { view: GlassView, value: FloatArray? -> view.cornerRadii = value?.takeIf { it.size >= 4 } }
       Prop("wallSide") { view: GlassView, value: Float? -> view.wallSide = value ?: 0f }
       Prop("wallRound") { view: GlassView, value: Float? -> view.wallRound = value ?: 1f }
       Prop("wallLead") { view: GlassView, value: Float? -> view.wallLead = value ?: 1f }
@@ -362,6 +365,7 @@ class LucentModule : Module() {
       Prop("glassTint") { view: GlassView, value: Color? -> view.effectTint = value ?: TRANSPARENT }
       Prop("tintDarken") { view: GlassView, value: Float? -> view.tintDarken = value ?: 0f }
       Prop("tintMix") { view: GlassView, value: Float? -> view.tintMix = value ?: 0f }
+      Prop("tintScale") { view: GlassView, value: Float? -> view.tintScale = value ?: 0f }
       Prop("interactive") { view: GlassView, value: Boolean? -> view.interactive = value ?: false }
       Prop("holdPress") { view: GlassView, value: Boolean? -> view.holdPress = value ?: false }
       Prop("pressScale") { view: GlassView, value: Float? -> view.pressScale = value ?: 1f }

@@ -3,7 +3,7 @@ import { PixelRatio, StyleSheet } from 'react-native';
 
 import { clearPresets } from './presets';
 import { useLucentTheme, type LucentTheme } from '../../theme/LucentProvider';
-import { colorTint, glass, glassOpacity } from '../../theme/tokens';
+import { colorTint, glass, glassOpacity, glassSize, glassViewTint } from '../../theme/tokens';
 
 // The level's way from the default glass: toward the backdrop below it (Clear), toward white or black above (Tinted).
 const levelOf = (scheme: LucentTheme['scheme'], amount: number) => {
@@ -92,18 +92,89 @@ export const regularMaterial = ({ scheme, color, glassOpacity: level }: LucentTh
   tintMix: colorTint[scheme].mix,
 });
 
+const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
+
+// A value from a [shorter side, value] table, read in a straight line between its points and held past either end.
+const atSide = (table: readonly (readonly [number, number])[], side: number) => {
+  if (side <= table[0][0]) return table[0][1];
+  for (let i = 1; i < table.length; i++) {
+    const [s1, v1] = table[i];
+    if (side <= s1) {
+      const [s0, v0] = table[i - 1];
+      return v0 + ((v1 - v0) * (side - s0)) / (s1 - s0);
+    }
+  }
+  return table[table.length - 1][1];
+};
+
+// iOS 27's GlassView at its size (`glassSize`): from its shorter side, the shadow, how frosted it is and, in dark mode,
+// its tone. The drawing reaches past the glass by the shadow's tail.
+export const sizedGlass = (scheme: LucentTheme['scheme'], side: number, level: number = glassOpacity.default) => {
+  const size = glassSize[scheme];
+  const sigma = atSide(size.sigma, side);
+  // The near-sharp share, scaled by the glass level: more of it toward Clear, none at Tinted.
+  const at = Math.min(1, Math.max(0, level));
+  const sharpScale =
+    at <= glassOpacity.default
+      ? 1 + (glassSize.clearSharp[scheme] - 1) * (1 - at / glassOpacity.default)
+      : 1 - (at - glassOpacity.default) / (1 - glassOpacity.default);
+  const sharp = Math.min(1, (1 - atSide(size.haze, side)) * sharpScale);
+  // How far toward Clear (1 at Clear) or Tinted (1 at Tinted) the level is.
+  const clearness = Math.max(0, 1 - at / glassOpacity.default);
+  const tintedness = Math.max(0, (at - glassOpacity.default) / (1 - glassOpacity.default));
+  return {
+    shadow: `rgba(0, 0, 0, ${atSide(size.shadow, side)})`,
+    shadowRadius: sigma,
+    shadowOffset: glassSize.shadowOffset,
+    shadowSpread: 0,
+    shadowSoft: 2,
+    outset: Math.max(glass.pad, Math.ceil(glassSize.shadowOffset + sigma * 2.5)),
+    haze: 1 - sharp,
+    toneGain:
+      'clearToneGain' in size
+        ? mix(atSide(size.toneGain, side), atSide(size.clearToneGain, side), clearness)
+        : atSide(size.toneGain, side),
+    ...('toneBow' in size
+      ? { toneBow: mix(atSide(size.toneBow, side), atSide(size.clearToneBow, side), clearness) }
+      : null),
+    ...('toneBase' in size ? { toneBase: atSide(size.toneBase, side) } : null),
+    hazeLift: mix('hazeLift' in size ? atSide(size.hazeLift, side) : 0.2, glassSize.tintedLift, tintedness),
+    ...('toneAfterFrom' in size && (side >= size.toneAfterFrom || tintedness > 0) ? { tonePre: false } : null),
+  };
+};
+
+// iOS 27's clear GlassView (simulator, 2026-12-07), the same in light and dark and at every size: the backdrop kept
+// sharp and lifted, 32 + 0.95 of it (black 32, grey 154, white 255), no shadow, the regular glass's outline, and its
+// edge bending what's behind over about 16pt, without colour fringes.
+const clearGlass = (scheme: LucentTheme['scheme'], side: number) => ({
+  tint: 'rgba(0, 0, 0, 0)',
+  toneOn: 1,
+  toneBase: glass.clear.toneBase,
+  toneGain: glass.clear.toneGain,
+  toneGamma: 1,
+  toneBow: 0,
+  tonePre: false,
+  bezel: atSide(glass.clear.bezel, side),
+  refraction: atSide(glass.clear.refraction, side),
+  dispersion: 0,
+  shadow: 'rgba(0, 0, 0, 0)',
+  shadowRadius: 0,
+  ...glassEdge(scheme),
+});
+
 // The regular or clear glass material for a GlassView-style surface, in the app's theme.
-export const useGlassMaterial = (style: GlassStyle, colorScheme: GlassColorScheme = 'auto') => {
+export const useGlassMaterial = (style: GlassStyle, colorScheme: GlassColorScheme = 'auto', side = 0) => {
   const theme = useLucentTheme(undefined, colorScheme);
   if (style === 'clear') {
-    return { ...clearPresets[theme.scheme], ...solidPaint(theme.color) };
+    return { ...clearPresets[theme.scheme], ...solidPaint(theme.color), ...clearGlass(theme.scheme, side) };
   }
   return {
     ...regularMaterial(theme),
-    outset: glass.pad,
-    shadowRadius: 0,
-    shadow: 'rgba(0, 0, 0, 0)',
     rimSide: glass.outlineSide,
     ...glassEdge(theme.scheme),
+    ...sizedGlass(theme.scheme, side, theme.glassOpacity),
+    ...(theme.scheme === 'light'
+      ? { tintDarken: glassViewTint.light.darken, tintScale: glassViewTint.light.scale }
+      : null),
   };
 };

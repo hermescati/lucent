@@ -24,6 +24,127 @@ export const glassOpacity = {
   tinted: { light: 0.374, dark: -0.5 },
 } as const;
 
+// iOS 27's GlassView changes with its shape's shorter side (iPhone 18 Pro Max simulator, 2026-12-07): up to about 64pt it
+// keeps the bars' and buttons' look; from there to 200pt it frosts fully, casts a deeper shadow (always 8pt down) and,
+// in dark mode, darkens. Each entry is [shorter side in points, value], read in between in a straight line.
+export const glassSize = {
+  shadowOffset: 8,
+  // The Liquid Glass setting (`glassOpacity`) sharpens or frosts it too: at Clear the near-sharp share is this many
+  // times the default's (16pt stripes 155–253 light, 32–156 dark at 48pt, where Default keeps 191–225 / 89–138); at
+  // Tinted there's none (fully frosted at every size).
+  clearSharp: { light: 2.8, dark: 3.2 },
+  // Toward Tinted the frost averages plainly, as large glass does (stripes read as grey: 217 light, 83 dark at 48pt).
+  tintedLift: 8,
+  light: {
+    // The shadow's strength (0–1) and its blur's σ in points, fitted as a Gaussian of the shape.
+    shadow: [
+      [48, 0.012],
+      [80, 0.029],
+      [100, 0.052],
+      [140, 0.097],
+      [200, 0.12],
+    ],
+    sigma: [
+      [48, 2.6],
+      [80, 4.8],
+      [100, 7.9],
+      [140, 13.9],
+      [200, 16.9],
+    ],
+    // How much of the material is the wide blur rather than the near-sharp image: 16pt stripes keep 33 levels up to
+    // 80pt, 25 at 100, 5 at 140 and 2 at 200.
+    haze: [
+      [64, 0.78],
+      [80, 0.78],
+      [100, 0.833],
+      [140, 0.972],
+      [200, 0.993],
+    ],
+    // A lift on the light tone (see `glass.tone.light`, untoned at button size): grey behind reads 195 at 64pt, 198 at
+    // 100, 202 at 140 and 203 at 200, black 136 and white still 251–253.
+    // The haze's averaging (HAZE_IN_SHADER's lift): near linear light at button size, plain averaging from 140pt, where
+    // 16pt black and white stripes read as plain grey does (203–205 against 203).
+    hazeLift: [
+      [64, 0.2],
+      [100, 0.6],
+      [140, 8],
+      [200, 8],
+    ],
+    toneBase: [
+      [64, 0],
+      [100, -0.0245],
+      [140, -0.044],
+      [200, -0.049],
+    ],
+    toneGain: [
+      [64, 1],
+      [100, 1.0585],
+      [140, 1.105],
+      [200, 1.117],
+    ],
+  },
+  dark: {
+    shadow: [
+      [48, 0.012],
+      [100, 0.074],
+      [200, 0.18],
+    ],
+    sigma: [
+      [48, 2.6],
+      [80, 4.8],
+      [100, 7.9],
+      [140, 13.9],
+      [200, 16.9],
+    ],
+    // Stripes keep 49 levels at 48pt, 24 at 100 and none at 200 (from 90pt the near-sharp part is untoned, so less haze).
+    haze: [
+      [48, 0.76],
+      [89, 0.82],
+      [90, 0.74],
+      [100, 0.74],
+      [140, 0.97],
+      [200, 0.995],
+    ],
+    // The dark tone (see `glass.tone.dark`), white behind reading 185 at 48pt, 128 at 100 and 121 at 200.
+    toneGain: [
+      [48, 0.6],
+      [100, 0.377],
+      [200, 0.35],
+    ],
+    toneBow: [
+      [48, 0.38],
+      [100, 0.614],
+      [200, 0.6],
+    ],
+    // Large, dark glass averages the backdrop before its tone, as light's does (stripes read 115, as plain grey does),
+    // where the bars tone first (tonePre): from this shorter side, with this averaging.
+    toneAfterFrom: 90,
+    // At Clear, large dark glass is lighter (white behind 146 and grey 122 at 200pt, against 121 / 115 at the default
+    // level; at 48pt the level leaves it as it is): the dark tone at Clear.
+    clearToneGain: [
+      [48, 0.6],
+      [100, 0.45],
+      [200, 0.448],
+    ],
+    clearToneBow: [
+      [48, 0.38],
+      [100, 0.55],
+      [200, 0.516],
+    ],
+    hazeLift: [
+      [89, 0.2],
+      [90, 0.6],
+      [140, 8],
+      [200, 8],
+    ],
+  },
+} as const;
+
+// A GlassView's tintColor over its glass, by how dark the glass reads b (0–1): c·(1 − scale·(1 − b)) − darken·(1 − b).
+// Light fitted on iOS 27.2 to blue and orange over black, grey and white at 48 and 200pt (within 2 levels); dark mode
+// already matches with the bars' colorTint.
+export const glassViewTint = { light: { darken: 0.071, scale: 0.33 } } as const;
+
 export const colorTint = {
   dark: { darken: 0, mix: 0.2 },
   light: { darken: 0.25, mix: 0 },
@@ -31,6 +152,22 @@ export const colorTint = {
 
 export const glass = {
   pad: 28,
+  // Clear GlassView: its tone, and its edge's bend by the shorter side (iOS 27 bends a point 1pt in from 20.6pt further
+  // in at 48pt to 40.6 from 100pt on, reaching 10pt in at 48 and 14 from 68).
+  clear: {
+    toneBase: 0.125,
+    toneGain: 0.95,
+    bezel: [
+      [48, 14],
+      [68, 19.6],
+      [100, 19.6],
+    ],
+    refraction: [
+      [48, 19],
+      [68, 26.5],
+      [100, 40],
+    ],
+  },
   // Drawn solid, glass casts One UI 9's soft drop shadow (a community One UI 9 kit: about 10pt), in barFallbackShadow.
   fallbackShadow: { radius: 10, offset: 2 },
   blend: 8,

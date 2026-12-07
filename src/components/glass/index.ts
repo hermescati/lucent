@@ -1,3 +1,9 @@
+import { RootBackdrop } from '../../core/glass/RootBackdrop';
+import { registerRoot } from '../../theme/hosts';
+
+// The backdrop glass on Android sees, around the whole app (a pass-through on iOS).
+registerRoot(RootBackdrop);
+
 export { GlassBackdrop } from './GlassBackdrop';
 export { GlassContainer } from './GlassContainer';
 export { GlassView } from './GlassView';

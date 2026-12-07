@@ -7,6 +7,7 @@ import { useGlassMaterial } from '../../core/glass/material';
 import { glassPress } from '../../core/glass/presets';
 
 const maxShapes = 4;
+const containerBlend = { base: 8, perSpacing: 0.45 };
 
 export const GlassContainer = ({ spacing = 0, children, ...rest }: GlassContainerProps) => {
   const [shapes, setShapes] = useState<Record<string, GlassShape>>({});
@@ -25,15 +26,26 @@ export const GlassContainer = ({ spacing = 0, children, ...rest }: GlassContaine
   const visible = Object.values(shapes)
     .filter((shape) => shape.style !== 'none')
     .slice(0, maxShapes);
-  const material = useGlassMaterial(visible.some((shape) => shape.style === 'regular') ? 'regular' : 'clear');
+  // One material for every shape, as UIKit's container draws them as one: sized by the largest shape's shorter side,
+  // in the first tint a shape asks for.
+  const material = useGlassMaterial(
+    visible.some((shape) => shape.style === 'regular') ? 'regular' : 'clear',
+    'auto',
+    Math.max(0, ...visible.map((shape) => Math.min(shape.width, shape.height))),
+  );
+  const tint = visible.find((shape) => shape.tint !== undefined)?.tint;
 
   return (
     <ContainerContext.Provider value={context}>
       <NativeGlassView
         {...material}
         lift
+        glassTint={tint}
         presence={visible.length > 0 ? 1 : 0}
-        blend={spacing}
+        // UIKit's bridge between shapes `spacing` apart: a round fillet this wide (fitted at spacing 20 and 40).
+        blend={spacing > 0 ? containerBlend.base + containerBlend.perSpacing * spacing : 0}
+        blendRound
+        continuous={1}
         cornerRadius={Math.max(0, ...visible.map((shape) => shape.radius))}
         pressGrow={glassPress.grow}
         pressGlowSpread={glassPress.glowSpread}

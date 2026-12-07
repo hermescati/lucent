@@ -54,13 +54,15 @@ abstract class GlassPlain(context: Context, appContext: AppContext) : GlassEffec
 
   // Apple's continuous corner, traced from the same fit the glass shader uses (see appleRadius there): each corner's
   // outline at its distance from the corner's centre, R(alpha), over the wedge where it curves; straight between.
-  private fun addContinuous(path: Path, rect: RectF, corner: Float) {
+  // `corners`, when given, are each corner's radius (top-left, top-right, bottom-right, bottom-left, px; 0 square).
+  private fun addContinuous(path: Path, rect: RectF, corner: Float, corners: FloatArray? = null) {
     val ex = rect.width() * 0.5f
     val ey = rect.height() * 0.5f
-    val r = if (corner > 0f) min(min(ex, ey), corner) else min(ex, ey)
+    val full = min(ex, ey)
+    val r0 = if (corner > 0f) min(full, corner) else full
     // A square with a full radius stays a circle, as iOS's are.
-    if (abs(ex - ey) < 0.1f * r) {
-      path.addRoundRect(rect, r, r, Path.Direction.CW)
+    if (corners == null && abs(ex - ey) < 0.1f * r0) {
+      path.addRoundRect(rect, r0, r0, Path.Direction.CW)
       return
     }
     val steps = CONTINUOUS_STEPS / 4
@@ -68,6 +70,8 @@ abstract class GlassPlain(context: Context, appContext: AppContext) : GlassEffec
     for (quadrant in 0 until 4) {
       val sx = if (quadrant == 0 || quadrant == 3) 1f else -1f
       val sy = if (quadrant < 2) 1f else -1f
+      // Quadrants run bottom-right, bottom-left, top-left, top-right.
+      val r = if (corners == null) r0 else min(full, corners[(quadrant + 2) % 4])
       for (step in 0..steps) {
         // Around each corner in drawing order, from one edge's start of the curve to the other's.
         val t = step.toFloat() / steps
@@ -130,6 +134,9 @@ abstract class GlassPlain(context: Context, appContext: AppContext) : GlassEffec
       shapePath.reset()
       if (i == 0 && ellipse >= 0.5f) {
         shapePath.addOval(shapeRect, Path.Direction.CW)
+      } else if (i == 0 && cornersPx() != null) {
+        // A GlassView's own corners: UIKit's glass draws them on the continuous curve.
+        addContinuous(shapePath, shapeRect, corner, cornersPx())
       } else if (continuous >= 0.5f) {
         addContinuous(shapePath, shapeRect, corner)
       } else {
@@ -208,6 +215,7 @@ abstract class GlassPlain(context: Context, appContext: AppContext) : GlassEffec
     softNext[n++] = radius
     softNext[n++] = offset
     softNext[n++] = cornerRadius
+    for (k in 0 until 4) softNext[n++] = cornerRadii?.get(k) ?: -1f
     softNext[n++] = ellipse
     softNext[n++] = continuous
     softNext[n++] = wallSide

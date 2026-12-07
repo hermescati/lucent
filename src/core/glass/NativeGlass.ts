@@ -68,6 +68,7 @@ export interface NativeGlassViewProps extends ViewProps {
   rimOpticDarken?: number;
   haze?: number;
   hazeRadius?: number;
+  hazeLift?: number;
   edgeAxis?: number;
   prismAxis?: number;
   prismShift?: number;
@@ -141,6 +142,10 @@ export interface NativeGlassViewProps extends ViewProps {
   clipContent?: boolean;
   aboveTone?: boolean;
   radiusBottom?: number;
+  /** A GlassView's corners, top-left, top-right, bottom-right, bottom-left (0 square); unset, cornerRadius's. */
+  cornerRadii?: number[];
+  /** Merge shapes with a round fillet (GlassContainer's), not the quadratic blend. */
+  blendRound?: boolean;
   tint?: ColorValue;
   rim?: ColorValue;
   fallback?: ColorValue;
@@ -166,6 +171,8 @@ export interface NativeGlassViewProps extends ViewProps {
   glassTint?: ColorValue;
   tintDarken?: number;
   tintMix?: number;
+  /** How much the tint is scaled down where the glass reads dark (0 none). */
+  tintScale?: number;
   interactive?: boolean;
   pressScale?: number;
   pressGrow?: number;

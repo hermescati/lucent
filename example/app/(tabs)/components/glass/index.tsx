@@ -34,11 +34,13 @@ const behinds = [
   { key: 'black', label: 'Black' },
   { key: 'grey', label: 'Grey, 50%' },
   { key: 'stripes', label: 'Stripes, 16pt' },
+  { key: 'ramp', label: 'Ramp, black to white' },
   { key: 'colours', label: 'Colours' },
   { key: 'text', label: 'Text' },
   { key: 'page', label: 'The page' },
 ] as const;
 const photo = require('@/assets/backdrop.jpg');
+const rampSteps = 220;
 const colours = ['#34C759', '#FFCC00', '#FF9500', '#FF3B30', '#AF52DE', '#007AFF'];
 
 const about =
@@ -125,6 +127,19 @@ const GlassPage = ({ link }: { link: Link }) => {
         <View style={[StyleSheet.absoluteFill, styles.row, { backgroundColor: '#FFFFFF' }]}>
           {Array.from({ length: 40 }, (_, i) => (
             <View key={i} style={styles.stripe} />
+          ))}
+        </View>
+      ) : shown === 'ramp' ? (
+        // 2pt steps from black at the left to white at the right: how bright a point reads gives where it came from.
+        <View style={[StyleSheet.absoluteFill, styles.row]}>
+          {Array.from({ length: rampSteps }, (_, i) => (
+            <View
+              key={i}
+              style={{
+                flex: 1,
+                backgroundColor: `rgb(${Math.round((i * 255) / (rampSteps - 1)).toString()}, ${Math.round((i * 255) / (rampSteps - 1)).toString()}, ${Math.round((i * 255) / (rampSteps - 1)).toString()})`,
+              }}
+            />
           ))}
         </View>
       ) : shown === 'colours' ? (
