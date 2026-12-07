@@ -5,23 +5,8 @@ measured on iOS 27.2 (iPhone 18 Pro Max simulator) before it's built.
 
 ## Scrolling
 
-Android's scrolling feels dead next to iOS's, on pages and in text alike. One native engine with iOS's behaviour,
-used by Lucent's own `ScrollView` and `FlatList` (React Native's API, the physics native) and by the text fields'
-own scrolling:
-
-- the content follows the finger 1:1;
-- a flick keeps going and slows down on iOS's long curve;
-- past an edge, a rubber band with growing resistance, springing back on release;
-- iOS's scroll indicator, shrinking while stretched (today's Android fields already draw it: 3pt, 3pt in, black at 35%);
-- a tap during a flick stops it without placing the cursor;
-- content that fits hands the swipe to the page around it.
-
-The overscroll also feeds pull to refresh and the nav bar's large title, which grows when a page is pulled down.
-
-To measure first: the deceleration, how far the band stretches per pull, the spring back, the indicator's shrink,
-whether short content bounces, and the handoff between an editor and the page it sits in.
-
-Order: after the text fields and Alert.
+Built: iOS's scroll physics on Android ([docs/components/scrolling.md](components/scrolling.md)), shared by `List` and
+the text fields. Still to do:
 
 ### Scrolling in sheets
 
@@ -34,15 +19,14 @@ To do: decide it natively, in the physics view, with one drag shared between the
 position, its detents and spring, and the content's scroll and stretch. Then recheck the sheet's motion against its iOS
 recordings (expand on scroll, drag down from the content's top, the hard stop at the largest detent, flings).
 
-### Swipe back over sideways scrolling and controls
+### Swipe back over sideways controls
 
-A horizontal scroll view (and a control held by `SidewaysTouchView`) claims a sideways drag after 4pt, asking its
-parents not to take the touch, which cancels the stack's swipe back before its own 10pt. Gesture handler sees each
-event before the views do, though, so a flick fast enough to move more than 10pt in its first event (≈25pt per event
-on a 120Hz screen) starts the swipe back first. On iOS the scroll view wins (a pull past its leading edge rubber-bands).
+A horizontal scroll view now fails the stack's swipe back at touch-down (SidewaysScrollContext), as on iOS. A control
+held by `SidewaysTouchView` still claims a sideways drag after 4pt, which cancels the swipe back before its own 10pt;
+gesture handler sees each event before the views do, so a flick fast enough to move more than 10pt in its first event
+starts the swipe back first.
 
-To do: the swipe back gives way when the touch starts on a horizontal scroll view or a sideways control, decided at
-touch-down rather than raced on the first move.
+To do: register `SidewaysTouchView`'s controls the same way, so the swipe back steps aside at the touch.
 
 ### The keyboard following the finger
 

@@ -1,7 +1,7 @@
 <!-- lucent:component
 name: Content unavailable view
 family: content
-order: 5
+order: 6
 copies: SwiftUI
 android: iOS's empty state: symbol, title, description and actions
 exports: ContentUnavailableView

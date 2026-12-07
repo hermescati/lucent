@@ -19,6 +19,7 @@ To see each component working and change its props on a device, run the [playgro
 | [Glass](components/glass.md)                                  | `GlassView`, `GlassContainer`, `GlassBackdrop`, `isLiquidGlassAvailable`, `isGlassEffectAPIAvailable` | `expo-glass-effect`             |
 | [Alert](components/alert.md)                                  | `Alert`                                                                                               | React Native's `Alert`          |
 | [Lists](components/lists.md)                                  | `List`, `ListItem`, `FieldGroup`                                                                      | `@expo/ui`                      |
+| [Scrolling](components/scrolling.md)                          | `ScrollView`, `FlatList`, `SectionList`                                                               | React Native                    |
 | [Text fields](components/text-fields.md)                      | `TextInput`, `TextEditor`                                                                             | `@expo/ui`, SwiftUI             |
 | [Content unavailable view](components/content-unavailable.md) | `ContentUnavailableView`                                                                              | SwiftUI                         |
 | [Button](components/button.md)                                | `Button`, `useButtonColor`                                                                            | `@expo/ui`                      |

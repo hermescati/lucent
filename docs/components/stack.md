@@ -90,6 +90,9 @@ On iOS, the bar's light or dark appearance defaults to `LucentProvider`'s `color
 
 The bar is transparent over the content, as on iOS 26 (set `headerTransparent: false` for an opaque one: on Android, the system background, or `headerStyle.backgroundColor`, which follows a large title as it collapses). On iOS, UIKit insets scroll views and follows them. On Android:
 
+- Lucent's [`ScrollView`, `FlatList` and `SectionList`](scrolling.md) do both, with iOS's scrolling: the screen's
+  scroll view tells the bar how far it has scrolled, and with `contentInsetAdjustmentBehavior` other than `'never'` its
+  content starts below the bar.
 - `TabScrollView` does both: it starts its content below the bar and tells the bar how far it has scrolled. With a large title, a scroll that stops partway through the title's block carries on to whichever end is nearer, as UIKit's does.
 - For another scroll view, use the hooks: `useHeaderInset()` is the padding to start the content below the bar, `useToolbarInset()` the padding to end it above a bottom toolbar, and `useHeaderScroll()` is an `onScroll` handler for an `Animated.ScrollView`. Pass `useHeaderScroll` the scroll view's animated ref for the large title's snap too. All three do nothing on iOS.
 
