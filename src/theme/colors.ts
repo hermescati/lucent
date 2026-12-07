@@ -41,6 +41,8 @@ export interface LucentColors {
   sliderTrack: string;
   sliderThumb: string;
   sliderShadow: string;
+  sliderShadowFar: string;
+  sliderTick: string;
   segmentedTrack: string;
   segmentedThumb: string;
   segmentedShadow: string;
@@ -90,9 +92,13 @@ const baseColors: Record<LucentScheme, Omit<LucentColors, Derived>> = {
     switchOn: '#30D158',
     switchOff: 'rgba(235, 235, 240, 0.3)',
     switchThumb: '#FFFFFF',
-    sliderTrack: 'rgba(120, 120, 128, 0.36)',
+    // iOS 27.2 screens the slider's track and ticks onto what's behind (25 over black, nothing over white).
+    sliderTrack: '#191919',
     sliderThumb: '#FFFFFF',
-    sliderShadow: 'rgba(0, 0, 0, 0.13)',
+    // The kit's thumb shadow: two layers of this (y 0.5 blur 4, y 6 blur 13), as iOS 27.2 draws it.
+    sliderShadow: 'rgba(0, 0, 0, 0.12)',
+    sliderShadowFar: 'rgba(0, 0, 0, 0.06)',
+    sliderTick: '#38383A',
     segmentedTrack: 'rgba(118, 118, 128, 0.24)',
     segmentedThumb: 'rgba(235, 235, 245, 0.3)',
     segmentedShadow: 'rgba(0, 0, 0, 0)',
@@ -129,9 +135,12 @@ const baseColors: Record<LucentScheme, Omit<LucentColors, Derived>> = {
     switchOn: '#34C759',
     switchOff: 'rgba(60, 60, 67, 0.29)',
     switchThumb: '#FFFFFF',
-    sliderTrack: 'rgba(120, 120, 128, 0.2)',
+    // iOS 27.2 multiplies the slider's track and ticks into what's behind (×0.9: 230 over white, nothing over black).
+    sliderTrack: '#E6E6E6',
     sliderThumb: '#FFFFFF',
-    sliderShadow: 'rgba(0, 0, 0, 0.07)',
+    sliderShadow: 'rgba(0, 0, 0, 0.12)',
+    sliderShadowFar: 'rgba(0, 0, 0, 0.06)',
+    sliderTick: '#D1D1CF',
     segmentedTrack: 'rgba(118, 118, 128, 0.12)',
     segmentedThumb: '#FFFFFF',
     segmentedShadow: 'rgba(0, 0, 0, 0.015)',

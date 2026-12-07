@@ -1,33 +1,30 @@
 import type { GlassMaterial } from '../../core/glass/presets';
 
+// iOS 27.2's slider (iPhone 18 Pro Max simulator), in points.
 export const sliderMetrics = {
-  height: 28,
+  // The slider's own height, at every text size; the track is centred in it.
+  height: 31,
   track: 6,
+  // `thumb: 'hidden'` (iOS 26's thumbless style, a media scrubber) draws a thicker track.
+  thumblessTrack: 7,
+  // The resting thumb: a white capsule that stays within the track's ends.
   thumb: { width: 37, height: 24 },
-  glass: { width: 57, height: 36 },
-  grabSlop: 12,
-  dragFrom: 2,
-  failFrom: 10,
-  hitSlop: 12,
+  thumbDrop: 0.5,
+  // Held, it turns into a clear glass lens ×1.57 its size, centred on it.
+  glass: { width: 58, height: 38 },
+  // A drag grabs the thumb only when it starts this close to its sides (and anywhere in the slider's height).
+  grabSlop: 4,
+  // Ticks: dots this wide, centred this far below the track's centre, over the thumb's travel.
+  tick: { size: 3, below: 8.5 },
+  // The value icons: SF Symbols at the body text style, `inset` in from the ends and `gap` from the track (their ink).
+  icon: { inset: 2, gap: 10, scale: 1.15 },
+  // In a list, the row around it: a slider with plain icons sits in a 45.3pt row.
+  rowPadding: 7.2,
   disabledOpacity: 0.5,
-  labelGap: 8,
-  labelSize: 17,
   accessibilitySteps: 10,
 } as const;
 
 export const sliderMotion = {
-  follow: { duration: 120, dampingRatio: 1, overshootClamping: true },
-  overhang: {
-    reach: 9,
-    from: 6,
-    softness: 25,
-    thin: 0.05,
-    shift: 0.33,
-    out: { duration: 80, dampingRatio: 1 },
-    back: { duration: 300, dampingRatio: 1 },
-    bump: 1.6,
-  },
-  fill: { duration: 120, dampingRatio: 1 },
   lens: {
     glide: true,
     holdAfterRelease: 0,

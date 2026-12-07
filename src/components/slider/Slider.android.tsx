@@ -1,24 +1,39 @@
-import { AndroidHaptics, performAndroidHapticsAsync } from 'expo-haptics';
-import { useEffect } from 'react';
-import { StyleSheet, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
+import { useContext, useEffect } from 'react';
+import {
+  I18nManager,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type AccessibilityActionEvent,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { lensSlider, sliderMetrics, sliderMotion } from './tokens';
-import type { SliderProps } from './types';
+import type { SliderIcon, SliderProps } from './types';
+import { FormRowContext } from '../../core/hosted';
+import { MaterialSymbol } from '../../core/icons/MaterialSymbol';
 import { Lens } from '../../core/lens/Lens';
-import { lensMotion } from '../../core/lens/tokens';
 import { useLens, type LensBounds } from '../../core/lens/useLens';
+import { bodyType, textCategory } from '../../core/textSize';
 import { useLucentTheme } from '../../theme/LucentProvider';
 
-const { height, track, thumb, glass, grabSlop, dragFrom, failFrom } = sliderMetrics;
+const { height, thumb, glass, grabSlop, tick, icon: iconMetrics } = sliderMetrics;
 const half = thumb.width / 2;
+// iOS 27.2 draws the thumb half a point below the track's centre.
+const thumbY = height / 2 + sliderMetrics.thumbDrop;
 
 interface Range {
   min: number;
   max: number;
   step: number;
+  // The values the thumb can reach: `lowerLimit`/`upperLimit` within `min`/`max`.
+  low: number;
+  high: number;
+  // Values the thumb lands on (ticks without a step snap there too, as UISlider's allowsTickValuesOnly); empty: any.
+  stops: number[];
 }
 
 const clamp = (value: number, min: number, max: number) => {
@@ -26,200 +41,337 @@ const clamp = (value: number, min: number, max: number) => {
   return Math.min(max, Math.max(min, value));
 };
 
-const snap = (value: number, { min, max, step }: Range) => {
+const snap = (value: number, range: Range) => {
   'worklet';
-  const top = Math.max(min, max);
-  const clamped = clamp(value, min, top);
-  return step > 0 ? Math.min(top, min + Math.round((clamped - min) / step) * step) : clamped;
+  const clamped = clamp(value, range.low, range.high);
+  if (range.step > 0) {
+    const stepped = range.min + Math.round((clamped - range.min) / range.step) * range.step;
+    return clamp(stepped, range.low, range.high);
+  }
+  if (range.stops.length > 0) {
+    let best = range.stops[0];
+    for (const stop of range.stops) if (Math.abs(stop - clamped) < Math.abs(best - clamped)) best = stop;
+    return clamp(best, range.low, range.high);
+  }
+  return clamped;
 };
 
-const positionOf = (value: number, { min, max }: Range, width: number) => {
+// Where a value puts the thumb's centre, from the slider's left: its centre travels between the track's ends, inset by
+// half its width.
+const positionOf = (value: number, range: Range, width: number) => {
   'worklet';
-  const along = max > min ? (clamp(value, min, max) - min) / (max - min) : 0;
-  return half + along * Math.max(0, width - thumb.width);
+  const span = range.max - range.min;
+  const amount = span > 0 ? (clamp(value, range.min, range.max) - range.min) / span : 0;
+  return half + amount * Math.max(0, width - thumb.width);
 };
 
 const valueAt = (position: number, range: Range, width: number) => {
   'worklet';
-  const span = Math.max(1, width - thumb.width);
-  return snap(range.min + ((position - half) / span) * (range.max - range.min), range);
+  const travel = Math.max(1, width - thumb.width);
+  return range.min + ((position - half) / travel) * (range.max - range.min);
 };
 
-export const Slider = ({ value, onValueChange, min = 0, max = 1, step = 0, disabled = false, testID }: SliderProps) => {
-  const { color, solid } = useLucentTheme();
-  const range = useSharedValue<Range>({ min, max, step });
+// The ticks' values: a count spread evenly, each tick's own, or (a stepped slider without ticks) every step, as iOS
+// 26 draws them.
+const tickValues = (ticks: SliderProps['ticks'], min: number, max: number, step: number) => {
+  if (Array.isArray(ticks)) return ticks.map((entry) => entry.value);
+  const count = typeof ticks === 'number' ? ticks : step > 0 ? Math.floor((max - min) / step + 1e-9) + 1 : 0;
+  if (count < 1) return [];
+  if (count === 1) return [min];
+  return Array.from({ length: count }, (_, index) => min + ((max - min) * index) / (count - 1));
+};
+
+const rtl = I18nManager.isRTL;
+
+export const Slider = ({
+  value,
+  onValueChange,
+  min = 0,
+  max = 1,
+  step,
+  disabled = false,
+  testID,
+  tintColor,
+  minimumValueIcon,
+  maximumValueIcon,
+  accessibilityLabel,
+  onSlidingStart,
+  onSlidingComplete,
+  lowerLimit,
+  upperLimit,
+  neutralValue,
+  ticks,
+  thumb: thumbVisibility = 'automatic',
+  style,
+}: SliderProps) => {
+  const { color, scheme } = useLucentTheme();
+  const blend = scheme === 'dark' ? 'screen' : 'multiply';
+  const row = useContext(FormRowContext);
+  const { fontScale } = useWindowDimensions();
+  const thumbless = thumbVisibility === 'hidden';
+  const trackHeight = thumbless ? sliderMetrics.thumblessTrack : sliderMetrics.track;
+  const stepSize = step !== undefined && step > 0 ? step : 0;
+  const marks = tickValues(ticks, min, max, stepSize);
+  const low = Math.max(min, lowerLimit ?? min);
+  const high = Math.max(low, Math.min(max, upperLimit ?? max));
+  const next: Range = {
+    min,
+    max,
+    step: stepSize,
+    low,
+    high,
+    stops: stepSize > 0 ? [] : ticks !== undefined ? marks : [],
+  };
+
+  const range = useSharedValue<Range>(next);
   const width = useSharedValue(0);
   const bounds = useSharedValue<LensBounds>({ min: half, max: half });
   const lens = useLens(half, bounds, sliderMotion.lens);
-  const current = useSharedValue(snap(value, { min, max, step }));
+  const current = useSharedValue(snap(value, next));
   const held = useSharedValue(false);
-  const grab = useSharedValue(0);
-  const edge = useSharedValue(0);
-  const pull = useSharedValue(0);
+  const neutral = useSharedValue(neutralValue ?? min);
+
+  const boundsOf = (r: Range, w: number): LensBounds => ({
+    min: positionOf(r.low, r, w),
+    max: positionOf(r.high, r, w),
+  });
 
   useEffect(() => {
-    const next = { min, max, step };
     range.set(next);
+    neutral.set(neutralValue ?? min);
+    bounds.set(boundsOf(next, width.get()));
     if (!held.get()) {
       const settled = snap(value, next);
       current.set(settled);
       lens.x.set(positionOf(settled, next, width.get()));
     }
-  }, [value, min, max, step]);
+  }, [value, min, max, stepSize, low, high, neutralValue, JSON.stringify(marks)]);
 
   const layout = (event: LayoutChangeEvent) => {
-    const next = event.nativeEvent.layout.width;
-    width.set(next);
-    bounds.set({ min: half, max: Math.max(half, next - half) });
-    if (!held.get()) {
-      lens.x.set(positionOf(current.get(), range.get(), next));
-    }
+    const w = event.nativeEvent.layout.width;
+    width.set(w);
+    bounds.set(boundsOf(range.get(), w));
+    if (!held.get()) lens.x.set(positionOf(current.get(), range.get(), w));
   };
 
-  const tick = () => performAndroidHapticsAsync(AndroidHaptics.Segment_Frequent_Tick);
-  const changed = (next: number) => onValueChange(next);
+  const changed = (to: number) => onValueChange(to);
+  const started = (at: number) => onSlidingStart?.(at);
+  const completed = (at: number) => onSlidingComplete?.(at);
+
+  // Finger positions arrive from the left; the slider's minimum is at its leading end.
+  const fromStart = (x: number) => {
+    'worklet';
+    return rtl ? width.get() - x : x;
+  };
 
   const pan = usePanGesture({
-    enabled: !disabled,
-    activeOffsetX: [-dragFrom, dragFrom],
-    failOffsetY: [-failFrom, failFrom],
+    enabled: !disabled && !thumbless,
+    minDistance: 0,
     onBegin: (event) => {
-      const at = lens.x.get();
-      if (Math.abs(event.x - at) > half + grabSlop) {
-        return;
-      }
+      const finger = fromStart(event.x);
+      // Only the thumb grabs: a touch on the track does nothing, as on iOS.
+      if (Math.abs(finger - lens.x.get()) > half + grabSlop) return;
       held.set(true);
-      grab.set(at - event.x);
-      lens.press(event.x);
+      lens.press(finger);
+      scheduleOnRN(started, current.get());
     },
     onUpdate: (event) => {
-      if (!held.get()) {
-        return;
-      }
-      const { min, max } = bounds.get();
-      const raw = event.x + grab.get();
-      const finger = clamp(raw, min, max);
-      const next = valueAt(finger, range.get(), width.get());
-      const excess = raw - finger;
-      const { reach, from, softness, out, bump } = sliderMotion.overhang;
-      const beyond = Math.max(0, Math.abs(excess) - from);
-      const stretch = Math.sign(excess) * reach * (1 - Math.exp(-beyond / softness));
-      const side = beyond > 0 ? Math.sign(excess) : 0;
-      if (side !== edge.get()) {
-        edge.set(side);
-        if (side !== 0) {
-          lens.kick(bump);
-        }
-      }
-      pull.set(withSpring(stretch, out));
-      const to = (range.get().step > 0 ? positionOf(next, range.get(), width.get()) : finger) + stretch;
-      lens.x.set(withSpring(to, sliderMotion.follow));
-      if (next !== current.get()) {
-        current.set(next);
-        scheduleOnRN(changed, next);
-        if (range.get().step > 0) {
-          scheduleOnRN(tick);
-        }
+      if (!held.get()) return;
+      const finger = fromStart(event.x);
+      lens.move(finger);
+      const r = range.get();
+      const to = snap(valueAt(lens.x.get(), r, width.get()), r);
+      if (to !== current.get()) {
+        current.set(to);
+        scheduleOnRN(changed, to);
       }
     },
     onFinalize: () => {
-      if (!held.get()) {
-        return;
-      }
+      if (!held.get()) return;
       held.set(false);
-      edge.set(0);
-      pull.set(withSpring(0, sliderMotion.overhang.back));
       lens.release(positionOf(current.get(), range.get(), width.get()));
+      scheduleOnRN(completed, current.get());
     },
   });
 
-  const trackStyle = useAnimatedStyle(() => {
-    const { thin, shift } = sliderMotion.overhang;
-    const amount = pull.get();
-    return { transform: [{ translateX: amount * shift }, { scaleY: 1 - Math.abs(amount) * thin }] };
+  // The fill runs from the minimum's end of the track (or the neutral value's thumb position) to the thumb's centre.
+  const fillStyle = useAnimatedStyle(() => {
+    const w = width.get();
+    const r = range.get();
+    const from = neutral.get() > r.min ? positionOf(neutral.get(), r, w) : 0;
+    const to = thumbless ? positionOf(current.get(), r, w) : lens.x.get();
+    // At the minimum the thumb covers the whole fill, as iOS's: none of its rounded end peeks past the thumb's.
+    const empty = from === 0 && to <= half + 0.5;
+    const start = Math.min(from, to);
+    const end = empty ? start : Math.max(from, to);
+    return { width: end - start, transform: [{ translateX: rtl ? w - end : start }] };
   });
 
-  const shown = useDerivedValue(() => withSpring(current.get() > range.get().min ? 1 : 0, sliderMotion.fill));
-
-  const fillStyle = useAnimatedStyle(() => ({
-    opacity: shown.get(),
-    transform: [{ translateX: lens.x.get() - width.get() }],
+  // The resting thumb's shadow, under the lens (which draws the white thumb itself).
+  const shadowStyle = useAnimatedStyle(() => ({
+    opacity: lens.solid.get(),
+    transform: [{ translateX: (rtl ? width.get() - lens.x.get() : lens.x.get()) - half }],
   }));
-
-  const shadowStyle = useAnimatedStyle(() => {
-    // Drawn solid, the thumb never lifts into a lens (core/lens), so its shadow stays under it.
-    if (solid) {
-      return { opacity: 1, transform: [{ translateX: lens.x.get() }, { scaleX: 1 }, { scaleY: 1 }] };
-    }
-    const land = lens.land.get();
-    return {
-      opacity: lens.solid.get(),
-      transform: [{ translateX: lens.x.get() }, { scaleX: 1 + land }, { scaleY: 1 - lensMotion.land.squash * land }],
-    };
-  });
 
   const adjust = (event: AccessibilityActionEvent) => {
     const direction =
       event.nativeEvent.actionName === 'increment' ? 1 : event.nativeEvent.actionName === 'decrement' ? -1 : 0;
-    if (disabled || direction === 0) {
-      return;
-    }
-    const amount = step > 0 ? step : (max - min) / sliderMetrics.accessibilitySteps;
-    const next = snap(current.get() + direction * amount, range.get());
-    if (next === current.get()) {
-      return;
-    }
-    current.set(next);
-    lens.x.set(positionOf(next, range.get(), width.get()));
-    onValueChange(next);
+    if (disabled || direction === 0) return;
+    const r = range.get();
+    const amount = stepSize > 0 ? stepSize : (max - min) / sliderMetrics.accessibilitySteps;
+    const to = snap(current.get() + direction * amount, r);
+    if (to === current.get()) return;
+    current.set(to);
+    lens.x.set(positionOf(to, r, width.get()));
+    onValueChange(to);
   };
 
-  return (
-    <GestureDetector gesture={pan}>
-      <View
-        testID={testID}
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityState={{ disabled }}
-        accessibilityValue={{ min, max, now: value }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={adjust}
-        hitSlop={sliderMetrics.hitSlop}
-        needsOffscreenAlphaCompositing={disabled}
-        onLayout={layout}
-        style={[styles.root, disabled && styles.disabled]}>
-        <Animated.View style={[styles.track, { backgroundColor: color.sliderTrack }, trackStyle]}>
-          <Animated.View style={[styles.fill, { backgroundColor: color.tint }, fillStyle]} />
-        </Animated.View>
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.shadow, { boxShadow: `0px 0px 10px ${color.sliderShadow}` }, shadowStyle]}
-        />
-        <Lens
-          lens={lens}
-          thumb={thumb}
-          glass={glass}
-          centerY={height / 2}
-          color={color.sliderThumb}
-          bend="pull"
-          tune={lensSlider}
-        />
+  const iconSize = bodyType[textCategory(fontScale)][0] * iconMetrics.scale;
+  const iconOf = (entry: SliderIcon | undefined, side: 'start' | 'end') =>
+    entry?.md ? (
+      <View style={side === 'start' ? styles.iconStart : styles.iconEnd}>
+        <MaterialSymbol name={entry.md} size={iconSize} tintColor={color.text} trim />
       </View>
-    </GestureDetector>
+    ) : null;
+
+  const slider = (
+    <View style={[styles.row, disabled && styles.disabled]} needsOffscreenAlphaCompositing={disabled}>
+      {iconOf(minimumValueIcon, 'start')}
+      <GestureDetector gesture={pan}>
+        <View
+          testID={testID}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={accessibilityLabel}
+          accessibilityState={{ disabled }}
+          accessibilityValue={{ min, max, now: value }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={adjust}
+          onLayout={layout}
+          style={styles.slider}>
+          {/* The track and ticks blend into what's behind, as iOS 27.2's: multiplied in light mode, screened in dark. */}
+          <View
+            style={[
+              styles.track,
+              {
+                height: trackHeight,
+                marginTop: -trackHeight / 2,
+                borderRadius: trackHeight / 2,
+                backgroundColor: color.sliderTrack,
+                mixBlendMode: blend,
+              },
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.track,
+              styles.fill,
+              {
+                height: trackHeight,
+                marginTop: -trackHeight / 2,
+                borderRadius: trackHeight / 2,
+                backgroundColor: tintColor ?? color.tint,
+              },
+              fillStyle,
+            ]}
+          />
+          {thumbless
+            ? null
+            : marks.map((mark) => (
+                <TickDot key={mark} value={mark} range={range} width={width} color={color.sliderTick} blend={blend} />
+              ))}
+          {thumbless ? null : (
+            <>
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.shadow,
+                  { boxShadow: `0px 0.5px 4px ${color.sliderShadow}, 0px 6px 13px ${color.sliderShadowFar}` },
+                  shadowStyle,
+                ]}
+              />
+              <Lens
+                lens={lens}
+                thumb={thumb}
+                glass={glass}
+                centerY={thumbY}
+                color={color.sliderThumb}
+                bend="pull"
+                tune={lensSlider}
+              />
+            </>
+          )}
+        </View>
+      </GestureDetector>
+      {iconOf(maximumValueIcon, 'end')}
+    </View>
+  );
+
+  if (!row) return <View style={[styles.alone, style]}>{slider}</View>;
+  return (
+    <View style={[{ paddingHorizontal: row.margin, paddingVertical: sliderMetrics.rowPadding }, style]}>
+      {slider}
+      {row.last ? null : (
+        <View
+          // Inset at both ends under a slider, as iOS 27.2's form draws it.
+          style={[
+            styles.separator,
+            { start: row.margin, end: row.margin, height: row.separatorWidth, backgroundColor: row.separator },
+          ]}
+          pointerEvents="none"
+        />
+      )}
+    </View>
+  );
+};
+
+// A tick: a dot under the track, at its value along the thumb's travel; the thumb covers the one it rests on.
+const TickDot = ({
+  value,
+  range,
+  width,
+  color,
+  blend,
+}: {
+  blend: 'screen' | 'multiply';
+  value: number;
+  range: ReturnType<typeof useSharedValue<Range>>;
+  width: ReturnType<typeof useSharedValue<number>>;
+  color: string;
+}) => {
+  const style = useAnimatedStyle(() => {
+    const at = positionOf(value, range.get(), width.get());
+    return { transform: [{ translateX: (rtl ? width.get() - at : at) - tick.size / 2 }] };
+  });
+  return (
+    <Animated.View pointerEvents="none" style={[styles.tick, { backgroundColor: color, mixBlendMode: blend }, style]} />
   );
 };
 
 const styles = StyleSheet.create({
-  root: { height, justifyContent: 'center' },
-  track: { height: track, borderRadius: track / 2, overflow: 'hidden' },
-  fill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: track / 2 },
+  alone: { alignSelf: 'stretch' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  slider: { flex: 1, height, justifyContent: 'center' },
+  track: { position: 'absolute', left: 0, right: 0, top: height / 2 },
+  fill: { right: undefined, width: 0 },
+  tick: {
+    position: 'absolute',
+    left: 0,
+    top: height / 2 + tick.below - tick.size / 2,
+    width: tick.size,
+    height: tick.size,
+    borderRadius: tick.size / 2,
+  },
   shadow: {
     position: 'absolute',
-    left: -half,
-    top: (height - thumb.height) / 2,
+    left: 0,
+    top: thumbY - thumb.height / 2,
     width: thumb.width,
     height: thumb.height,
     borderRadius: thumb.height / 2,
   },
+  iconStart: { marginStart: iconMetrics.inset, marginEnd: iconMetrics.gap },
+  iconEnd: { marginStart: iconMetrics.gap, marginEnd: iconMetrics.inset },
+  separator: { position: 'absolute', bottom: 0 },
   disabled: { opacity: sliderMetrics.disabledOpacity },
 });
