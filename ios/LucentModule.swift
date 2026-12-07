@@ -27,6 +27,9 @@ public class LucentModule: Module {
     // SwiftUI's ContentUnavailableView with its search variant: `LucentContentUnavailableView`.
     ExpoUIView(LucentContentUnavailableView.self)
 
+    // SwiftUI's Slider with iOS 26's ticks, neutral value, enabled bounds and thumb visibility: `LucentSliderView`.
+    ExpoUIView(LucentSliderView.self)
+
     // Holds a sideways drag that starts on a control for it, not the stack's swipe back: `SidewaysTouchView`.
     View(SidewaysTouchView.self) {}
 
