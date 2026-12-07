@@ -24,21 +24,35 @@ export const sliderMetrics = {
   accessibilitySteps: 10,
 } as const;
 
+// iOS 27.2's slider motion, fitted to simulator recordings (springs as Apple's { duration: 2π/ω, dampingRatio }).
 export const sliderMotion = {
   lens: {
-    glide: true,
+    // Pressed, the thumb lifts into the lens at once (ω 38, ζ 0.62), its white fading a little ahead of it.
+    pressDelay: 0,
+    pressSpring: { duration: 0.165, dampingRatio: 0.62 },
+    // Let go, it shrinks back where it is (ω 11.5, ζ 0.72: a 3% dip), whitening just behind the shrink.
+    slideAt: 0,
     holdAfterRelease: 0,
-    settleWithin: 60,
-    solidAt: 0.45,
-    shrink: { duration: 950, dampingRatio: 0.65 },
-    whiten: { duration: 300, dampingRatio: 1 },
-    stretchMax: 0.19,
-    carry: 0.3,
-    squash: 1.7,
-    wobble: { period: 0.85, damping: 0.75 },
-    landKick: 0.0032,
-    landSpring: { period: 0.7, damping: 0.9 },
+    arriveWithin: 30,
+    releaseShrink: { duration: 0.546, dampingRatio: 0.72 },
+    solidAt: 0.3,
+    glide: true,
+    // Back to a step it was pulled off: ω 47, ζ 0.72 (about 70ms).
+    edges: { lead: 47, trail: 47 },
+    landBump: 0,
+    // Moving, it widens and flattens with its speed: +2.4% wide, −3.6% tall at about 150pt/s, nothing at 32pt/s.
+    stretchMax: 0.024,
+    stretchFrom: 35,
+    stretchSpan: 115,
+    squash: 1.5,
   },
+  // Let go past an end, it springs back to it on ω 10 (ζ 0.84).
+  backFromEnd: { lead: 10, trail: 10 },
+  // Past an end it follows UIScrollView's rubber band: (1 − 1 / (past · 0.55 / 19.5 + 1)) · 19.5.
+  band: { constant: 0.55, dimension: 19.5 },
+  // Between steps (or ticks without a step) the thumb sits at A + step · q⁴ / (q⁴ + (1 − q)⁴), q the finger's way
+  // from one to the next: it resists near a step and flows through the middle (no spring; within 1pt of iOS).
+  magnet: 4,
 } as const;
 
 export const lensSlider: GlassMaterial = { rimPull: 9, rimPullBand: 5.8 };

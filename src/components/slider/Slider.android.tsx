@@ -1,3 +1,4 @@
+import { AndroidHaptics, performAndroidHapticsAsync } from 'expo-haptics';
 import { useContext, useEffect } from 'react';
 import {
   I18nManager,
@@ -71,6 +72,49 @@ const valueAt = (position: number, range: Range, width: number) => {
   return range.min + ((position - half) / travel) * (range.max - range.min);
 };
 
+// UIScrollView's rubber band, past an end.
+const band = (past: number) => {
+  'worklet';
+  const { constant, dimension } = sliderMotion.band;
+  return (1 - 1 / ((past * constant) / dimension + 1)) * dimension;
+};
+
+// Where the thumb sits for a finger at `want`: there, within its limits; past them, rubber-banded; with steps (or ticks
+// that snap), drawn toward the nearer one on iOS's curve.
+const placeOf = (want: number, range: Range, width: number) => {
+  'worklet';
+  const lo = positionOf(range.low, range, width);
+  const hi = positionOf(range.high, range, width);
+  if (want < lo) return lo - band(lo - want);
+  if (want > hi) return hi + band(want - hi);
+  const value = valueAt(want, range, width);
+  let a = value;
+  let b = value;
+  if (range.step > 0) {
+    a = range.min + Math.floor((value - range.min) / range.step) * range.step;
+    b = a + range.step;
+  } else if (range.stops.length > 0) {
+    a = range.stops[0];
+    b = range.stops[range.stops.length - 1];
+    for (const stop of range.stops) {
+      if (stop <= value) a = stop;
+      if (stop >= value) {
+        b = stop;
+        break;
+      }
+    }
+  } else {
+    return want;
+  }
+  const from = positionOf(clamp(a, range.low, range.high), range, width);
+  const to = positionOf(clamp(b, range.low, range.high), range, width);
+  if (to - from < 0.5) return from;
+  const q = clamp((want - from) / (to - from), 0, 1);
+  const n = sliderMotion.magnet;
+  const pulled = q ** n / (q ** n + (1 - q) ** n);
+  return from + (to - from) * pulled;
+};
+
 // The ticks' values: a count spread evenly, each tick's own, or (a stepped slider without ticks) every step, as iOS
 // 26 draws them.
 const tickValues = (ticks: SliderProps['ticks'], min: number, max: number, step: number) => {
@@ -120,7 +164,7 @@ export const Slider = ({
     step: stepSize,
     low,
     high,
-    stops: stepSize > 0 ? [] : ticks !== undefined ? marks : [],
+    stops: stepSize > 0 ? [] : ticks !== undefined ? [...marks].sort((a, b) => a - b) : [],
   };
 
   const range = useSharedValue<Range>(next);
@@ -157,6 +201,8 @@ export const Slider = ({
   const changed = (to: number) => onValueChange(to);
   const started = (at: number) => onSlidingStart?.(at);
   const completed = (at: number) => onSlidingComplete?.(at);
+  // A step reached, as iOS 26's stepped slider taps.
+  const tickHaptic = () => performAndroidHapticsAsync(AndroidHaptics.Segment_Frequent_Tick);
 
   // Finger positions arrive from the left; the slider's minimum is at its leading end.
   const fromStart = (x: number) => {
@@ -164,6 +210,7 @@ export const Slider = ({
     return rtl ? width.get() - x : x;
   };
 
+  const grab = useSharedValue(0);
   const pan = usePanGesture({
     enabled: !disabled && !thumbless,
     minDistance: 0,
@@ -172,24 +219,33 @@ export const Slider = ({
       // Only the thumb grabs: a touch on the track does nothing, as on iOS.
       if (Math.abs(finger - lens.x.get()) > half + grabSlop) return;
       held.set(true);
+      // It keeps where it was grabbed, moving with the finger one to one.
+      grab.set(lens.x.get() - finger);
       lens.press(finger);
       scheduleOnRN(started, current.get());
     },
     onUpdate: (event) => {
       if (!held.get()) return;
-      const finger = fromStart(event.x);
-      lens.move(finger);
       const r = range.get();
-      const to = snap(valueAt(lens.x.get(), r, width.get()), r);
+      const w = width.get();
+      const want = fromStart(event.x) + grab.get();
+      lens.x.set(placeOf(want, r, w));
+      const to = snap(valueAt(clamp(want, half, Math.max(half, w - half)), r, w), r);
       if (to !== current.get()) {
         current.set(to);
         scheduleOnRN(changed, to);
+        if (r.step > 0 || r.stops.length > 0) scheduleOnRN(tickHaptic);
       }
     },
     onFinalize: () => {
       if (!held.get()) return;
       held.set(false);
-      lens.release(positionOf(current.get(), range.get(), width.get()));
+      const r = range.get();
+      const w = width.get();
+      const at = lens.x.get();
+      const past = at < positionOf(r.low, r, w) - 0.5 || at > positionOf(r.high, r, w) + 0.5;
+      // Back to its value's place: from past an end on a slow spring, off a step on a quick one.
+      lens.release(positionOf(current.get(), r, w), false, past ? sliderMotion.backFromEnd : undefined);
       scheduleOnRN(completed, current.get());
     },
   });
