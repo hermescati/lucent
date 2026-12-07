@@ -1,14 +1,12 @@
 import type { Href } from 'expo-router';
 
-import glass from './glass';
-import glassContainer from './glass-container';
 import progressView from './progress-view';
 import slider from './slider';
 import stepper from './stepper';
 import type { Group, Story } from './types';
 
 /** Every story, in catalogue order. To add a component, write its story file and list it here. */
-export const stories: Story[] = [glass, glassContainer, slider, progressView, stepper];
+export const stories: Story[] = [slider, progressView, stepper];
 
 export const findStory = (slug: string) => stories.find((story) => story.slug === slug);
 
@@ -92,6 +90,12 @@ const screens: Entry[] = [
     summary: 'ContentUnavailableView: an empty state with a symbol, a title, what to do and search’s “No Results”',
     href: '/components/content-unavailable',
     group: 'views',
+  },
+  {
+    name: 'Glass',
+    summary: 'GlassView and GlassContainer: the Liquid Glass material, at every size and over any backdrop',
+    href: '/components/glass',
+    group: 'materials',
   },
   {
     name: 'Tab Bar',
