@@ -32,6 +32,7 @@ const behinds = [
   { key: 'photo', label: 'Photo' },
   { key: 'white', label: 'White' },
   { key: 'black', label: 'Black' },
+  { key: 'grey', label: 'Grey, 50%' },
   { key: 'stripes', label: 'Stripes, 16pt' },
   { key: 'colours', label: 'Colours' },
   { key: 'text', label: 'Text' },
@@ -46,7 +47,15 @@ const about =
 const prose =
   'Glass is mostly what’s behind it. This paragraph runs under the glass so its blur, its edge and the way it bends what’s behind it can be read against text. ';
 
-type Link = Partial<GlassParams> & { behind?: string; glass?: string; fallback?: GlassFallback };
+// `w`, `h` and `r` give the shape any size and corner radius, for measuring how the glass changes with size.
+type Link = Partial<GlassParams> & {
+  behind?: string;
+  glass?: string;
+  fallback?: GlassFallback;
+  w?: string;
+  h?: string;
+  r?: string;
+};
 
 // A link can set any setting and what's behind (for measuring). Each link opens the page afresh.
 export default function GlassScreen() {
@@ -86,8 +95,16 @@ const GlassPage = ({ link }: { link: Link }) => {
     (glassSettings[key].values as readonly { key: string; label: string }[]).find((value) => value.key === params[key])
       ?.label;
 
+  const sized =
+    link.w || link.h || link.r
+      ? {
+          ...(link.w ? { width: Number(link.w) } : null),
+          ...(link.h ? { height: Number(link.h) } : null),
+          ...(link.r ? { borderRadius: Number(link.r) } : null),
+        }
+      : null;
   const glass = (key?: string) => (
-    <GlassView key={key} {...glassPropsOf(params)} style={[glassShapeOf(params), styles.glass]}>
+    <GlassView key={key} {...glassPropsOf(params)} style={[glassShapeOf(params), sized, styles.glass]}>
       {params.content === 'label' ? <Text style={[styles.label, { color: color.text }]}>Liquid Glass</Text> : null}
     </GlassView>
   );
@@ -121,7 +138,12 @@ const GlassPage = ({ link }: { link: Link }) => {
           <Text style={[styles.proseText, { color: palette.text }]}>{prose.repeat(5)}</Text>
         </View>
       ) : (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: shown === 'white' ? '#FFFFFF' : '#000000' }]} />
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: shown === 'white' ? '#FFFFFF' : shown === 'grey' ? '#808080' : '#000000' },
+          ]}
+        />
       )}
     </>
   );
