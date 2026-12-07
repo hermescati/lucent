@@ -74,6 +74,10 @@ export const glassPress = {
 // The glow's strength brightens Android's glass about 255 levels per unit, a little more for small glass.
 export const glassViewPress = {
   spring: [32, 0.6, 16.5, 0.5],
+  // Dragged while held, it moves 2.15pt toward a finger 160pt off (1pt for 106 up) and stretches 1.2% along the drag,
+  // narrowing 1.3% across it (120 × 48): [stretch per its own length dragged, move per point dragged], no lean.
+  pull: [0.009, 0.0134],
+  lean: 0,
   wideFrom: 120,
   grow: 16,
   wideGrow: { base: 20, perShorter: 0.1, least: 4 },
