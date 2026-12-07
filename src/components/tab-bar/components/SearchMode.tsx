@@ -328,7 +328,13 @@ export const SearchMode = ({
             <Animated.View style={[styles.layer, inputStyle]}>
               <TextInput
                 ref={input}
-                style={[styles.input, styles.inputBox, fieldFont, mirrored && styles.inputMirrored, { color: color.text }]}
+                style={[
+                  styles.input,
+                  styles.inputBox,
+                  fieldFont,
+                  mirrored && styles.inputMirrored,
+                  { color: color.text },
+                ]}
                 value={query}
                 onChangeText={setQuery}
                 placeholder={placeholder}

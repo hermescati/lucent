@@ -7,7 +7,16 @@
  * any pan at all. This is that detector, adapted from react-native-screens (MIT): the measure fixed, and the pan set
  * up as iOS 26's, which starts anywhere on the screen once a drag goes right and leaves vertical scrolls alone.
  */
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type RefObject, type ReactNode } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type RefObject,
+  type ReactNode,
+} from 'react';
 import { findNodeHandle, I18nManager, StyleSheet, useWindowDimensions } from 'react-native';
 import { GestureDetector, GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
 import {
