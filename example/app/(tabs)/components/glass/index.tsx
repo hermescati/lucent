@@ -91,7 +91,8 @@ const GlassPage = ({ link }: { link: Link }) => {
     setParams((now) => {
       const values = glassSettings[key].values as readonly { key: string }[];
       const at = values.findIndex((value) => value.key === now[key]);
-      return { ...now, [key]: values[(at + 1) % values.length].key };
+      const step = key === 'glassEffectStyle' && now.styleStep === 'back' ? values.length - 1 : 1;
+      return { ...now, [key]: values[(at + step) % values.length].key };
     });
   const labelOf = (key: GlassSettingKey) =>
     (glassSettings[key].values as readonly { key: string; label: string }[]).find((value) => value.key === params[key])

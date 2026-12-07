@@ -22,6 +22,14 @@ export const glassSettings = {
       { key: 'none', label: 'none' },
     ],
   },
+  // Which way tapping glassEffectStyle steps, so every change between two styles can be animated and recorded.
+  styleStep: {
+    label: 'glassEffectStyle steps',
+    values: [
+      { key: 'forward', label: 'regular → clear → none' },
+      { key: 'back', label: 'none → clear → regular' },
+    ],
+  },
   animate: {
     label: 'animate (style change)',
     values: [

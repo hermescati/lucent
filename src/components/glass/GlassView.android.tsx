@@ -1,12 +1,25 @@
 import type { GlassViewProps } from 'expo-glass-effect';
-import { useContext, useEffect, useId, useState, type ComponentRef, type Ref } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
-import { useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Easing, useAnimatedProps, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { ContainerContext, cornersOf, radiusOf, resolveEffectStyle } from './helpers/shared';
 import { AnimatedNativeGlassView } from '../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../core/glass/material';
-import { glassPress } from '../../core/glass/presets';
+import { glassMorph, glassMorphAt } from '../../core/glass/morph';
+import { glassViewPress, glassViewPressOf } from '../../core/glass/presets';
+
+// A style change with `animate`, as expo-glass-effect asks UIKit for one (iOS 27.2, simulator):
+// - without `animationDuration`, UIView.animate's default spring, critically damped: the glass moves as ω 12.5 between
+//   regular and clear and back from none, ω 28 going to none (the material drops out ahead of the spring);
+// - with one, UIKit's ease-in-out over that many seconds.
+const styleOmega = { between: 12.5, toNone: 28 };
+const easeInOut = Easing.bezier(0.42, 0, 0.58, 1);
+
+const styleMotion = (target: number, omega: number, duration: number) =>
+  duration > 0
+    ? withTiming(target, { duration, easing: easeInOut })
+    : withSpring(target, { stiffness: omega * omega, damping: 2 * omega, mass: 1 });
 
 export const GlassView = ({
   glassEffectStyle,
@@ -24,25 +37,48 @@ export const GlassView = ({
   const effect = resolveEffectStyle(glassEffectStyle);
   const radius = radiusOf(style);
   const corners = cornersOf(style);
-  // Its longer side sizes the press's glow; its shorter side, the material (iOS 27's glass changes with it).
-  const [side, setSide] = useState(0);
-  const [shorter, setShorter] = useState(0);
-  const material = useGlassMaterial(effect.style, colorScheme, shorter);
+  // Its shorter side sets the material (iOS 27's glass changes with it); both sides, the press.
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const shorter = Math.min(size.width, size.height);
+  // Both materials, so a style change morphs from one to the other on the UI thread.
+  const morph = glassMorph(
+    useGlassMaterial('regular', colorScheme, shorter),
+    useGlassMaterial('clear', colorScheme, shorter),
+  );
+  const press = glassViewPressOf(size.width, size.height);
+  const clearness = useSharedValue(effect.style === 'clear' ? 1 : 0);
   const presence = useSharedValue(effect.style === 'none' ? 0 : 1);
+  const shown = useRef(effect.style);
 
   useEffect(() => {
-    const target = effect.style === 'none' ? 0 : 1;
-    presence.set(effect.animate ? withTiming(target, { duration: effect.duration }) : target);
-  }, [effect.style, effect.animate, effect.duration, presence]);
+    const from = shown.current;
+    shown.current = effect.style;
+    if (from === effect.style) return;
+    const clear = effect.style === 'clear' ? 1 : 0;
+    if (!effect.animate) {
+      if (effect.style !== 'none') clearness.set(clear);
+      presence.set(effect.style === 'none' ? 0 : 1);
+    } else if (effect.style === 'none') {
+      presence.set(styleMotion(0, styleOmega.toNone, effect.duration));
+    } else if (from === 'none') {
+      // Back from none, the glass arrives already as its style.
+      clearness.set(clear);
+      presence.set(styleMotion(1, styleOmega.between, effect.duration));
+    } else {
+      clearness.set(styleMotion(clear, styleOmega.between, effect.duration));
+    }
+  }, [effect.style, effect.animate, effect.duration, clearness, presence]);
 
   useEffect(() => () => container?.set(id, null), [container, id]);
 
-  const animatedProps = useAnimatedProps(() => ({ presence: presence.get() }));
+  const animatedProps = useAnimatedProps(() => ({
+    presence: presence.get(),
+    ...glassMorphAt(morph, clearness.get()),
+  }));
 
   const layout = (event: LayoutChangeEvent) => {
     const { x, y, width, height } = event.nativeEvent.layout;
-    setSide(Math.max(width, height));
-    setShorter(Math.min(width, height));
+    setSize({ width, height });
     container?.set(id, {
       x,
       y,
@@ -67,7 +103,7 @@ export const GlassView = ({
   return (
     <AnimatedNativeGlassView
       ref={ref as unknown as Ref<ComponentRef<typeof AnimatedNativeGlassView>>}
-      {...material}
+      {...morph.same}
       lift
       animatedProps={animatedProps}
       cornerRadius={radius}
@@ -77,9 +113,10 @@ export const GlassView = ({
       continuous={1}
       glassTint={tintColor}
       interactive={isInteractive}
-      pressGrow={glassPress.grow}
-      pressGlow={side >= glassPress.wideFrom ? glassPress.wideGlow : glassPress.glow}
-      pressGlowSpread={glassPress.glowSpread}
+      pressSpring={glassViewPress.spring}
+      pressGrow={press.grow}
+      pressGlow={press.glow}
+      pressGlowSpread={glassViewPress.glowSpread}
       style={style}
       onLayout={layout}
       {...rest}>

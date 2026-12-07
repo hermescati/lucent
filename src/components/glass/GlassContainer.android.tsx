@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ContainerContext, type GlassShape } from './helpers/shared';
 import { NativeGlassView } from '../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../core/glass/material';
-import { glassPress } from '../../core/glass/presets';
+import { glassViewPress, glassViewPressOf } from '../../core/glass/presets';
 
 const maxShapes = 4;
 const containerBlend = { base: 8, perSpacing: 0.45 };
@@ -47,15 +47,16 @@ export const GlassContainer = ({ spacing = 0, children, ...rest }: GlassContaine
         blendRound
         continuous={1}
         cornerRadius={Math.max(0, ...visible.map((shape) => shape.radius))}
-        pressGrow={glassPress.grow}
-        pressGlowSpread={glassPress.glowSpread}
-        pressShapes={visible.map((shape) =>
-          !shape.interactive
-            ? 0
-            : Math.max(shape.width, shape.height) >= glassPress.wideFrom
-              ? glassPress.wideGlow
-              : glassPress.glow,
+        pressSpring={glassViewPress.spring}
+        // One growth for the whole container (the native press takes one): its largest pressable shape's.
+        pressGrow={Math.max(
+          0,
+          ...visible
+            .filter((shape) => shape.interactive)
+            .map((shape) => glassViewPressOf(shape.width, shape.height).grow),
         )}
+        pressGlowSpread={glassViewPress.glowSpread}
+        pressShapes={visible.map((shape) => (shape.interactive ? glassViewPressOf(shape.width, shape.height).glow : 0))}
         shapes={
           visible.length > 0
             ? visible.flatMap((shape) => [shape.x, shape.y, shape.x + shape.width, shape.y + shape.height])

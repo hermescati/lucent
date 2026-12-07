@@ -65,6 +65,33 @@ export const glassPress = {
   tintedGlow: 0.7,
 };
 
+// A GlassView's press (isInteractive), iOS 27.2 (simulator, 2026-12-07), its glass uniformly scaled:
+// - Under 120pt along its longer side it grows 16pt along that side and brightens about +31 over grey; from 120pt it
+//   grows 20 − shorter/10 points (not under 4: 15.3 at 48pt tall, 6 at 140, 4 at 160 and up) and brightens about 1.1
+//   levels a point of it (+17 for 120 × 48, +6 for 200 × 140).
+// - Its spring: in ω 32, damping 0.6 (×1.139, settling ×1.128 on 120 × 48); out ω 16.5, damping 0.5 (dips to 0.978
+//   about 200ms after the finger lifts, rests by 350ms).
+// The glow's strength brightens Android's glass about 255 levels per unit, a little more for small glass.
+export const glassViewPress = {
+  spring: [32, 0.6, 16.5, 0.5],
+  wideFrom: 120,
+  grow: 16,
+  wideGrow: { base: 20, perShorter: 0.1, least: 4 },
+  glow: 0.125,
+  wideGlowPerLevel: 1 / 254,
+  glowSpread: 68,
+};
+
+/** How many points a pressed GlassView grows along its longer side, and how strongly it lights. */
+export const glassViewPressOf = (width: number, height: number) => {
+  const longer = Math.max(width, height);
+  const shorter = Math.min(width, height);
+  if (longer < glassViewPress.wideFrom) return { grow: glassViewPress.grow, glow: glassViewPress.glow };
+  const { base, perShorter, least } = glassViewPress.wideGrow;
+  const grow = Math.min(glassViewPress.grow, Math.max(least, base - perShorter * shorter));
+  return { grow, glow: 1.1 * grow * glassViewPress.wideGlowPerLevel };
+};
+
 export const lensPresets: Record<GlassScheme, GlassMaterial> = {
   dark: {
     blurRadius: 0,
