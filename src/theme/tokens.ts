@@ -35,6 +35,12 @@ export const glassSize = {
   clearSharp: { light: 2.8, dark: 3.2 },
   // Toward Tinted the frost averages plainly, as large glass does (stripes read as grey: 217 light, 83 dark at 48pt).
   tintedLift: 8,
+  // At Clear, the wide blur's radius by shorter side: 16pt stripes keep 15 levels light and 11 dark under a 320 x 200
+  // panel on iOS 27.2 (this gives 12 and 9); small glass keeps the bars' wide blur.
+  clearHazeRadius: [
+    [64, 40],
+    [200, 22],
+  ],
   light: {
     // The shadow's strength (0–1) and its blur's σ in points, fitted as a Gaussian of the shape.
     shadow: [
@@ -137,6 +143,17 @@ export const glassSize = {
       [140, 8],
       [200, 8],
     ],
+    // At Tinted, its tone (in place of the bars' lean toward black, which matches it at 48pt but not at 200, where iOS
+    // reads 85 over white and 75 over grey against the lean's 77 and 73).
+    tintedToneGain: [
+      [48, 0.3],
+      [200, 0.208],
+    ],
+    tintedToneBow: [
+      [48, 0.19],
+      [200, 0.26],
+    ],
+    tintedChroma: 0.5,
   },
 } as const;
 

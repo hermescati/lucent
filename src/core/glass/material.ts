@@ -130,12 +130,28 @@ export const sizedGlass = (scheme: LucentTheme['scheme'], side: number, level: n
     shadowSoft: 2,
     outset: Math.max(glass.pad, Math.ceil(glassSize.shadowOffset + sigma * 2.5)),
     haze: 1 - sharp,
+    // Toward Clear, large glass frosts with a narrower blur (iOS keeps the photo's lights as blobs and text lines).
+    hazeRadius: mix(glass.haze.radius, atSide(glassSize.clearHazeRadius, side), clearness),
     toneGain:
       'clearToneGain' in size
-        ? mix(atSide(size.toneGain, side), atSide(size.clearToneGain, side), clearness)
+        ? mix(
+            mix(atSide(size.toneGain, side), atSide(size.clearToneGain, side), clearness),
+            atSide(size.tintedToneGain, side),
+            tintedness,
+          )
         : atSide(size.toneGain, side),
     ...('toneBow' in size
-      ? { toneBow: mix(atSide(size.toneBow, side), atSide(size.clearToneBow, side), clearness) }
+      ? {
+          toneBow: mix(
+            mix(atSide(size.toneBow, side), atSide(size.clearToneBow, side), clearness),
+            atSide(size.tintedToneBow, side),
+            tintedness,
+          ),
+          // Dark Tinted is its tone above, not a lean toward black; the lean also halved its colour, as iOS's Tinted
+          // does (chroma over the photo 7 against Default's 14).
+          levelLean: 0,
+          chroma: glass.chroma[scheme] * (1 - glassSize.dark.tintedChroma * tintedness),
+        }
       : null),
     ...('toneBase' in size ? { toneBase: atSide(size.toneBase, side) } : null),
     hazeLift: mix('hazeLift' in size ? atSide(size.hazeLift, side) : 0.2, glassSize.tintedLift, tintedness),
