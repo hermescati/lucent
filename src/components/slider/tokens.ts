@@ -14,6 +14,8 @@ export const sliderMetrics = {
   glass: { width: 58, height: 38 },
   // A drag grabs the thumb only when it starts this close to its sides (and anywhere in the slider's height).
   grabSlop: 4,
+  // Android's 48dp touch target: the 31pt slider reaches 8.5 above and below (the thumb still grabs only near it).
+  hitSlop: { top: 8.5, bottom: 8.5 },
   // Ticks: dots this wide, centred this far below the track's centre, over the thumb's travel.
   tick: { size: 3, below: 8.5 },
   // The value icons: SF Symbols at the body text style, `inset` in from the ends and `gap` from the track (their ink).

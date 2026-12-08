@@ -198,6 +198,26 @@ const ink = (hex: string, { scale, lift }: Ink) => {
   return channels ? toHex(channels.map((channel) => channel * scale + 255 * lift)) : hex;
 };
 
+// A tint under Increase Contrast (iOS 27.2's slider fill; Android's high-contrast text). The system blue has its own
+// contrast blue; any other colour darkens by a fifth in light mode, and in dark mode brightens by a quarter, giving up
+// saturation for what it can't brighten: #FF9500 → #CC7700 / #FFB040, #34C759 → #2A9F47 / #41F96F.
+const systemContrastTint: Record<LucentScheme, string> = { dark: '#75BAFF', light: '#0654A3' };
+export const contrastTint = (hex: string, scheme: LucentScheme) => {
+  if (Object.values(systemTint).some((system) => system.toLowerCase() === hex.trim().toLowerCase())) {
+    return systemContrastTint[scheme];
+  }
+  const channels = parseHex(hex);
+  if (!channels) return hex;
+  const top = Math.max(...channels);
+  if (top === 0) return hex;
+  const bright = top / 255;
+  const want = bright * (scheme === 'light' ? 0.8 : 1.25);
+  const lift = Math.max(0, want - 1);
+  const to = Math.min(1, want) * 255;
+  // Each channel keeps its share of the brightest, pulled toward it by what overflowed.
+  return toHex(channels.map((channel) => (channel / top + (1 - channel / top) * lift) * to));
+};
+
 // One UI 9's grey for a tab that isn't selected (a community One UI 9 kit's navigation bar).
 const solidInk: Record<LucentScheme, string> = { dark: '#8A8A8A', light: '#505055' };
 const clear = 'rgba(0, 0, 0, 0)';

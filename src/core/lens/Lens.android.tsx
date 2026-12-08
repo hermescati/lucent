@@ -42,6 +42,8 @@ export const Lens = ({
   hazeMagnifyY,
   hazeBlurLead = 1,
   landGlass = false,
+  plain = false,
+  fromStart = false,
   thumbOpacity,
   children,
 }: LensProps) => {
@@ -49,6 +51,9 @@ export const Lens = ({
   // Drawn solid, there's no lens: the thumb keeps its resting shape and slides, as the tab bar's pill does, where an
   // opaque lens would be a blob outgrowing its track.
   const { scheme, solid } = useLucentTheme();
+  // Measured from the leading edge, the layers hang from it and move along it: leftward in right-to-left.
+  const sign = fromStart && I18nManager.isRTL ? -1 : 1;
+  const hang = (offset: number) => (fromStart ? { start: offset } : fromLeft(offset));
   const thumbPath = useMemo(() => continuousCapsule(thumb.width, thumb.height), [thumb.width, thumb.height]);
   const shape = () => {
     'worklet';
@@ -57,7 +62,8 @@ export const Lens = ({
     return [
       {
         translateX:
-          lens.x.get() - (lens.anchor.get() * Math.min(stretch, 0) * lerp(thumb.width, glass.width, form)) / 2,
+          sign *
+          (lens.x.get() - (lens.anchor.get() * Math.min(stretch, 0) * lerp(thumb.width, glass.width, form)) / 2),
       },
       {
         scaleX:
@@ -150,12 +156,21 @@ export const Lens = ({
   }));
 
   const thumbStyle = useAnimatedStyle(() => {
+    if (plain) {
+      return {
+        opacity: thumbOpacity?.get() ?? 1,
+        transform: [{ translateX: sign * lens.x.get() }, { scaleX: 1 }, { scaleY: 1 }],
+      };
+    }
     if (solid) {
       // A solid thumb stops at the ends: the held lens's pull past them would push it out of its track, where the
       // control clips it square.
       const { min, max } = lens.bounds.get();
       const x = max > min ? Math.min(max, Math.max(min, lens.x.get())) : lens.x.get();
-      return { opacity: thumbOpacity?.get() ?? 1, transform: [{ translateX: x }, { scaleX: 1 }, { scaleY: 1 }] };
+      return {
+        opacity: thumbOpacity?.get() ?? 1,
+        transform: [{ translateX: sign * x }, { scaleX: 1 }, { scaleY: 1 }],
+      };
     }
     const land = lens.land.get();
     const form = lens.form.get();
@@ -163,7 +178,7 @@ export const Lens = ({
     return {
       opacity: Math.min(1, lens.solid.get() * solidLead) * (thumbOpacity?.get() ?? 1),
       transform: [
-        { translateX: lens.x.get() },
+        { translateX: sign * lens.x.get() },
         {
           scaleX:
             (lerp(1, glass.width / thumb.width, form) * (1 + stretch) + lens.spread.get() / thumb.width) * (1 + land),
@@ -183,7 +198,7 @@ export const Lens = ({
         style={[
           styles.layer,
           {
-            ...fromLeft(-thumb.width / 2),
+            ...hang(-thumb.width / 2),
             top: centerY - thumb.height / 2,
             width: thumb.width,
             height: thumb.height,
@@ -198,14 +213,14 @@ export const Lens = ({
         ) : null}
       </Animated.View>
       {children}
-      {solid ? null : (
+      {solid || plain ? null : (
         <>
           <Animated.View
             pointerEvents="none"
             style={[
               styles.layer,
               {
-                ...fromLeft(-glass.width / 2),
+                ...hang(-glass.width / 2),
                 top: centerY - glass.height / 2,
                 width: glass.width,
                 height: glass.height,
@@ -232,7 +247,7 @@ export const Lens = ({
               style={[
                 styles.layer,
                 {
-                  ...fromLeft(-glass.width / 2),
+                  ...hang(-glass.width / 2),
                   top: centerY - glass.height / 2,
                   width: glass.width,
                   height: glass.height,

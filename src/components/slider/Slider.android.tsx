@@ -9,7 +9,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { lensSlider, sliderMetrics, sliderMotion } from './tokens';
@@ -20,6 +20,8 @@ import { Lens } from '../../core/lens/Lens';
 import { useLens, type LensBounds } from '../../core/lens/useLens';
 import { bodyType, textCategory } from '../../core/textSize';
 import { useLucentTheme } from '../../theme/LucentProvider';
+import { contrastTint } from '../../theme/colors';
+import { useHighTextContrast } from '../../theme/solid';
 
 const { height, thumb, glass, grabSlop, tick, icon: iconMetrics } = sliderMetrics;
 const half = thumb.width / 2;
@@ -126,6 +128,8 @@ const tickValues = (ticks: SliderProps['ticks'], min: number, max: number, step:
 };
 
 const rtl = I18nManager.isRTL;
+// The layers hang from the leading edge and move along it: leftward in right-to-left.
+const along = rtl ? -1 : 1;
 
 export const Slider = ({
   value,
@@ -149,6 +153,13 @@ export const Slider = ({
   style,
 }: SliderProps) => {
   const { color, scheme, solid } = useLucentTheme();
+  // Under Reduce Motion iOS 27.2 keeps the thumb as it is while held (no lens, stretch or shrink); its position moves
+  // as always. Drawn solid, it does the same.
+  const plain = useReducedMotion() || solid;
+  // Under Increase Contrast (here, high-contrast text) iOS 27.2 strengthens the fill alone.
+  const highContrast = useHighTextContrast();
+  const tint = tintColor ?? color.tint;
+  const fillColor = highContrast ? contrastTint(tint, scheme) : tint;
   // Drawn solid, the track and ticks are opaque: blended, they vanish over a dark photo in light mode.
   const blend = solid ? 'normal' : scheme === 'dark' ? 'screen' : 'multiply';
   const row = useContext(FormRowContext);
@@ -215,6 +226,7 @@ export const Slider = ({
   const pan = usePanGesture({
     enabled: !disabled && !thumbless,
     minDistance: 0,
+    hitSlop: sliderMetrics.hitSlop,
     onBegin: (event) => {
       const finger = fromStart(event.x);
       // Only the thumb grabs: a touch on the track does nothing, as on iOS.
@@ -261,14 +273,14 @@ export const Slider = ({
     const empty = from === 0 && to <= half + 0.5;
     const start = Math.min(from, to);
     const end = empty ? start : Math.max(from, to);
-    return { width: end - start, transform: [{ translateX: rtl ? w - end : start }] };
+    return { width: end - start, transform: [{ translateX: along * start }] };
   });
 
-  // The resting thumb's shadow, under the lens (which draws the white thumb itself). Drawn solid, the thumb stays a
-  // thumb while held, so its shadow stays too.
+  // The resting thumb's shadow, under the lens (which draws the white thumb itself). Plain, the thumb stays a thumb
+  // while held, so its shadow stays too.
   const shadowStyle = useAnimatedStyle(() => ({
-    opacity: solid ? 1 : lens.solid.get(),
-    transform: [{ translateX: (rtl ? width.get() - lens.x.get() : lens.x.get()) - half }],
+    opacity: plain ? 1 : lens.solid.get(),
+    transform: [{ translateX: along * (lens.x.get() - half) }],
   }));
 
   const adjust = (event: AccessibilityActionEvent) => {
@@ -328,7 +340,7 @@ export const Slider = ({
                 height: trackHeight,
                 marginTop: -trackHeight / 2,
                 borderRadius: trackHeight / 2,
-                backgroundColor: tintColor ?? color.tint,
+                backgroundColor: fillColor,
               },
               fillStyle,
             ]}
@@ -356,6 +368,8 @@ export const Slider = ({
                 color={color.sliderThumb}
                 bend="pull"
                 tune={lensSlider}
+                plain={plain}
+                fromStart
               />
             </>
           )}
@@ -399,7 +413,7 @@ const TickDot = ({
 }) => {
   const style = useAnimatedStyle(() => {
     const at = positionOf(value, range.get(), width.get());
-    return { transform: [{ translateX: (rtl ? width.get() - at : at) - tick.size / 2 }] };
+    return { transform: [{ translateX: along * (at - tick.size / 2) }] };
   });
   return (
     <Animated.View pointerEvents="none" style={[styles.tick, { backgroundColor: color, mixBlendMode: blend }, style]} />
@@ -410,11 +424,11 @@ const styles = StyleSheet.create({
   alone: { alignSelf: 'stretch' },
   row: { flexDirection: 'row', alignItems: 'center' },
   slider: { flex: 1, height, justifyContent: 'center' },
-  track: { position: 'absolute', left: 0, right: 0, top: height / 2 },
-  fill: { right: undefined, width: 0 },
+  track: { position: 'absolute', start: 0, end: 0, top: height / 2 },
+  fill: { end: undefined, width: 0 },
   tick: {
     position: 'absolute',
-    left: 0,
+    start: 0,
     top: height / 2 + tick.below - tick.size / 2,
     width: tick.size,
     height: tick.size,
@@ -422,7 +436,7 @@ const styles = StyleSheet.create({
   },
   shadow: {
     position: 'absolute',
-    left: 0,
+    start: 0,
     top: thumbY - thumb.height / 2,
     width: thumb.width,
     height: thumb.height,

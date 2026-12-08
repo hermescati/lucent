@@ -33,5 +33,12 @@ export interface LensProps {
   hazeMagnifyY?: number;
   hazeBlurLead?: number;
   landGlass?: boolean;
+  /**
+   * No lens: the thumb keeps its resting shape and follows `lens.x` as it is, past the ends too (iOS 27.2's slider
+   * under Reduce Motion, and drawn solid).
+   */
+  plain?: boolean;
+  /** `lens.x` is measured from the leading edge (the right in right-to-left), not from the left. */
+  fromStart?: boolean;
   children?: ReactNode;
 }
