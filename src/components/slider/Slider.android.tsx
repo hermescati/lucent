@@ -148,8 +148,9 @@ export const Slider = ({
   thumb: thumbVisibility = 'automatic',
   style,
 }: SliderProps) => {
-  const { color, scheme } = useLucentTheme();
-  const blend = scheme === 'dark' ? 'screen' : 'multiply';
+  const { color, scheme, solid } = useLucentTheme();
+  // Drawn solid, the track and ticks are opaque: blended, they vanish over a dark photo in light mode.
+  const blend = solid ? 'normal' : scheme === 'dark' ? 'screen' : 'multiply';
   const row = useContext(FormRowContext);
   const { fontScale } = useWindowDimensions();
   const thumbless = thumbVisibility === 'hidden';
@@ -263,9 +264,10 @@ export const Slider = ({
     return { width: end - start, transform: [{ translateX: rtl ? w - end : start }] };
   });
 
-  // The resting thumb's shadow, under the lens (which draws the white thumb itself).
+  // The resting thumb's shadow, under the lens (which draws the white thumb itself). Drawn solid, the thumb stays a
+  // thumb while held, so its shadow stays too.
   const shadowStyle = useAnimatedStyle(() => ({
-    opacity: lens.solid.get(),
+    opacity: solid ? 1 : lens.solid.get(),
     transform: [{ translateX: (rtl ? width.get() - lens.x.get() : lens.x.get()) - half }],
   }));
 
@@ -389,7 +391,7 @@ const TickDot = ({
   color,
   blend,
 }: {
-  blend: 'screen' | 'multiply';
+  blend: 'screen' | 'multiply' | 'normal';
   value: number;
   range: ReturnType<typeof useSharedValue<Range>>;
   width: ReturnType<typeof useSharedValue<number>>;
