@@ -19,7 +19,7 @@ props: a tint, value icons at the ends, ticks, a neutral value, limits within th
   and its shadow, the glass lens it turns into while held, the ticks and icons, and every motion, frame by frame.
 
 <p align="center">
-  <img src="../media/slider.webp" width="540" alt="Lucent's slider on Android" />
+  <img src="../media/slider.webp" width="540" alt="Lucent's slider on Android in dark mode over a photo, with sun icons: the thumb is pressed into a glass lens, dragged past the right end, where the track stretches and the icon bounces, back past the left end, then to the middle and let go, shrinking back to the thumb" />
 </p>
 
 > Try it: in the [playground](../../example), open **Components → Sliders**. Every prop below has a row there, **Behind
