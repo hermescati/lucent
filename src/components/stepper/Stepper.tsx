@@ -85,6 +85,9 @@ export const Stepper = ({
   if (hosted) return stepper;
   return (
     <Host
+      // A Host keeps the sizing it first laid out with: adding or removing a label (bare and hugging, or a full-width
+      // row) makes a new one.
+      key={bare ? 'bare' : 'row'}
       matchContents={bare ? true : { vertical: true }}
       style={[!bare && styles.row, hidden && styles.hidden, style]}
       pointerEvents={hidden ? 'none' : 'auto'}
