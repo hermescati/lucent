@@ -1,11 +1,10 @@
 import type { Href } from 'expo-router';
 
 import progressView from './progress-view';
-import stepper from './stepper';
 import type { Group, Story } from './types';
 
 /** Every story, in catalogue order. To add a component, write its story file and list it here. */
-export const stories: Story[] = [progressView, stepper];
+export const stories: Story[] = [progressView];
 
 export const findStory = (slug: string) => stories.find((story) => story.slug === slug);
 
@@ -64,6 +63,12 @@ const screens: Entry[] = [
     name: 'Sliders',
     summary: 'Slider: drag the thumb, with value icons, ticks, a neutral value, limits and a thumbless style',
     href: '/components/sliders',
+    group: 'controls',
+  },
+  {
+    name: 'Steppers',
+    summary: 'Stepper: minus and plus, with a label, decimals, steps of your own, sizes and a tint',
+    href: '/components/steppers',
     group: 'controls',
   },
   {

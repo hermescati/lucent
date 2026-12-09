@@ -61,7 +61,7 @@ const Side = ({ plus, enabled, colors, onStep }: SideProps) => {
 };
 
 export const Stepper = ({
-  value,
+  value = 0,
   onValueChange,
   min = 0,
   max = 100,
@@ -85,7 +85,7 @@ export const Stepper = ({
     const next = Math.min(max, Math.max(min, current.current + delta));
     if (next === current.current) return;
     current.current = next;
-    onValueChange(next);
+    onValueChange?.(next);
   };
 
   const control = (

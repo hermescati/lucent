@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 import type { StepperProps } from './types';
 
 export const Stepper = ({
-  value,
+  value = 0,
   onValueChange,
   min = 0,
   max = 100,
@@ -31,7 +31,7 @@ export const Stepper = ({
         min={disabled ? value : min}
         max={disabled ? value : max}
         step={step}
-        onValueChange={onValueChange}
+        onValueChange={(next) => onValueChange?.(next)}
         modifiers={bare ? [labelsHidden()] : []}
       />
     </Host>
