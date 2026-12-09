@@ -19,7 +19,7 @@ current-value label, progress that runs by itself across a span of time, the sty
   shading, the labels, the spinner at each size and its pace, and a timer's bar and clock.
 
 <p align="center">
-  <img src="../media/progress-view.webp" width="540" alt="Lucent's progress view on Android" />
+  <img src="../media/progress-view.webp" width="540" alt="Lucent's progress view on Android in dark mode: a bar labelled Downloading, with 3 of 10 files under it, filling from empty to full, then the spinner with its label, stepping a spoke at a time" />
 </p>
 
 > Try it: in the [playground](../../example), open **Components → Progress Views**. Every prop below has a row there
