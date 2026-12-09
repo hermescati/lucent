@@ -9,7 +9,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { lensSlider, sliderMetrics, sliderMotion } from './tokens';
@@ -246,8 +246,9 @@ export const Slider = ({
       const to = snap(valueAt(clamp(want, half, Math.max(half, w - half)), r, w), r);
       if (to !== current.get()) {
         current.set(to);
-        scheduleOnRN(changed, to);
+        // The haptic first, so it lands with the step rather than behind the app's render of the new value.
         if (r.step > 0 || r.stops.length > 0) scheduleOnRN(tickHaptic);
+        scheduleOnRN(changed, to);
       }
     },
     onFinalize: () => {
@@ -264,7 +265,7 @@ export const Slider = ({
   });
 
   // The fill runs from the minimum's end of the track (or the neutral value's thumb position) to the thumb's centre.
-  const fillStyle = useAnimatedStyle(() => {
+  const span = useDerivedValue(() => {
     const w = width.get();
     const r = range.get();
     const from = neutral.get() > r.min ? positionOf(neutral.get(), r, w) : 0;
@@ -272,8 +273,27 @@ export const Slider = ({
     // At the minimum the thumb covers the whole fill, as iOS's: none of its rounded end peeks past the thumb's.
     const empty = from === 0 && to <= half + 0.5;
     const start = Math.min(from, to);
-    const end = empty ? start : Math.max(from, to);
-    return { width: end - start, transform: [{ translateX: along * start }] };
+    return { start, end: empty ? start : Math.max(from, to) };
+  });
+  // Drawn with transforms alone, so a drag lays nothing out: two round caps and, between them, a full-width bar scaled
+  // to the gap (a plain rectangle scales without distorting; the caps overlap its ends).
+  const cap = trackHeight;
+  const fillBody = useAnimatedStyle(() => {
+    const { start, end } = span.get();
+    const w = width.get();
+    const length = Math.max(0.01, end - start - cap);
+    return {
+      opacity: end > start && w > 0 ? 1 : 0,
+      transform: [{ translateX: along * ((start + end) / 2 - w / 2) }, { scaleX: w > 0 ? length / w : 1 }],
+    };
+  });
+  const fillStartCap = useAnimatedStyle(() => {
+    const { start, end } = span.get();
+    return { opacity: end > start ? 1 : 0, transform: [{ translateX: along * start }] };
+  });
+  const fillEndCap = useAnimatedStyle(() => {
+    const { start, end } = span.get();
+    return { opacity: end > start ? 1 : 0, transform: [{ translateX: along * (end - cap) }] };
   });
 
   // The resting thumb's shadow, under the lens (which draws the white thumb itself). Plain, the thumb stays a thumb
@@ -333,18 +353,30 @@ export const Slider = ({
             ]}
           />
           <Animated.View
+            pointerEvents="none"
             style={[
               styles.track,
-              styles.fill,
-              {
-                height: trackHeight,
-                marginTop: -trackHeight / 2,
-                borderRadius: trackHeight / 2,
-                backgroundColor: fillColor,
-              },
-              fillStyle,
+              { height: trackHeight, marginTop: -trackHeight / 2, backgroundColor: fillColor },
+              fillBody,
             ]}
           />
+          {[fillStartCap, fillEndCap].map((capStyle, index) => (
+            <Animated.View
+              key={index}
+              pointerEvents="none"
+              style={[
+                styles.cap,
+                {
+                  width: cap,
+                  height: cap,
+                  marginTop: -cap / 2,
+                  borderRadius: cap / 2,
+                  backgroundColor: fillColor,
+                },
+                capStyle,
+              ]}
+            />
+          ))}
           {thumbless
             ? null
             : marks.map((mark) => (
@@ -425,7 +457,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   slider: { flex: 1, height, justifyContent: 'center' },
   track: { position: 'absolute', start: 0, end: 0, top: height / 2 },
-  fill: { end: undefined, width: 0 },
+  cap: { position: 'absolute', start: 0, top: height / 2 },
   tick: {
     position: 'absolute',
     start: 0,
