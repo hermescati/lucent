@@ -20,7 +20,7 @@ or not), a label, `disabled`, callbacks as a side is pressed and let go, and ste
   blends into what's behind, the pressed half, the divider, the glyphs at the ends, and the pace of a held side.
 
 <p align="center">
-  <img src="../media/stepper.webp" width="540" alt="Lucent's stepper on Android" />
+  <img src="../media/stepper.webp" width="540" alt="Lucent's stepper on Android in dark mode over a photo, labelled Quantity: plus tapped twice and minus once, each half darkening as it's touched, then plus held, stepping every half second and then faster, up to 10, where its glyph greys, then minus held back down" />
 </p>
 
 > Try it: in the [playground](../../example), open **Components → Steppers**. Every prop below has a row there, **Behind
@@ -88,7 +88,7 @@ All measured on iOS 27.2:
 - **Size:** a 93×32 capsule at every text size; a label grows with the text. A 1pt divider between the halves, inset
   4pt top and bottom, and a 13pt minus and plus.
 - **Fill:** blends into what's behind, as iOS's does: multiplied in light mode, screened in dark.
-- **Press:** a side steps as it's touched, and its half darkens at once, back as it's let go (black over black in dark
+- **Press:** a side steps as it's touched, and its half darkens and its glyph grows ×1.06 at once, back as it's let go (black over black in dark
   mode). Held, it steps again every half second, every tenth of a second from 3 seconds, and every twentieth from about
   4.4 seconds. `onSteppingStart` and `onSteppingComplete` fire as it's pressed and let go.
 - **At an end** that side's glyph greys to the tertiary label; the fill stays.
