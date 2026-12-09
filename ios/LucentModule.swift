@@ -32,6 +32,8 @@ public class LucentModule: Module {
 
     // SwiftUI's Stepper with decimals, disabled, editing callbacks and custom steps: `LucentStepperView`.
     ExpoUIView(LucentStepperView.self)
+    // SwiftUI's ProgressView with total, currentValueLabel, style and size: `LucentProgressView`.
+    ExpoUIView(LucentProgressView.self)
 
     // Holds a sideways drag that starts on a control for it, not the stack's swipe back: `SidewaysTouchView`.
     View(SidewaysTouchView.self) {}
