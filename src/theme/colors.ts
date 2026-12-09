@@ -43,6 +43,10 @@ export interface LucentColors {
   sliderShadow: string;
   sliderShadowFar: string;
   sliderTick: string;
+  stepperFill: string;
+  stepperPressed: string;
+  stepperDivider: string;
+  stepperGlyphOff: string;
   segmentedTrack: string;
   segmentedThumb: string;
   segmentedShadow: string;
@@ -99,6 +103,12 @@ const baseColors: Record<LucentScheme, Omit<LucentColors, Derived>> = {
     sliderShadow: 'rgba(0, 0, 0, 0.12)',
     sliderShadowFar: 'rgba(0, 0, 0, 0.06)',
     sliderTick: '#38383A',
+    // iOS 27.2 screens the stepper's fill onto what's behind (18 over black, nothing over white); a pressed half
+    // multiplies instead (×0.91: black over black), under the 30% separator between the halves.
+    stepperFill: '#121213',
+    stepperPressed: '#E9E9EA',
+    stepperDivider: 'rgba(235, 235, 245, 0.3)',
+    stepperGlyphOff: 'rgba(235, 235, 245, 0.3)',
     segmentedTrack: 'rgba(118, 118, 128, 0.24)',
     segmentedThumb: 'rgba(235, 235, 245, 0.3)',
     segmentedShadow: 'rgba(0, 0, 0, 0)',
@@ -141,6 +151,12 @@ const baseColors: Record<LucentScheme, Omit<LucentColors, Derived>> = {
     sliderShadow: 'rgba(0, 0, 0, 0.12)',
     sliderShadowFar: 'rgba(0, 0, 0, 0.06)',
     sliderTick: '#D1D1CF',
+    // iOS 27.2 multiplies the stepper's fill into what's behind (×0.93: 226 over the page), a pressed half more
+    // (×0.85), under the 30% separator between the halves.
+    stepperFill: '#EEEEEF',
+    stepperPressed: '#DADADB',
+    stepperDivider: 'rgba(60, 60, 67, 0.3)',
+    stepperGlyphOff: 'rgba(60, 60, 67, 0.3)',
     segmentedTrack: 'rgba(118, 118, 128, 0.12)',
     segmentedThumb: '#FFFFFF',
     segmentedShadow: 'rgba(0, 0, 0, 0.015)',
