@@ -12,8 +12,9 @@ const { width, height, dividerWidth, dividerInset, glyph, stroke } = stepperMetr
 // The halves meet on a whole pixel, so the seam under the divider doesn't show what's behind through a blended edge.
 const half = PixelRatio.roundToNearestPixel(width / 2);
 
-const Glyph = ({ plus, color }: { plus: boolean; color: string }) => (
-  <View style={styles.glyph}>
+const Glyph = ({ plus, color, pressed }: { plus: boolean; color: string; pressed: boolean }) => (
+  // Pressed, the glyph grows with its half, at once (iOS 27.2: ×1.06, stroke and all).
+  <View style={[styles.glyph, pressed && styles.pressedGlyph]}>
     <View style={[styles.bar, { backgroundColor: color }]} />
     {plus ? <View style={[styles.bar, styles.upright, { backgroundColor: color }]} /> : null}
   </View>
@@ -109,15 +110,21 @@ const Side = ({
         stop();
         onHold(false);
       }}
-      style={[
-        styles.side,
-        plus ? styles.end : styles.start,
-        // Pressed, the half darkens what's behind it more, in both schemes (black over black in dark mode).
-        pressed
-          ? { backgroundColor: pressedFill, mixBlendMode: pressedBlend }
-          : { backgroundColor: fill, mixBlendMode: blend },
-      ]}>
-      <Glyph plus={plus} color={enabled ? color.text : offGlyph} />
+      // Square, the fill's layer rounds itself: a rounded parent would clip it into a layer of its own, blending with nothing.
+      style={[styles.side, { width: plus ? width - half : half }]}>
+      {/* The fill alone blends, in a layer under the glyph: blended itself, a white glyph multiplied onto black would vanish. */}
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          plus ? styles.end : styles.start,
+          // Pressed, the half darkens what's behind it more, in both schemes (black over black in dark mode).
+          pressed
+            ? { backgroundColor: pressedFill, mixBlendMode: pressedBlend }
+            : { backgroundColor: fill, mixBlendMode: blend },
+        ]}
+      />
+      <Glyph plus={plus} color={enabled ? color.text : offGlyph} pressed={pressed} />
     </Pressable>
   );
 };
@@ -271,5 +278,6 @@ const styles = StyleSheet.create({
   glyph: { width: glyph, height: glyph, alignItems: 'center', justifyContent: 'center' },
   bar: { position: 'absolute', width: glyph, height: stroke, borderRadius: stroke / 2 },
   upright: { transform: [{ rotate: '90deg' }] },
+  pressedGlyph: { transform: [{ scale: stepperMetrics.pressedGlyph }] },
   separator: { position: 'absolute', bottom: 0 },
 });

@@ -7,8 +7,10 @@ export const stepperMetrics = {
   dividerWidth: 1,
   dividerInset: 4,
   // The minus and the plus: as wide as each other, a bar this thick.
-  glyph: 12.7,
-  stroke: 1.7,
+  glyph: 13,
+  stroke: 5 / 3,
+  // Pressed, the glyph scales by this, at once, and back as it's let go.
+  pressedGlyph: 1.06,
   // A label at the leading edge, at the body text style, the stepper at the trailing edge.
   label: { fontSize: 17, lineHeight: 22 },
   // In a list, the row around it: 51.7pt tall.
