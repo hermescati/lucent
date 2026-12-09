@@ -41,7 +41,9 @@ struct LucentSliderView: ExpoSwiftUI.View {
   }
 
   var body: some View {
-    thumbVisibility(slider)
+    // SwiftUI keeps a slider's step, ticks and thumb visibility from when it first drew them (a thumb hidden and shown
+    // again stays hidden): a change to any makes a new slider (the value lives here, so it carries over).
+    thumbVisibility(slider).id(identity)
       .tint(props.tint)
       .disabled(props.disabled)
       .onAppear { value = clamp(props.value) }
@@ -56,6 +58,10 @@ struct LucentSliderView: ExpoSwiftUI.View {
           props.onValueChanged(["value": newValue, "eventCount": eventCount])
         }
       }
+  }
+
+  private var identity: String {
+    "\(props.step ?? 0)|\(props.tickCount)|\(props.tickValues)|\(props.tickLabels)|\(props.thumbHidden)"
   }
 
   private var bounds: ClosedRange<Double> {

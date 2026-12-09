@@ -9,3 +9,5 @@
 - the motion follows iOS's recordings: the lens grows on the press and shrinks back frosting white, the thumb follows the finger one to one, resists near steps and flows between them, rubber-bands past the ends and springs back, with a haptic tick at each step;
 - Reduce Motion keeps the plain thumb, high-contrast text strengthens the fill as iOS's Increase Contrast does, right to left is mirrored, and the touch area reaches 48dp;
 - the solid fallback paints the track and ticks opaque and keeps the thumb's shadow while held.
+- the end icons bounce as a drag reaches the minimum or maximum, the thumbless slider drags (thickening while held), and labelled ticks mark values without snapping to them, as on iOS;
+- iOS now follows changes to `step`, `ticks`, `thumb` and `tintColor` after the slider first draws (they kept their first values), and takes `LucentProvider`'s tint.

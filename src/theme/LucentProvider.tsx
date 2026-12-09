@@ -100,6 +100,9 @@ export const useLucentTheme = (tintColor?: string, colorScheme?: 'auto' | Lucent
   };
 };
 
+/** The provider's tint, as set (unset when it sets none: the system's). */
+export const useLucentTint = () => useContext(LucentContext).tintColor;
+
 /** The provider's typeface, as set (unset when it sets none). */
 export const useLucentTypeface = () => useContext(LucentContext).typeface;
 

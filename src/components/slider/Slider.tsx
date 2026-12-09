@@ -5,6 +5,7 @@ import { StyleSheet, type ColorValue, type NativeSyntheticEvent } from 'react-na
 
 import type { SliderProps } from './types';
 import { SwiftUIHostedContext } from '../../core/hosted';
+import { useLucentTint } from '../../theme/LucentProvider';
 
 interface NativeProps {
   value: number;
@@ -21,7 +22,7 @@ interface NativeProps {
   minimumSymbol: string;
   maximumSymbol: string;
   label: string;
-  tint?: ColorValue;
+  tint?: ColorValue | null;
   disabled: boolean;
   modifiers?: SliderProps['modifiers'];
   testID?: string;
@@ -61,6 +62,9 @@ export const Slider = ({
   const list = Array.isArray(ticks) ? ticks : [];
   // In a `List` or `FieldGroup` it's one of the form's rows; elsewhere it brings its own `Host`.
   const hosted = useContext(SwiftUIHostedContext);
+  // The fill's tint: this slider's, else the app's. Sent as null when neither is set, so going back to the system's
+  // reaches the native view (a prop left out keeps its last value there).
+  const appTint = useLucentTint();
   const slider = (
     <NativeSlider
       value={value}
@@ -77,7 +81,7 @@ export const Slider = ({
       minimumSymbol={minimumValueIcon?.sf ?? ''}
       maximumSymbol={maximumValueIcon?.sf ?? ''}
       label={accessibilityLabel ?? ''}
-      tint={tintColor}
+      tint={tintColor ?? appTint ?? null}
       disabled={disabled}
       modifiers={modifiers}
       testID={testID}
