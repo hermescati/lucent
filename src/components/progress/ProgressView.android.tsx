@@ -1,30 +1,118 @@
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  Easing,
+  ReduceMotion,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
-import { bar, label as labelText, progressColors } from './tokens';
+import { bar, currentLabel, label as labelText, spinnerGap, spinnerSizes } from './tokens';
 import type { ProgressViewProps } from './types';
-import { Spinner, spinner } from '../../core/spinner';
+import { Spinner } from '../../core/spinner';
 import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
-export const ProgressView = ({ value, label, tintColor, hidden, testID, style }: ProgressViewProps) => {
-  const { color, scheme } = useLucentTheme(tintColor);
-  const labelFont = useFontResolver()(labelText.fontSize, '400', useWindowDimensions().fontScale);
-  const colors = progressColors[scheme];
-  const determinate = value != null;
-  const fraction = determinate ? Math.min(Math.max(value, 0), 1) : 0;
+// A timer's label, as iOS's: minutes and seconds, the time left (or, not counting down, gone by).
+const clock = (seconds: number) => {
+  const whole = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+};
 
-  if (!determinate) {
+/**
+ * A timer's progress: where it is now, from 0 to 1 (filled), and, once a second, the clock for its label. The bar
+ * moves every frame on the UI thread, linearly, as iOS's does.
+ */
+const useTimer = (interval: ProgressViewProps['timerInterval'], countsDown: boolean) => {
+  const lower = interval?.lower.getTime();
+  const upper = interval?.upper.getTime();
+  const fraction = useSharedValue(0);
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (lower === undefined || upper === undefined || upper <= lower) return;
+    const span = upper - lower;
+    const at = (now: number) => Math.min(Math.max((now - lower) / span, 0), 1);
+    const shown = (gone: number) => (countsDown ? 1 - gone : gone);
+    const now = Date.now();
+    fraction.set(shown(at(now)));
+    if (now < upper) {
+      fraction.set(
+        withTiming(shown(1), {
+          duration: upper - Math.max(now, lower),
+          easing: Easing.linear,
+          // Progress is information, not decoration: it keeps moving with Reduce Motion on, as iOS's does.
+          reduceMotion: ReduceMotion.Never,
+        }),
+      );
+    }
+    const tick = () => {
+      const time = Date.now();
+      const gone = Math.min(Math.max(time - lower, 0), span);
+      setSeconds((countsDown ? span - gone : gone) / 1000);
+    };
+    tick();
+    const id = setInterval(tick, 250);
+    return () => {
+      clearInterval(id);
+      cancelAnimation(fraction);
+    };
+  }, [lower, upper, countsDown, fraction]);
+  return { running: lower !== undefined, fraction, clock: clock(seconds) };
+};
+
+export const ProgressView = ({
+  value,
+  total = 1,
+  label,
+  currentValueLabel,
+  timerInterval,
+  countsDown = true,
+  progressStyle = 'automatic',
+  size = 'regular',
+  tintColor,
+  hidden,
+  testID,
+  accessibilityLabel,
+  style,
+}: ProgressViewProps) => {
+  const { color } = useLucentTheme(tintColor);
+  const fontScale = useWindowDimensions().fontScale;
+  const font = useFontResolver();
+  const labelFont = font(labelText.fontSize, '400', fontScale);
+  const currentFont = font(currentLabel.fontSize, '400', fontScale);
+  const timer = useTimer(timerInterval, countsDown);
+  const determinate = value != null || timer.running;
+  const fraction = value != null ? Math.min(Math.max(value / (total > 0 ? total : 1), 0), 1) : 0;
+  const current = timer.running ? timer.clock : currentValueLabel;
+
+  const fill = useAnimatedStyle(() => {
+    const shown = timer.running ? timer.fraction.get() : fraction;
+    return { width: `${shown * 100}%`, minWidth: shown > 0 ? bar.minFill : 0 };
+  });
+
+  const name = label ?? accessibilityLabel;
+  const percent = Math.round((timer.running ? 0 : fraction) * 100);
+
+  // No value, or circular: iOS draws the spinner (it has no ring on iPhone), its label and current value under it.
+  if (progressStyle === 'circular' || (progressStyle === 'automatic' && !determinate)) {
     return (
       <View
         testID={testID}
         accessibilityRole="progressbar"
-        accessibilityLabel={label}
+        accessibilityLabel={name}
+        accessibilityValue={determinate && !timer.running ? { min: 0, max: 100, now: percent } : undefined}
         accessibilityState={{ busy: true }}
-        style={[styles.indeterminate, hidden && styles.hidden, style]}>
-        <Spinner color={colors.spinner} />
+        style={[styles.circular, hidden && styles.hidden, style]}>
+        {/* A spinner takes only its own tint: iOS draws it grey under the app's accent colour. */}
+        <Spinner size={spinnerSizes[size]} color={tintColor} />
         {label ? (
-          <Text numberOfLines={1} style={[styles.label, labelFont, styles.spinnerLabel, { color: colors.label }]}>
+          <Text style={[styles.label, labelFont, styles.spinnerLabel, { color: color.progressSecondary }]}>
             {label}
           </Text>
+        ) : null}
+        {determinate && current ? (
+          <Text style={[styles.current, currentFont, { color: color.progressSecondary }]}>{current}</Text>
         ) : null}
       </View>
     );
@@ -34,28 +122,31 @@ export const ProgressView = ({ value, label, tintColor, hidden, testID, style }:
     <View
       testID={testID}
       accessibilityRole="progressbar"
-      accessibilityLabel={label}
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }}
-      style={[styles.determinate, hidden && styles.hidden, style]}>
-      {label ? (
-        <Text numberOfLines={1} style={[styles.label, labelFont, styles.barLabel, { color: colors.text }]}>
-          {label}
+      accessibilityLabel={name}
+      accessibilityValue={determinate && !timer.running ? { min: 0, max: 100, now: percent } : undefined}
+      style={[styles.linear, hidden && styles.hidden, style]}>
+      {label ? <Text style={[styles.label, labelFont, styles.barLabel, { color: color.text }]}>{label}</Text> : null}
+      <View style={[styles.track, { backgroundColor: color.progressTrack }]}>
+        {determinate ? <Animated.View style={[styles.fill, { backgroundColor: color.tint }, fill]} /> : null}
+      </View>
+      {current ? (
+        <Text style={[styles.current, currentFont, styles.barCurrent, { color: color.progressSecondary }]}>
+          {current}
         </Text>
       ) : null}
-      <View style={[styles.track, { backgroundColor: colors.track }]}>
-        <View style={[styles.fill, { width: `${fraction * 100}%`, backgroundColor: color.tint }]} />
-      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   hidden: { opacity: 0 },
-  indeterminate: { alignSelf: 'flex-start', alignItems: 'center' },
-  determinate: { alignSelf: 'stretch' },
+  circular: { alignSelf: 'center', alignItems: 'center' },
+  linear: { alignSelf: 'stretch' },
   label: { fontSize: labelText.fontSize, lineHeight: labelText.lineHeight, includeFontPadding: false },
-  spinnerLabel: { marginTop: spinner.gap },
-  barLabel: { marginBottom: bar.gap },
+  current: { fontSize: currentLabel.fontSize, lineHeight: currentLabel.lineHeight, includeFontPadding: false },
+  spinnerLabel: { marginTop: spinnerGap, textAlign: 'center' },
+  barLabel: { marginBottom: bar.labelGap },
+  barCurrent: { marginTop: bar.currentGap },
   track: { height: bar.height, borderRadius: bar.height / 2, overflow: 'hidden' },
   fill: { height: bar.height, borderRadius: bar.height / 2 },
 });

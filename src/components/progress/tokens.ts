@@ -1,13 +1,19 @@
-/** SwiftUI's `ProgressView` on iOS 26, measured on the iPhone 18 Pro simulator, in points. */
+/** SwiftUI's `ProgressView` on iOS 27.2, measured on the iPhone 18 Pro Max simulator, in points. */
 export const bar = {
   height: 4,
-  // Between the label's line and the bar.
-  gap: 3,
+  // Any value above 0 draws at least this much fill (twice the bar's height); 0 draws none.
+  minFill: 8,
+  // Between the label's line and the bar, and between the bar and the current-value label's line.
+  labelGap: 3,
+  currentGap: 2,
 } as const;
 
+// The label: body text, above a bar (primary) or under a spinner (secondary). The current-value label: footnote,
+// secondary, under the bar (or under the spinner's label).
 export const label = { fontSize: 17, lineHeight: 22 } as const;
+export const currentLabel = { fontSize: 13, lineHeight: 18 } as const;
 
-export const progressColors = {
-  light: { track: 'rgba(120, 120, 128, 0.2)', spinner: '#8E8E93', label: 'rgba(60, 60, 67, 0.6)', text: '#000000' },
-  dark: { track: 'rgba(120, 120, 128, 0.36)', spinner: '#8E8E93', label: 'rgba(235, 235, 245, 0.6)', text: '#FFFFFF' },
-} as const;
+// The spinner at each control size: mini and small draw alike, as do large and extraLarge.
+export const spinnerSizes = { mini: 14, small: 14, regular: 20, large: 35, extraLarge: 35 } as const;
+// Between the spinner and its label's line.
+export const spinnerGap = 5;

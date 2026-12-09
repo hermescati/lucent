@@ -47,6 +47,9 @@ export interface LucentColors {
   stepperPressed: string;
   stepperDivider: string;
   stepperGlyphOff: string;
+  // The progress bar's track, and the grey of the spinner, its label and a bar's current-value label.
+  progressTrack: string;
+  progressSecondary: string;
   segmentedTrack: string;
   segmentedThumb: string;
   segmentedShadow: string;
@@ -109,6 +112,8 @@ const baseColors: Record<LucentScheme, Omit<LucentColors, Derived>> = {
     stepperPressed: '#E9E9EA',
     stepperDivider: 'rgba(235, 235, 245, 0.3)',
     stepperGlyphOff: 'rgba(235, 235, 245, 0.3)',
+    progressTrack: 'rgba(120, 120, 128, 0.36)',
+    progressSecondary: 'rgba(235, 235, 245, 0.6)',
     segmentedTrack: 'rgba(118, 118, 128, 0.24)',
     segmentedThumb: 'rgba(235, 235, 245, 0.3)',
     segmentedShadow: 'rgba(0, 0, 0, 0)',
@@ -157,6 +162,8 @@ const baseColors: Record<LucentScheme, Omit<LucentColors, Derived>> = {
     stepperPressed: '#DADADB',
     stepperDivider: 'rgba(60, 60, 67, 0.3)',
     stepperGlyphOff: 'rgba(60, 60, 67, 0.3)',
+    progressTrack: 'rgba(120, 120, 128, 0.2)',
+    progressSecondary: 'rgba(60, 60, 67, 0.6)',
     segmentedTrack: 'rgba(118, 118, 128, 0.12)',
     segmentedThumb: '#FFFFFF',
     segmentedShadow: 'rgba(0, 0, 0, 0.015)',
