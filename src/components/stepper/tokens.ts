@@ -24,3 +24,24 @@ export const stepperMotion = {
   fastest: 50,
   fastestFrom: 4400,
 } as const;
+
+// The solid fallback draws opaque: the fill and the pressed half as iOS 27.2's blend comes out over the page.
+export const stepperSolid = {
+  light: { fill: '#E2E2E8', pressed: '#CECED4' },
+  dark: { fill: '#121213', pressed: '#000000' },
+} as const;
+
+// Under Increase Contrast (Android's high-contrast text) iOS 27.2 draws the stepper stronger, in plain translucent
+// colours rather than blends (fitted over white and black).
+export const stepperContrast = {
+  light: {
+    fill: 'rgba(60, 60, 67, 0.4)',
+    pressed: 'rgba(10, 10, 18, 0.4)',
+    divider: 'rgba(60, 60, 67, 0.7)',
+  },
+  dark: {
+    fill: 'rgba(235, 235, 245, 0.2)',
+    pressed: 'rgba(135, 135, 145, 0.2)',
+    divider: 'rgba(235, 235, 245, 0.55)',
+  },
+} as const;

@@ -1,11 +1,12 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { PixelRatio, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { stepperMetrics, stepperMotion } from './tokens';
+import { stepperContrast, stepperMetrics, stepperMotion, stepperSolid } from './tokens';
 import type { StepperProps } from './types';
 import { FormRowContext } from '../../core/hosted';
 import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 import type { LucentColors } from '../../theme/colors';
+import { useHighTextContrast } from '../../theme/solid';
 
 const { width, height, dividerWidth, dividerInset, glyph, stroke } = stepperMetrics;
 // The halves meet on a whole pixel, so the seam under the divider doesn't show what's behind through a blended edge.
@@ -24,6 +25,10 @@ interface SideProps {
   enabled: boolean;
   disabled: boolean;
   color: LucentColors;
+  fill: string;
+  pressedFill: string;
+  // A glyph that can't step: the tertiary label, stronger under Increase Contrast.
+  offGlyph: string;
   blend: 'multiply' | 'screen' | 'normal';
   pressedBlend: 'multiply' | 'normal';
   name?: string;
@@ -33,7 +38,21 @@ interface SideProps {
 }
 
 /** One half: it steps as it's touched and keeps stepping while held, faster the longer, as iOS 27.2's does. */
-const Side = ({ plus, enabled, disabled, color, blend, pressedBlend, name, value, onStep, onHold }: SideProps) => {
+const Side = ({
+  plus,
+  enabled,
+  disabled,
+  color,
+  fill,
+  pressedFill,
+  offGlyph,
+  blend,
+  pressedBlend,
+  name,
+  value,
+  onStep,
+  onHold,
+}: SideProps) => {
   const [pressed, setPressed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The latest step, for a hold that outlives the render it started in.
@@ -95,10 +114,10 @@ const Side = ({ plus, enabled, disabled, color, blend, pressedBlend, name, value
         plus ? styles.end : styles.start,
         // Pressed, the half darkens what's behind it more, in both schemes (black over black in dark mode).
         pressed
-          ? { backgroundColor: color.stepperPressed, mixBlendMode: pressedBlend }
-          : { backgroundColor: color.stepperFill, mixBlendMode: blend },
+          ? { backgroundColor: pressedFill, mixBlendMode: pressedBlend }
+          : { backgroundColor: fill, mixBlendMode: blend },
       ]}>
-      <Glyph plus={plus} color={enabled ? color.text : color.stepperGlyphOff} />
+      <Glyph plus={plus} color={enabled ? color.text : offGlyph} />
     </Pressable>
   );
 };
@@ -125,8 +144,14 @@ export const Stepper = ({
   const row = useContext(FormRowContext);
   // As iOS 27.2's: the fill multiplies into what's behind in light mode and screens onto it in dark; drawn solid, it's
   // opaque.
-  const blend = solid ? 'normal' : scheme === 'dark' ? 'screen' : 'multiply';
-  const pressedBlend = solid ? 'normal' : 'multiply';
+  // Under Increase Contrast (high-contrast text), stronger plain colours, as iOS 27.2 draws then.
+  const contrast = useHighTextContrast() ? stepperContrast[scheme] : null;
+  const plainColours = solid || contrast !== null;
+  const blend = plainColours ? 'normal' : scheme === 'dark' ? 'screen' : 'multiply';
+  const pressedBlend = plainColours ? 'normal' : 'multiply';
+  const fill = contrast?.fill ?? (solid ? stepperSolid[scheme].fill : color.stepperFill);
+  const pressedFill = contrast?.pressed ?? (solid ? stepperSolid[scheme].pressed : color.stepperPressed);
+  const divider = contrast?.divider ?? color.stepperDivider;
   const custom = onIncrement !== undefined || onDecrement !== undefined;
   // The value it's shown, kept between renders so a held side steps from where it got to.
   const current = useRef(value);
@@ -151,6 +176,9 @@ export const Stepper = ({
         enabled={custom ? onDecrement !== undefined : value > min}
         disabled={disabled}
         color={color}
+        fill={fill}
+        pressedFill={pressedFill}
+        offGlyph={contrast?.divider ?? color.stepperGlyphOff}
         blend={blend}
         pressedBlend={pressedBlend}
         name={name}
@@ -163,6 +191,9 @@ export const Stepper = ({
         enabled={custom ? onIncrement !== undefined : value < max}
         disabled={disabled}
         color={color}
+        fill={fill}
+        pressedFill={pressedFill}
+        offGlyph={contrast?.divider ?? color.stepperGlyphOff}
         blend={blend}
         pressedBlend={pressedBlend}
         name={name}
@@ -170,7 +201,7 @@ export const Stepper = ({
         onStep={() => (custom ? onIncrement?.() : stepBy(step))}
         onHold={hold}
       />
-      <View pointerEvents="none" style={[styles.divider, { backgroundColor: color.stepperDivider }]} />
+      <View pointerEvents="none" style={[styles.divider, { backgroundColor: divider }]} />
     </View>
   );
 
