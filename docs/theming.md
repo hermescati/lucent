@@ -128,6 +128,7 @@ It returns `fontSize`, `lineHeight` (for a text style), and `fontFamily`, `fontW
 | Badge and search  | `badge`, `badgeText`, `clearButton`                                                                                                             |
 | Switch            | `switchOn`, `switchOff`, `switchThumb`                                                                                                          |
 | Slider            | `sliderTrack`, `sliderThumb`, `sliderShadow`, `sliderShadowFar`, `sliderTick`                                                                   |
+| Stepper           | `stepperFill`, `stepperPressed`, `stepperDivider`, `stepperGlyphOff`                                                                            |
 | Segmented control | `segmentedTrack`, `segmentedThumb`, `segmentedShadow`                                                                                           |
 | Button            | `buttonFill`, `buttonDestructive`, `buttonDisabled`                                                                                             |
 
