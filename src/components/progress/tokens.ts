@@ -6,6 +6,8 @@ export const bar = {
   // Between the label's line and the bar, and between the bar and the current-value label's line.
   labelGap: 3,
   currentGap: 2,
+  // The fill is shaded top to bottom, 2% darker at its top edge, whatever its tint (the track is flat).
+  fillShade: 'linear-gradient(rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0))',
 } as const;
 
 // The label: body text, above a bar (primary) or under a spinner (secondary). The current-value label: footnote,
