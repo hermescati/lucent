@@ -9,10 +9,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { bar, currentLabel, label as labelText, spinnerGap, spinnerSizes } from './tokens';
+import { bar, currentLabel, label as labelText, progressContrastTrack, spinnerGap, spinnerSizes } from './tokens';
 import type { ProgressViewProps } from './types';
-import { Spinner } from '../../core/spinner';
+import { Spinner, spinner } from '../../core/spinner';
 import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
+import { useHighTextContrast } from '../../theme/solid';
 
 // A timer's label, as iOS's: minutes and seconds, the time left rounded up (6.85s left reads 0:07), or, not counting
 // down, the time gone by rounded down.
@@ -79,7 +80,10 @@ export const ProgressView = ({
   accessibilityLabel,
   style,
 }: ProgressViewProps) => {
-  const { color } = useLucentTheme(tintColor);
+  const { color, scheme } = useLucentTheme(tintColor);
+  const contrast = useHighTextContrast();
+  const secondary = contrast ? spinner.contrast[scheme] : color.progressSecondary;
+  const track = contrast ? progressContrastTrack[scheme] : color.progressTrack;
   const fontScale = useWindowDimensions().fontScale;
   const font = useFontResolver();
   const labelFont = font(labelText.fontSize, '400', fontScale);
@@ -94,28 +98,29 @@ export const ProgressView = ({
     return { width: `${shown * 100}%`, minWidth: shown > 0 ? bar.minFill : 0 };
   });
 
-  const name = label ?? accessibilityLabel;
+  // Read as VoiceOver reads iOS's: one element, the label and the current value ("Downloading, 3 of 10 files", 30%).
+  const name = [label ?? accessibilityLabel, determinate ? current : undefined].filter(Boolean).join(', ') || undefined;
   const percent = Math.round((timer.running ? 0 : fraction) * 100);
+  const spoken = determinate && !timer.running ? { min: 0, max: 100, now: percent, text: `${percent}%` } : undefined;
 
   // No value, or circular: iOS draws the spinner (it has no ring on iPhone), its label and current value under it.
   if (progressStyle === 'circular' || (progressStyle === 'automatic' && !determinate)) {
     return (
       <View
         testID={testID}
+        accessible
         accessibilityRole="progressbar"
         accessibilityLabel={name}
-        accessibilityValue={determinate && !timer.running ? { min: 0, max: 100, now: percent } : undefined}
+        accessibilityValue={spoken}
         accessibilityState={{ busy: true }}
         style={[styles.circular, hidden && styles.hidden, style]}>
         {/* A spinner takes only its own tint: iOS draws it grey under the app's accent colour. */}
-        <Spinner size={spinnerSizes[size]} color={tintColor} />
+        <Spinner size={spinnerSizes[size]} color={tintColor ?? secondary} />
         {label ? (
-          <Text style={[styles.label, labelFont, styles.spinnerLabel, { color: color.progressSecondary }]}>
-            {label}
-          </Text>
+          <Text style={[styles.label, labelFont, styles.spinnerLabel, { color: secondary }]}>{label}</Text>
         ) : null}
         {determinate && current ? (
-          <Text style={[styles.current, currentFont, { color: color.progressSecondary }]}>{current}</Text>
+          <Text style={[styles.current, currentFont, { color: secondary }]}>{current}</Text>
         ) : null}
       </View>
     );
@@ -124,18 +129,17 @@ export const ProgressView = ({
   return (
     <View
       testID={testID}
+      accessible
       accessibilityRole="progressbar"
       accessibilityLabel={name}
-      accessibilityValue={determinate && !timer.running ? { min: 0, max: 100, now: percent } : undefined}
+      accessibilityValue={spoken}
       style={[styles.linear, hidden && styles.hidden, style]}>
       {label ? <Text style={[styles.label, labelFont, styles.barLabel, { color: color.text }]}>{label}</Text> : null}
-      <View style={[styles.track, { backgroundColor: color.progressTrack }]}>
+      <View style={[styles.track, { backgroundColor: track }]}>
         {determinate ? <Animated.View style={[styles.fill, { backgroundColor: color.tint }, fill]} /> : null}
       </View>
       {current ? (
-        <Text style={[styles.current, currentFont, styles.barCurrent, { color: color.progressSecondary }]}>
-          {current}
-        </Text>
+        <Text style={[styles.current, currentFont, styles.barCurrent, { color: secondary }]}>{current}</Text>
       ) : null}
     </View>
   );

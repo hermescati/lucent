@@ -17,3 +17,7 @@ export const currentLabel = { fontSize: 13, lineHeight: 18 } as const;
 export const spinnerSizes = { mini: 14, small: 14, regular: 20, large: 35, extraLarge: 35 } as const;
 // Between the spinner and its label's line.
 export const spinnerGap = 5;
+
+// Under Increase Contrast (Android's high-contrast text) iOS 27.2 draws the greys stronger: the track, and the grey of
+// the spinner and the labels (`spinner.contrast`), fitted over the page in each scheme.
+export const progressContrastTrack = { light: 'rgba(120, 120, 128, 0.28)', dark: 'rgba(120, 120, 128, 0.44)' } as const;

@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { useLucentTheme } from '../theme/LucentProvider';
+import { useHighTextContrast } from '../theme/solid';
 
 /** iOS 27.2's activity indicator, measured on the iPhone 18 Pro Max simulator, in points. */
 export const spinner = {
@@ -30,6 +31,8 @@ export const spinner = {
   // secondary label grey, or a tint): fitted over the page in each scheme.
   shade: { light: [0.83, 0.7, 0.56, 0.42], dark: [0.79, 0.64, 0.5, 0.36] },
   rest: { light: 0.27, dark: 0.28 },
+  // The grey under Increase Contrast (Android's high-contrast text): iOS draws the spinner and its labels stronger.
+  contrast: { light: 'rgba(60, 60, 67, 0.8)', dark: 'rgba(235, 235, 245, 0.7)' },
   // One turn, taken in a step per spoke: a step every 0.1s.
   period: 800,
   // Drawn a spoke at a time (pull to refresh), each spoke comes in this light and darkens as more come after it.
@@ -112,6 +115,8 @@ export const Spinner = ({
   spinning?: boolean;
 }) => {
   const { color: theme, scheme } = useLucentTheme();
+  // Under Increase Contrast iOS draws the grey stronger.
+  const grey = useHighTextContrast() ? spinner.contrast[scheme] : theme.progressSecondary;
   const step = useSharedValue(0);
   useEffect(() => {
     if (!spinning) return;
@@ -143,7 +148,7 @@ export const Spinner = ({
           key={index}
           index={index}
           shade={shade}
-          color={color ?? theme.progressSecondary}
+          color={color ?? grey}
           scale={scale}
           size={size}
           drawn={drawn}
