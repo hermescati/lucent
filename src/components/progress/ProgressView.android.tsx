@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { I18nManager, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -93,9 +93,16 @@ export const ProgressView = ({
   const fraction = value != null ? Math.min(Math.max(value / (total > 0 ? total : 1), 0), 1) : 0;
   const current = timer.running ? timer.clock : currentValueLabel;
 
+  // The fill is the track's full width, slid back so only its share shows: a transform, so a running timer moves it
+  // every frame without laying the bar out again. The track's rounded clip draws the leading end; the fill's own,
+  // the trailing one. Any value above 0 shows at least `minFill`.
+  const trackWidth = useSharedValue(0);
   const fill = useAnimatedStyle(() => {
+    const width = trackWidth.get();
     const shown = timer.running ? timer.fraction.get() : fraction;
-    return { width: `${shown * 100}%`, minWidth: shown > 0 ? bar.minFill : 0 };
+    const drawn = shown > 0 ? Math.min(Math.max(shown * width, bar.minFill), width) : 0;
+    const back = (width - drawn) * (I18nManager.isRTL ? 1 : -1);
+    return { opacity: width > 0 && drawn > 0 ? 1 : 0, transform: [{ translateX: back }] };
   });
 
   // Read as VoiceOver reads iOS's: one element, the label and the current value ("Downloading, 3 of 10 files", 30%).
@@ -135,7 +142,9 @@ export const ProgressView = ({
       accessibilityValue={spoken}
       style={[styles.linear, hidden && styles.hidden, style]}>
       {label ? <Text style={[styles.label, labelFont, styles.barLabel, { color: color.text }]}>{label}</Text> : null}
-      <View style={[styles.track, { backgroundColor: track }]}>
+      <View
+        style={[styles.track, { backgroundColor: track }]}
+        onLayout={({ nativeEvent }) => trackWidth.set(nativeEvent.layout.width)}>
         {determinate ? <Animated.View style={[styles.fill, { backgroundColor: color.tint }, fill]} /> : null}
       </View>
       {current ? (
@@ -155,5 +164,5 @@ const styles = StyleSheet.create({
   barLabel: { marginBottom: bar.labelGap },
   barCurrent: { marginTop: bar.currentGap },
   track: { height: bar.height, borderRadius: bar.height / 2, overflow: 'hidden' },
-  fill: { height: bar.height, borderRadius: bar.height / 2 },
+  fill: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: bar.height / 2 },
 });
