@@ -14,9 +14,10 @@ import type { ProgressViewProps } from './types';
 import { Spinner } from '../../core/spinner';
 import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 
-// A timer's label, as iOS's: minutes and seconds, the time left (or, not counting down, gone by).
-const clock = (seconds: number) => {
-  const whole = Math.max(0, Math.floor(seconds));
+// A timer's label, as iOS's: minutes and seconds, the time left rounded up (6.85s left reads 0:07), or, not counting
+// down, the time gone by rounded down.
+const clock = (seconds: number, countsDown: boolean) => {
+  const whole = Math.max(0, countsDown ? Math.ceil(seconds - 1e-3) : Math.floor(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 };
 
@@ -28,7 +29,8 @@ const useTimer = (interval: ProgressViewProps['timerInterval'], countsDown: bool
   const lower = interval?.lower.getTime();
   const upper = interval?.upper.getTime();
   const fraction = useSharedValue(0);
-  const [seconds, setSeconds] = useState(0);
+  // The label's text: set every tick, it re-renders only when the shown second changes.
+  const [label, setLabel] = useState('0:00');
   useEffect(() => {
     if (lower === undefined || upper === undefined || upper <= lower) return;
     const span = upper - lower;
@@ -49,16 +51,17 @@ const useTimer = (interval: ProgressViewProps['timerInterval'], countsDown: bool
     const tick = () => {
       const time = Date.now();
       const gone = Math.min(Math.max(time - lower, 0), span);
-      setSeconds((countsDown ? span - gone : gone) / 1000);
+      setLabel(clock((countsDown ? span - gone : gone) / 1000, countsDown));
     };
     tick();
-    const id = setInterval(tick, 250);
+    // Often enough that the label turns within a frame or so of the second, as iOS's does.
+    const id = setInterval(tick, 50);
     return () => {
       clearInterval(id);
       cancelAnimation(fraction);
     };
   }, [lower, upper, countsDown, fraction]);
-  return { running: lower !== undefined, fraction, clock: clock(seconds) };
+  return { running: lower !== undefined, fraction, clock: label };
 };
 
 export const ProgressView = ({
