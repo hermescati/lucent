@@ -1,10 +1,9 @@
 import type { Href } from 'expo-router';
 
-import progressView from './progress-view';
 import type { Group, Story } from './types';
 
 /** Every story, in catalogue order. To add a component, write its story file and list it here. */
-export const stories: Story[] = [progressView];
+export const stories: Story[] = [];
 
 export const findStory = (slug: string) => stories.find((story) => story.slug === slug);
 
@@ -93,6 +92,12 @@ const screens: Entry[] = [
     name: 'Scrolling',
     summary: 'ScrollView: iOS’s fling, rubber band, paging and scroll indicator, on Android too',
     href: '/components/scrolling',
+    group: 'views',
+  },
+  {
+    name: 'Progress Views',
+    summary: 'ProgressView: a bar, a ring or a spinner, with labels, a total and progress that runs on a timer',
+    href: '/components/progress-views',
     group: 'views',
   },
   {
