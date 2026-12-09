@@ -21,3 +21,7 @@ export const spinnerGap = 5;
 // Under Increase Contrast (Android's high-contrast text) iOS 27.2 draws the greys stronger: the track, and the grey of
 // the spinner and the labels (`spinner.contrast`), fitted over the page in each scheme.
 export const progressContrastTrack = { light: 'rgba(120, 120, 128, 0.28)', dark: 'rgba(120, 120, 128, 0.44)' } as const;
+
+// In a list, a row: the progress view inset by the form's margin, and this much above and below (iOS 27.2: a bar row
+// with its label and current value 76.7pt tall, a spinner row with its label 77pt).
+export const rowPadding = { bar: 13.83, spinner: 15 } as const;

@@ -94,3 +94,7 @@ export const stepperCode = (params: StepperParams) => {
         : ['  value={value}', '  onValueChange={setValue}'];
   return ['<Stepper', ...handlers, ...label, ...lines, '/>'].join('\n');
 };
+
+/** Whether a setting's row is shown: `min / max / step` only while the stepper steps `value` (custom steps are unbounded). */
+export const stepperRowShown = (key: StepperSettingKey, params: StepperParams) =>
+  key !== 'range' || params.steps === 'value';

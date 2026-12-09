@@ -14,6 +14,7 @@ import {
   stepperSettings,
   type StepperParams,
   type StepperSettingKey,
+  stepperRowShown,
 } from '@/components/steppers';
 import { usePalette } from '@/components/ui';
 
@@ -92,8 +93,9 @@ const SteppersPage = ({ link }: { link: Link }) => {
       return next;
     });
   const labelOf = (key: StepperSettingKey) =>
-    (stepperSettings[key].values as readonly { key: string; label: string }[]).find((entry) => entry.key === params[key])
-      ?.label;
+    (stepperSettings[key].values as readonly { key: string; label: string }[]).find(
+      (entry) => entry.key === params[key],
+    )?.label;
   const nextPreset = () => {
     const fraction = (value - min) / (max - min);
     const to = presets.find((preset) => preset > fraction + 1e-6) ?? presets[0];
@@ -151,11 +153,13 @@ const SteppersPage = ({ link }: { link: Link }) => {
             </ListItem>
           </FieldGroup.Section>
           <FieldGroup.Section title="Stepper">
-            {(Object.keys(stepperSettings) as StepperSettingKey[]).map((key) => (
-              <ListItem key={key} detail={labelOf(key)} onPress={() => cycle(key)}>
-                {stepperSettings[key].label}
-              </ListItem>
-            ))}
+            {(Object.keys(stepperSettings) as StepperSettingKey[])
+              .filter((key) => stepperRowShown(key, params))
+              .map((key) => (
+                <ListItem key={key} detail={labelOf(key)} onPress={() => cycle(key)}>
+                  {stepperSettings[key].label}
+                </ListItem>
+              ))}
             <FieldGroup.SectionFooter>{about}</FieldGroup.SectionFooter>
           </FieldGroup.Section>
           <FieldGroup.Section title="In a list">

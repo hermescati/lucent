@@ -50,11 +50,15 @@ struct LucentProgressView: ExpoSwiftUI.View {
   private var progress: some View {
     if let lower = props.timerLower, let upper = props.timerUpper, upper > lower {
       let span = Date(timeIntervalSince1970: lower / 1000)...Date(timeIntervalSince1970: upper / 1000)
-      if props.label.isEmpty {
-        ProgressView(timerInterval: span, countsDown: props.countsDown)
-      } else {
-        ProgressView(timerInterval: span, countsDown: props.countsDown) { Text(props.label) }
+      // SwiftUI keeps the span a timer first drew with: a new span (or direction) makes a new timer.
+      Group {
+        if props.label.isEmpty {
+          ProgressView(timerInterval: span, countsDown: props.countsDown)
+        } else {
+          ProgressView(timerInterval: span, countsDown: props.countsDown) { Text(props.label) }
+        }
       }
+      .id("\(lower)-\(upper)-\(props.countsDown)")
     } else if let value = props.value {
       let total = props.total > 0 ? props.total : 1
       let clamped = Swift.min(Swift.max(value, 0), total)

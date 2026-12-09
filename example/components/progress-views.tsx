@@ -99,12 +99,12 @@ export const progressPropsOf = (params: ProgressParams): Shown => {
   const props: Shown = {};
   if (params.kind === 'value' && params.total !== '1') props.total = Number(params.total);
   if (params.label !== 'none') props.label = 'Downloading';
-  if (params.current !== 'none') props.currentValueLabel = '3 of 10 files';
+  if (progressRowShown('current', params) && params.current !== 'none') props.currentValueLabel = '3 of 10 files';
   if (params.progressStyle !== 'automatic') props.progressStyle = params.progressStyle as Shown['progressStyle'];
-  if (params.size !== 'regular') props.size = params.size as Shown['size'];
+  if (progressRowShown('size', params) && params.size !== 'regular') props.size = params.size as Shown['size'];
   if (params.kind === 'timer' && params.countsDown === 'off') props.countsDown = false;
   const tint = tints[params.tint];
-  if (tint) props.tintColor = tint;
+  if (tint && progressRowShown('tint', params)) props.tintColor = tint;
   if (params.hidden === 'on') props.hidden = true;
   if (params.label === 'none') props.accessibilityLabel = 'Download';
   return props;
@@ -123,4 +123,27 @@ export const progressCode = (params: ProgressParams) => {
         ? ['  timerInterval={{ lower: start, upper: end }}']
         : [];
   return ['<ProgressView', ...source, ...lines, '/>'].join('\n');
+};
+
+/**
+ * Whether a setting's row is shown: only when it can change what's drawn, so no row sits there doing nothing.
+ * `total`, Live and `currentValueLabel` need a value; `countsDown` a timer; `size` a spinner; a tint, something to tint.
+ */
+export const progressRowShown = (key: ProgressSettingKey, params: ProgressParams) => {
+  const spinner =
+    (params.kind === 'spinner' && params.progressStyle !== 'linear') || params.progressStyle === 'circular';
+  switch (key) {
+    case 'live':
+    case 'total':
+    case 'current':
+      return params.kind === 'value';
+    case 'countsDown':
+      return params.kind === 'timer';
+    case 'size':
+      return spinner;
+    case 'tint':
+      return !(params.kind === 'spinner' && params.progressStyle === 'linear');
+    default:
+      return true;
+  }
 };

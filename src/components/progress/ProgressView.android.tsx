@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { I18nManager, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
@@ -9,8 +9,17 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { bar, currentLabel, label as labelText, progressContrastTrack, spinnerGap, spinnerSizes } from './tokens';
+import {
+  bar,
+  currentLabel,
+  label as labelText,
+  progressContrastTrack,
+  rowPadding,
+  spinnerGap,
+  spinnerSizes,
+} from './tokens';
 import type { ProgressViewProps } from './types';
+import { FormRowContext } from '../../core/hosted';
 import { Spinner, spinner } from '../../core/spinner';
 import { useFontResolver, useLucentTheme } from '../../theme/LucentProvider';
 import { useHighTextContrast } from '../../theme/solid';
@@ -40,8 +49,10 @@ const useTimer = (interval: ProgressViewProps['timerInterval'], countsDown: bool
     const now = Date.now();
     fraction.set(shown(at(now)));
     if (now < upper) {
+      // Counting down, iOS stops on the last frame before empty, so a timer watched to its end keeps the smallest fill
+      // (one already over when it's drawn has none).
       fraction.set(
-        withTiming(shown(1), {
+        withTiming(countsDown ? 1e-6 : 1, {
           duration: upper - Math.max(now, lower),
           easing: Easing.linear,
           // Progress is information, not decoration: it keeps moving with Reduce Motion on, as iOS's does.
@@ -110,9 +121,29 @@ export const ProgressView = ({
   const percent = Math.round((timer.running ? 0 : fraction) * 100);
   const spoken = determinate && !timer.running ? { min: 0, max: 100, now: percent, text: `${percent}%` } : undefined;
 
+  const row = useContext(FormRowContext);
+  // In a list, a row as iOS 27.2's form draws it: inset by the form's margin, with the separator inset at both ends.
+  const inRow = (content: ReactNode, padding: number) =>
+    row ? (
+      <View style={{ paddingHorizontal: row.margin, paddingVertical: padding }}>
+        {content}
+        {row.last ? null : (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.separator,
+              { start: row.margin, end: row.margin, height: row.separatorWidth, backgroundColor: row.separator },
+            ]}
+          />
+        )}
+      </View>
+    ) : (
+      content
+    );
+
   // No value, or circular: iOS draws the spinner (it has no ring on iPhone), its label and current value under it.
   if (progressStyle === 'circular' || (progressStyle === 'automatic' && !determinate)) {
-    return (
+    return inRow(
       <View
         testID={testID}
         accessible
@@ -120,7 +151,8 @@ export const ProgressView = ({
         accessibilityLabel={name}
         accessibilityValue={spoken}
         accessibilityState={{ busy: true }}
-        style={[styles.circular, hidden && styles.hidden, style]}>
+        // In a list the spinner and its label sit at the row's leading edge, as iOS's do; elsewhere, centred.
+        style={[styles.circular, row && styles.leading, hidden && styles.hidden, style]}>
         {/* A spinner takes only its own tint: iOS draws it grey under the app's accent colour. */}
         <Spinner size={spinnerSizes[size]} color={tintColor ?? secondary} />
         {label ? (
@@ -129,11 +161,12 @@ export const ProgressView = ({
         {determinate && current ? (
           <Text style={[styles.current, currentFont, { color: secondary }]}>{current}</Text>
         ) : null}
-      </View>
+      </View>,
+      rowPadding.spinner,
     );
   }
 
-  return (
+  return inRow(
     <View
       testID={testID}
       accessible
@@ -150,13 +183,16 @@ export const ProgressView = ({
       {current ? (
         <Text style={[styles.current, currentFont, styles.barCurrent, { color: secondary }]}>{current}</Text>
       ) : null}
-    </View>
+    </View>,
+    rowPadding.bar,
   );
 };
 
 const styles = StyleSheet.create({
   hidden: { opacity: 0 },
   circular: { alignSelf: 'center', alignItems: 'center' },
+  leading: { alignSelf: 'flex-start' },
+  separator: { position: 'absolute', bottom: 0 },
   linear: { alignSelf: 'stretch' },
   label: { fontSize: labelText.fontSize, lineHeight: labelText.lineHeight, includeFontPadding: false },
   current: { fontSize: currentLabel.fontSize, lineHeight: currentLabel.lineHeight, includeFontPadding: false },

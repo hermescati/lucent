@@ -12,6 +12,7 @@ import {
   progressSettings,
   type ProgressParams,
   type ProgressSettingKey,
+  progressRowShown,
 } from '@/components/progress-views';
 import { useSettings } from '@/components/settings';
 import { usePalette } from '@/components/ui';
@@ -54,7 +55,8 @@ const ProgressViewsPage = ({ link }: { link: Link }) => {
     ...Object.fromEntries(Object.entries(link).filter(([key]) => key in progressSettings)),
   }));
   const [fraction, setFraction] = useState(() => (link.value !== undefined ? Number(link.value) : 0.3));
-  // The timer's span: ten seconds from when it's chosen (or the page opens), started again each time.
+  // The timer's span: ten seconds from when it's chosen (or the page opens), started again each time it or its
+  // direction is chosen.
   const [span, setSpan] = useState(() => ({ lower: new Date(), upper: new Date(Date.now() + 10_000) }));
   const [behind, setBehind] = useState(() =>
     Math.max(
@@ -81,7 +83,9 @@ const ProgressViewsPage = ({ link }: { link: Link }) => {
       const values = progressSettings[key].values as readonly { key: string; label: string }[];
       const at = values.findIndex((entry) => entry.key === now[key]);
       const next = { ...now, [key]: values[(at + 1) % values.length].key };
-      if (key === 'kind' && next.kind === 'timer') setSpan({ lower: new Date(), upper: new Date(Date.now() + 10_000) });
+      // Choosing the timer, or its direction, starts its ten seconds again, so the change shows.
+      if ((key === 'kind' && next.kind === 'timer') || key === 'countsDown')
+        setSpan({ lower: new Date(), upper: new Date(Date.now() + 10_000) });
       return next;
     });
   const labelOf = (key: ProgressSettingKey) =>
@@ -118,19 +122,23 @@ const ProgressViewsPage = ({ link }: { link: Link }) => {
       <View style={[styles.list, !ios && { marginTop: stageHeight }]}>
         <List>
           <FieldGroup.Section>
-            <ListItem detail={`${Math.round(fraction * 100)}%`} onPress={nextPreset}>
-              value
-            </ListItem>
+            {params.kind === 'value' ? (
+              <ListItem detail={`${Math.round(fraction * 100)}%`} onPress={nextPreset}>
+                value
+              </ListItem>
+            ) : null}
             <ListItem detail={behinds[behind].label} onPress={() => setBehind((at) => (at + 1) % behinds.length)}>
               Behind the progress view
             </ListItem>
           </FieldGroup.Section>
           <FieldGroup.Section title="Progress View">
-            {(Object.keys(progressSettings) as ProgressSettingKey[]).map((key) => (
-              <ListItem key={key} detail={labelOf(key)} onPress={() => cycle(key)}>
-                {progressSettings[key].label}
-              </ListItem>
-            ))}
+            {(Object.keys(progressSettings) as ProgressSettingKey[])
+              .filter((key) => progressRowShown(key, params))
+              .map((key) => (
+                <ListItem key={key} detail={labelOf(key)} onPress={() => cycle(key)}>
+                  {progressSettings[key].label}
+                </ListItem>
+              ))}
             <FieldGroup.SectionFooter>{about}</FieldGroup.SectionFooter>
           </FieldGroup.Section>
           <FieldGroup.Section title="In a list">
