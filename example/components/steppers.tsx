@@ -28,22 +28,6 @@ export const stepperSettings = {
       { key: 'increment', label: 'onIncrement only' },
     ],
   },
-  size: {
-    label: 'size',
-    values: [
-      { key: 'regular', label: 'regular' },
-      { key: 'small', label: 'small' },
-      { key: 'mini', label: 'mini' },
-    ],
-  },
-  tint: {
-    label: 'tintColor',
-    values: [
-      { key: 'system', label: 'System' },
-      { key: 'orange', label: '#FF9500' },
-      { key: 'green', label: '#34C759' },
-    ],
-  },
   disabled: {
     label: 'disabled',
     values: [
@@ -75,8 +59,6 @@ export const rangeOf = (params: StepperParams) =>
       ? { min: 0, max: 1, step: 0.1 }
       : { min: 0, max: 10, step: 1 };
 
-const tints: Record<string, string | undefined> = { system: undefined, orange: '#FF9500', green: '#34C759' };
-
 type Shown = Omit<
   StepperProps,
   'value' | 'onValueChange' | 'onSteppingStart' | 'onSteppingComplete' | 'onIncrement' | 'onDecrement'
@@ -91,9 +73,6 @@ export const stepperPropsOf = (params: StepperParams): Shown => {
     if (max !== 100) props.max = max;
     if (step !== 1) props.step = step;
   }
-  if (params.size !== 'regular') props.size = params.size as StepperProps['size'];
-  const tint = tints[params.tint];
-  if (tint) props.tintColor = tint;
   if (params.disabled === 'on') props.disabled = true;
   if (params.hidden === 'on') props.hidden = true;
   if (params.label === 'none') props.accessibilityLabel = 'Quantity';

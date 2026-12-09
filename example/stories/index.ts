@@ -67,7 +67,7 @@ const screens: Entry[] = [
   },
   {
     name: 'Steppers',
-    summary: 'Stepper: minus and plus, with a label, decimals, steps of your own, sizes and a tint',
+    summary: 'Stepper: minus and plus, with a label, decimals and steps of your own',
     href: '/components/steppers',
     group: 'controls',
   },

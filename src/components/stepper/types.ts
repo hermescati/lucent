@@ -18,6 +18,7 @@ export interface StepperProps {
   step?: number;
   /** With a label, the stepper is a full-width row with the label at its leading edge, as in an iOS list. */
   label?: string;
+  /** Ignores touches and reads as disabled to screen readers; iOS 27.2 draws it unchanged. */
   disabled?: boolean;
   /** Hidden, though still taking its room. */
   hidden?: boolean;
@@ -37,10 +38,6 @@ export interface StepperProps {
   onIncrement?: () => void;
   /** Lucent. The minus side's own step; see `onIncrement`. */
   onDecrement?: () => void;
-  /** Lucent. The glyphs' colour, as SwiftUI's `.tint`, where iOS draws it. */
-  tintColor?: string;
-  /** Lucent. SwiftUI's `.controlSize`. @default 'regular' */
-  size?: 'regular' | 'small' | 'mini';
   /** Layout only: margins, alignment and size. */
   style?: StyleProp<ViewStyle>;
 }
