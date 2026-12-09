@@ -62,7 +62,7 @@ const screens: Entry[] = [
   },
   {
     name: 'Sliders',
-    summary: 'Slider: drag or tap the track, with value icons, ticks, a neutral value, limits and a thumbless style',
+    summary: 'Slider: drag the thumb, with value icons, ticks, a neutral value, limits and a thumbless style',
     href: '/components/sliders',
     group: 'controls',
   },
