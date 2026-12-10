@@ -178,7 +178,9 @@ export const ProgressView = ({
       <View
         style={[styles.track, { backgroundColor: track }]}
         onLayout={({ nativeEvent }) => trackWidth.set(nativeEvent.layout.width)}>
-        {determinate ? <Animated.View style={[styles.fill, { backgroundColor: color.tint, backgroundImage: bar.fillShade }, fill]} /> : null}
+        {determinate ? (
+          <Animated.View style={[styles.fill, { backgroundColor: color.tint, backgroundImage: bar.fillShade }, fill]} />
+        ) : null}
       </View>
       {current ? (
         <Text style={[styles.current, currentFont, styles.barCurrent, { color: secondary }]}>{current}</Text>

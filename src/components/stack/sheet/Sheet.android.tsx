@@ -463,7 +463,12 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
 
   // The scroll view inside (ScrollPhysicsView) shares its drag with the sheet: it sends the sheet its part of each move,
   // and at the end the release's speed if the sheet took the last move.
-  const scrollDrag = useEvent<{ phase: 'touch' | 'begin' | 'move' | 'end'; dy?: number; moved?: boolean; velocity?: number }>(
+  const scrollDrag = useEvent<{
+    phase: 'touch' | 'begin' | 'move' | 'end';
+    dy?: number;
+    moved?: boolean;
+    velocity?: number;
+  }>(
     (step) => {
       'worklet';
       if (step.phase === 'touch') {

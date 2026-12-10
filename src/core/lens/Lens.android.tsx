@@ -62,8 +62,7 @@ export const Lens = ({
     return [
       {
         translateX:
-          sign *
-          (lens.x.get() - (lens.anchor.get() * Math.min(stretch, 0) * lerp(thumb.width, glass.width, form)) / 2),
+          sign * (lens.x.get() - (lens.anchor.get() * Math.min(stretch, 0) * lerp(thumb.width, glass.width, form)) / 2),
       },
       {
         scaleX:
