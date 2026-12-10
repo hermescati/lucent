@@ -143,6 +143,7 @@ SwiftUI's `Form`: inset grouped sections. `FieldGroup.Section` takes a `title`, 
   - The content follows the finger one to one for 60, then with UIScrollView's rubber band.
   - A screen's large title comes down with it, and iOS's spinner, 30 across, draws its spokes one by one in the title's place.
   - The refresh starts as the last spoke is drawn, finger still down, with a haptic tick (the simulator can't show iOS's).
+  - Under a large title that's 149 of pull; without one (a sheet's inline title, measured at medium), 91.
   - Let go, the content rests 60 down while it runs; once done, the spinner shrinks and fades, then the content goes back.
 - Screen readers read each row as a button, a ticked row as selected, and its swipe actions as custom actions.
 - At accessibility text sizes a row's value moves under its title, as iOS's Settings rows do, so neither breaks mid-word.

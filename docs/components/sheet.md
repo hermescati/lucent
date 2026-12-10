@@ -106,9 +106,15 @@ All are `Stack.Screen` options, the same on both platforms.
 - A bar button whose touch drags the sheet stays pressed until the finger lifts, as on iOS, and stretches with the
   finger's travel: dragged 275 down, iOS's Done goes 9% narrower and 8% taller, and Lucent's matches it.
 - A drag on the dimming does nothing, as on iOS: the page under it doesn't scroll.
-- Scrolling content and the sheet share a drag as on iOS: with `sheetExpandsWhenScrolledToEdge`, an upward scroll at a
-  smaller detent moves the sheet, and the content scrolls once the sheet is at its largest; scrolled to its top, a
-  downward drag takes the sheet down. A mouse wheel on a sheet held at a smaller detent steps it up.
+- Scrolling content and the sheet share one drag, decided as iOS 27.2's sheet decides it, with iOS's scroll physics
+  (deceleration, rubber band, scroll indicator) inside:
+  - Up at a smaller detent (with `sheetExpandsWhenScrolledToEdge`), the sheet rises with the finger, and once it's at
+    its largest the content scrolls the rest of the same drag.
+  - Down, the sheet moves only if the content was at its top as the drag began: a drag that starts on scrolled content
+    scrolls it back and rubber-bands past its top, and the sheet stays.
+  - A fling ends where it lets go: a fling up from a smaller detent takes the sheet to its largest, the content still.
+  - A list with pull to refresh keeps a pull from its top for the refresh, at every detent; the sheet doesn't move.
+  - A mouse wheel on a sheet held at a smaller detent steps it up.
 - The keyboard, as iOS 27.2 handles it: focusing a field in a sheet that has a larger detent takes it to its largest,
   with the keyboard over its bottom. When the keyboard closes, the sheet goes back to the detent it was at, unless it
   was moved meanwhile. Dragged down while typing, the sheet lets go of the field and the keyboard closes. A sheet with

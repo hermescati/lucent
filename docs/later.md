@@ -5,19 +5,8 @@ measured on iOS 27.2 (iPhone 18 Pro Max simulator) before it's built.
 
 ## Scrolling
 
-Built: iOS's scroll physics on Android ([docs/components/scrolling.md](components/scrolling.md)), shared by `List` and
-the text fields. Still to do:
-
-### Scrolling in sheets
-
-The scrolling PR leaves sheets on React Native's own scrolling: no rubber band or iOS deceleration inside a sheet yet,
-and a list's pull to refresh doesn't run in one. The sheet's drag (a gesture-handler pan, on the UI thread) decides
-frame by frame whether the sheet or the content takes the finger, and holds the content at its top by scrolling it back;
-the physics view moves the content from the finger itself, so it undoes that, and the two gestures fight over the touch.
-
-To do: decide it natively, in the physics view, with one drag shared between the sheet and its content: the sheet's
-position, its detents and spring, and the content's scroll and stretch. Then recheck the sheet's motion against its iOS
-recordings (expand on scroll, drag down from the content's top, the hard stop at the largest detent, flings).
+Built: iOS's scroll physics on Android ([docs/components/scrolling.md](components/scrolling.md)), shared by `List`, the
+text fields and sheets. Still to do:
 
 ### Swipe back over sideways controls
 
