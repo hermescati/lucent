@@ -299,7 +299,12 @@ export const ListScroll = ({
     },
   );
   const { lead, spokes, size, rest, fade } = list.refresh;
-  const full = spokes.pull[spokes.pull.length - 1];
+  // The pull each spoke is drawn at: sooner without a large title over the list.
+  const pulls = useMemo(
+    () => (overTitle ? spokes.pull : spokes.pull.map((pull) => pull - list.refresh.noTitle)),
+    [overTitle, spokes.pull],
+  );
+  const full = pulls[pulls.length - 1];
 
   const finish = useCallback(() => {
     // Done: the spinner shrinks and fades where it is, then the content goes back up (the scroll view's own spring).
@@ -330,7 +335,7 @@ export const ListScroll = ({
       const next = Math.max(0, -y);
       pull.set(next);
       if (refreshingNow.get()) return;
-      drawn.set(interpolate(next, spokes.pull, spokes.drawn, 'clamp'));
+      drawn.set(interpolate(next, pulls, spokes.drawn, 'clamp'));
       if (next >= full && pulling.get()) {
         refreshingNow.set(true);
         fading.set(0);

@@ -106,7 +106,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   // In a sheet: one drag shared with the sheet, as UIKit's sheet shares its content's pan. Going up, the sheet takes the
   // finger until its largest detent (`sheetRoom` dp above where it rests, when it expands on scroll), then the content
   // takes the rest of the same drag. Going down, the sheet takes it only if the content was at its top as the drag
-  // began: a drag that starts on scrolled content scrolls it back and rubber-bands, and the sheet stays (iOS 27.2).
+  // began and has no pull to refresh: a drag that starts on scrolled content scrolls it back and rubber-bands, and the
+  // sheet stays (iOS 27.2).
   // The sheet's share goes out as `onSheetDrag`, to the sheet's worklet.
   var sheetCoupled = false
   var sheetRoom = 0f
@@ -565,7 +566,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
       contentTravel = 0f
       sheetMoved = 0f
       sheetRoomPx = max(sheetRoom, 0f) * density
-      sheetMayDrop = position <= top() + 0.5f
+      // A list with pull to refresh keeps a pull from its top for the refresh, as iOS 27.2's sheet leaves it.
+      sheetMayDrop = position <= top() + 0.5f && refreshLead <= 0f
       sheetTookLast = false
       sheetBegan = true
       onSheetDrag(mapOf("phase" to "begin"))
