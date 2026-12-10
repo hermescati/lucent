@@ -10,6 +10,7 @@ import Animated, {
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedStyle,
+  useEvent,
   useReducedMotion,
   useSharedValue,
   withSpring,
@@ -227,6 +228,11 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
   const pinned = useSharedValue(expands && initial < tops.length - 1);
   const moved = useSharedValue(false);
   const touched = useSharedValue(false);
+  // A touch on a scroll view inside, which shares its drag with the sheet itself (ScrollPhysicsView): the sheet's own
+  // drag leaves it alone.
+  const scrollOwns = useSharedValue(false);
+  // Whether that scroll view is mid-drag: the finger is on the sheet until it ends, whatever the sheet's own drag does.
+  const scrollDragging = useSharedValue(false);
 
   // In from below, to its first detent, once it knows where that is; a fitted sheet follows its content's height after.
   // It sets off once it's on screen, below it: started before, its first frames would pass unseen.
@@ -385,6 +391,35 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
     return next;
   };
 
+  // Let go after a drag that moved it, at `velocity` (dp/s, down positive): to the detent nearest where that would
+  // carry it, or away.
+  const settleFrom = (velocity: number) => {
+    'worklet';
+    const now = y.get();
+    const aim = now + project(velocity);
+    let target = 0;
+    let best = Number.MAX_VALUE;
+    for (let i = 0; i < tops.length; i++) {
+      const off = Math.abs(aim - tops[i]);
+      if (off < best) {
+        best = off;
+        target = i;
+      }
+    }
+    if (dismissible && Math.abs(aim - height) < best) {
+      y.set(
+        withSpring(height, { ...sheetSpring, velocity }, (finished) => {
+          if (finished) scheduleOnRN(gone);
+        }),
+      );
+      return;
+    }
+    rest.set(tops[target]);
+    pinned.set(expands && target < tops.length - 1);
+    y.set(withSpring(tops[target], { ...sheetSpring, velocity }));
+    scheduleOnRN(setSettled, target);
+  };
+
   const pan = usePanGesture({
     activeOffsetY: [-sheetMotion.slop, sheetMotion.slop],
     onBegin: () => {
@@ -395,7 +430,7 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
       moved.set(false);
     },
     onUpdate: (event) => {
-      if (leaving.get()) return;
+      if (leaving.get() || scrollOwns.get()) return;
       const dy = event.translationY - last.get();
       last.set(event.translationY);
       const now = y.get();
@@ -412,42 +447,75 @@ export const SheetFrame = ({ options, navigation, routeKey, children }: SheetFra
       y.set(follow(now + dy));
     },
     onFinalize: () => {
+      if (scrollDragging.get()) return;
       touched.set(false);
+      scrollOwns.set(false);
     },
     onDeactivate: (event) => {
-      if (leaving.get()) return;
+      if (leaving.get() || scrollOwns.get()) return;
       if (!moved.get()) {
         pinned.set(expands && rest.get() > highest + 0.5);
         return;
       }
-      const now = y.get();
-      const aim = now + project(event.velocityY);
-      let target = 0;
-      let best = Number.MAX_VALUE;
-      for (let i = 0; i < tops.length; i++) {
-        const off = Math.abs(aim - tops[i]);
-        if (off < best) {
-          best = off;
-          target = i;
-        }
-      }
-      if (dismissible && Math.abs(aim - height) < best) {
-        y.set(
-          withSpring(height, { ...sheetSpring, velocity: event.velocityY }, (finished) => {
-            if (finished) scheduleOnRN(gone);
-          }),
-        );
-        return;
-      }
-      rest.set(tops[target]);
-      pinned.set(expands && target < tops.length - 1);
-      y.set(withSpring(tops[target], { ...sheetSpring, velocity: event.velocityY }));
-      scheduleOnRN(setSettled, target);
+      settleFrom(event.velocityY);
     },
   });
+
+  // The scroll view inside (ScrollPhysicsView) shares its drag with the sheet: it sends the sheet its part of each move,
+  // and at the end the release's speed if the sheet took the last move.
+  const scrollDrag = useEvent<{
+    phase: 'touch' | 'begin' | 'move' | 'end';
+    dy?: number;
+    moved?: boolean;
+    velocity?: number;
+  }>(
+    (step) => {
+      'worklet';
+      if (step.phase === 'touch') {
+        scrollOwns.set(true);
+        return;
+      }
+      if (step.phase === 'begin') {
+        touched.set(true);
+        scrollDragging.set(true);
+        moved.set(false);
+        return;
+      }
+      if (step.phase === 'move') {
+        if (leaving.get()) return;
+        if (!moved.get()) {
+          cancelAnimation(y);
+          moved.set(true);
+        }
+        pinned.set(true);
+        y.set(follow(y.get() + (step.dy ?? 0)));
+        return;
+      }
+      touched.set(false);
+      scrollDragging.set(false);
+      scrollOwns.set(false);
+      if (leaving.get() || !moved.get()) return;
+      moved.set(false);
+      settleFrom(step.velocity ?? 0);
+    },
+    ['onSheetDrag'],
+  );
+  // How far the sheet can rise from its detent, for the scroll view to know when the content takes over: up to the
+  // largest, when it expands on scroll.
+  const room = expands ? Math.max(tops[settled] - highest, 0) : 0;
   const sheetScroll = useMemo(
-    () => ({ pan, scrollY, scrollable, pinned, touched, wheel, reportHeight: fits ? setFitHeight : undefined }),
-    [pan, scrollY, scrollable, pinned, touched, wheel, fits],
+    () => ({
+      pan,
+      scrollY,
+      scrollable,
+      pinned,
+      touched,
+      wheel,
+      drag: scrollDrag,
+      room,
+      reportHeight: fits ? setFitHeight : undefined,
+    }),
+    [pan, scrollY, scrollable, pinned, touched, wheel, scrollDrag, room, fits],
   );
 
   // How far it floats, 0 flush at the large detent to 1 at the next one down.

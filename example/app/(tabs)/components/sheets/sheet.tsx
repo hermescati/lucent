@@ -1,8 +1,8 @@
 import { FieldGroup, List, ListItem } from 'expo-lucent';
 import { Stack } from 'expo-lucent/navigation';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
 import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useCallback, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 
 import { sheetHref, type SheetParams } from '@/components/sheets';
@@ -17,6 +17,12 @@ export default function SheetScreen() {
   const params = useLocalSearchParams<SheetParams>();
   const palette = usePalette();
   const [workspace, setWorkspace] = useState(workspaces[0]);
+  // The refreshable list: a pull adds a row at the top after a moment, as a fetch would.
+  const [listed, setListed] = useState(rows);
+  const refresh = useCallback(async () => {
+    await new Promise((done) => setTimeout(done, 1200));
+    setListed((now) => [`New row ${now.length - rows.length + 1}`, ...now]);
+  }, []);
   // Android has no automatic inset under the bar: the content starts below it.
   const headerHeight = useHeaderHeight();
   const under = Platform.OS === 'android' ? { paddingTop: headerHeight + styles.short.padding } : null;
@@ -48,12 +54,12 @@ export default function SheetScreen() {
         />
       </ScrollView>
     );
-  if (params.content === 'long')
+  if (params.content === 'long' || params.content === 'refresh')
     return (
       <>
         {header}
-        <List listStyle="plain">
-          {rows.map((row) => (
+        <List listStyle="plain" onRefresh={params.content === 'refresh' ? refresh : undefined}>
+          {listed.map((row) => (
             <ListItem key={row}>{row}</ListItem>
           ))}
         </List>

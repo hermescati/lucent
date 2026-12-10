@@ -1,38 +1,49 @@
-/** SwiftUI's `Stepper` on iOS 26, measured on the iPhone 18 Pro simulator, in points. */
-export const stepper = {
+// iOS 27.2's stepper (iPhone 18 Pro Max simulator), in points.
+export const stepperMetrics = {
+  // The capsule, at every text size: two halves meeting at a hairline.
   width: 93,
   height: 32,
   // The hairline between the halves, inset from the capsule's top and bottom.
-  dividerWidth: 1 / 3,
+  dividerWidth: 1,
   dividerInset: 4,
-  // The minus and plus: as wide as each other, a bar this thick.
-  glyph: 12.7,
-  stroke: 1.7,
+  // The minus and the plus: as wide as each other, a bar this thick.
+  glyph: 13,
+  stroke: 5 / 3,
+  // Pressed, the glyph scales by this, at once, and back as it's let go.
+  pressedGlyph: 1.06,
+  // A label at the leading edge, at the body text style, the stepper at the trailing edge.
+  label: { fontSize: 17, lineHeight: 22 },
+  // In a list, the row around it: 51.7pt tall.
+  rowPadding: 9.83,
 } as const;
 
 export const stepperMotion = {
-  // Held, a side steps again after this long, then at this interval, as iOS's does.
-  repeatAfter: 500,
-  repeatEvery: 100,
+  // A side steps as it's touched, then, held, again every `slow` ms from `slow` on, every `fast` ms from `fastFrom`
+  // and every `fastest` ms from `fastestFrom` (iOS 27.2, a 9s hold).
+  slow: 500,
+  fast: 100,
+  fastFrom: 3000,
+  fastest: 50,
+  fastestFrom: 4400,
 } as const;
 
-export const stepperLabel = { fontSize: 17, lineHeight: 22 } as const;
+// The solid fallback draws opaque: the fill and the pressed half as iOS 27.2's blend comes out over the page.
+export const stepperSolid = {
+  light: { fill: '#E2E2E8', pressed: '#CECED4' },
+  dark: { fill: '#121213', pressed: '#000000' },
+} as const;
 
-export const stepperColors = {
+// Under Increase Contrast (Android's high-contrast text) iOS 27.2 draws the stepper stronger, in plain translucent
+// colours rather than blends (fitted over white and black).
+export const stepperContrast = {
   light: {
-    fill: 'rgba(118, 118, 128, 0.12)',
-    divider: 'rgba(60, 60, 67, 0.3)',
-    glyph: '#000000',
-    glyphDisabled: 'rgba(60, 60, 67, 0.3)',
-    pressed: 'rgba(0, 0, 0, 0.06)',
-    label: '#000000',
+    fill: 'rgba(60, 60, 67, 0.4)',
+    pressed: 'rgba(10, 10, 18, 0.4)',
+    divider: 'rgba(60, 60, 67, 0.7)',
   },
   dark: {
-    fill: 'rgba(118, 118, 128, 0.15)',
-    divider: 'rgba(235, 235, 245, 0.3)',
-    glyph: '#FFFFFF',
-    glyphDisabled: 'rgba(235, 235, 245, 0.3)',
-    pressed: 'rgba(255, 255, 255, 0.08)',
-    label: '#FFFFFF',
+    fill: 'rgba(235, 235, 245, 0.2)',
+    pressed: 'rgba(135, 135, 145, 0.2)',
+    divider: 'rgba(235, 235, 245, 0.55)',
   },
 } as const;

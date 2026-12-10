@@ -40,7 +40,7 @@ import { AnimatedNativeGlassView } from '../../core/glass/NativeGlass';
 import { useGlassMaterial } from '../../core/glass/material';
 import { useContentReach, useHeaderInset, useHeaderSnap, useToolbarInset } from '../../core/header/scroll';
 import { ListScrollViewContext, PlainScrollView } from '../../core/scroll';
-import { SheetScrollContext } from '../../core/sheetScroll';
+import { ScrollGestureOwnedContext, SheetScrollContext } from '../../core/sheetScroll';
 import { SheetEntryContext } from '../../core/sheets';
 import { Spinner } from '../../core/spinner';
 import { useTabBarReach } from '../../core/tabs/TabBarReach';
@@ -299,7 +299,12 @@ export const ListScroll = ({
     },
   );
   const { lead, spokes, size, rest, fade } = list.refresh;
-  const full = spokes.pull[spokes.pull.length - 1];
+  // The pull each spoke is drawn at: sooner without a large title over the list.
+  const pulls = useMemo(
+    () => (overTitle ? spokes.pull : spokes.pull.map((pull) => pull - list.refresh.noTitle)),
+    [overTitle, spokes.pull],
+  );
+  const full = pulls[pulls.length - 1];
 
   const finish = useCallback(() => {
     // Done: the spinner shrinks and fades where it is, then the content goes back up (the scroll view's own spring).
@@ -330,7 +335,7 @@ export const ListScroll = ({
       const next = Math.max(0, -y);
       pull.set(next);
       if (refreshingNow.get()) return;
-      drawn.set(interpolate(next, spokes.pull, spokes.drawn, 'clamp'));
+      drawn.set(interpolate(next, pulls, spokes.drawn, 'clamp'));
       if (next >= full && pulling.get()) {
         refreshingNow.set(true);
         fading.set(0);
@@ -355,7 +360,8 @@ export const ListScroll = ({
       moving.set(false);
     },
   });
-  // In a sheet, the list scrolls alongside the sheet's drag, which takes over at the list's top.
+  // In a sheet, the list's scroll view shares one drag with the sheet (ScrollPhysicsView), so the sheet's own drag steps
+  // aside over the list.
   const sheetScroll = useContext(SheetScrollContext);
   const native = useNativeGesture(sheetScroll ? { simultaneousWith: sheetScroll.pan } : {});
   // In the large title's place as the title comes down, or with no large title, in the middle of the room the pull makes:
@@ -406,7 +412,9 @@ export const ListScroll = ({
         <ListScrollGestureContext value={native}>
           <ListIndexContext value={report}>
             <View style={styles.fill}>
-              <GestureDetector gesture={native}>{scroll}</GestureDetector>
+              <ScrollGestureOwnedContext value>
+                <GestureDetector gesture={native}>{scroll}</GestureDetector>
+              </ScrollGestureOwnedContext>
               {indexBar}
             </View>
           </ListIndexContext>

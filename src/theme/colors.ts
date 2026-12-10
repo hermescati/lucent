@@ -41,6 +41,15 @@ export interface LucentColors {
   sliderTrack: string;
   sliderThumb: string;
   sliderShadow: string;
+  sliderShadowFar: string;
+  sliderTick: string;
+  stepperFill: string;
+  stepperPressed: string;
+  stepperDivider: string;
+  stepperGlyphOff: string;
+  // The progress bar's track, and the grey of the spinner, its label and a bar's current-value label.
+  progressTrack: string;
+  progressSecondary: string;
   segmentedTrack: string;
   segmentedThumb: string;
   segmentedShadow: string;
@@ -90,9 +99,21 @@ const baseColors: Record<LucentScheme, Omit<LucentColors, Derived>> = {
     switchOn: '#30D158',
     switchOff: 'rgba(235, 235, 240, 0.3)',
     switchThumb: '#FFFFFF',
-    sliderTrack: 'rgba(120, 120, 128, 0.36)',
+    // iOS 27.2 screens the slider's track and ticks onto what's behind (25 over black, nothing over white).
+    sliderTrack: '#191919',
     sliderThumb: '#FFFFFF',
-    sliderShadow: 'rgba(0, 0, 0, 0.13)',
+    // The kit's thumb shadow: two layers of this (y 0.5 blur 4, y 6 blur 13), as iOS 27.2 draws it.
+    sliderShadow: 'rgba(0, 0, 0, 0.12)',
+    sliderShadowFar: 'rgba(0, 0, 0, 0.06)',
+    sliderTick: '#38383A',
+    // iOS 27.2 screens the stepper's fill onto what's behind (18 over black, nothing over white); a pressed half
+    // multiplies instead (×0.91: black over black), under the 30% separator between the halves.
+    stepperFill: '#121213',
+    stepperPressed: '#E9E9EA',
+    stepperDivider: 'rgba(235, 235, 245, 0.3)',
+    stepperGlyphOff: 'rgba(235, 235, 245, 0.3)',
+    progressTrack: 'rgba(120, 120, 128, 0.36)',
+    progressSecondary: 'rgba(235, 235, 245, 0.6)',
     segmentedTrack: 'rgba(118, 118, 128, 0.24)',
     segmentedThumb: 'rgba(235, 235, 245, 0.3)',
     segmentedShadow: 'rgba(0, 0, 0, 0)',
@@ -129,9 +150,20 @@ const baseColors: Record<LucentScheme, Omit<LucentColors, Derived>> = {
     switchOn: '#34C759',
     switchOff: 'rgba(60, 60, 67, 0.29)',
     switchThumb: '#FFFFFF',
-    sliderTrack: 'rgba(120, 120, 128, 0.2)',
+    // iOS 27.2 multiplies the slider's track and ticks into what's behind (×0.9: 230 over white, nothing over black).
+    sliderTrack: '#E6E6E6',
     sliderThumb: '#FFFFFF',
-    sliderShadow: 'rgba(0, 0, 0, 0.07)',
+    sliderShadow: 'rgba(0, 0, 0, 0.12)',
+    sliderShadowFar: 'rgba(0, 0, 0, 0.06)',
+    sliderTick: '#D1D1CF',
+    // iOS 27.2 multiplies the stepper's fill into what's behind (×0.93: 226 over the page), a pressed half more
+    // (×0.85), under the 30% separator between the halves.
+    stepperFill: '#EEEEEF',
+    stepperPressed: '#DADADB',
+    stepperDivider: 'rgba(60, 60, 67, 0.3)',
+    stepperGlyphOff: 'rgba(60, 60, 67, 0.3)',
+    progressTrack: 'rgba(120, 120, 128, 0.2)',
+    progressSecondary: 'rgba(60, 60, 67, 0.6)',
     segmentedTrack: 'rgba(118, 118, 128, 0.12)',
     segmentedThumb: '#FFFFFF',
     segmentedShadow: 'rgba(0, 0, 0, 0.015)',
@@ -187,6 +219,26 @@ const tintRamp: Record<LucentScheme, { active: Ink; over: Ink; held: Ink; heldOv
 const ink = (hex: string, { scale, lift }: Ink) => {
   const channels = parseHex(hex);
   return channels ? toHex(channels.map((channel) => channel * scale + 255 * lift)) : hex;
+};
+
+// A tint under Increase Contrast (iOS 27.2's slider fill; Android's high-contrast text). The system blue has its own
+// contrast blue; any other colour darkens by a fifth in light mode, and in dark mode brightens by a quarter, giving up
+// saturation for what it can't brighten: #FF9500 → #CC7700 / #FFB040, #34C759 → #2A9F47 / #41F96F.
+const systemContrastTint: Record<LucentScheme, string> = { dark: '#75BAFF', light: '#0654A3' };
+export const contrastTint = (hex: string, scheme: LucentScheme) => {
+  if (Object.values(systemTint).some((system) => system.toLowerCase() === hex.trim().toLowerCase())) {
+    return systemContrastTint[scheme];
+  }
+  const channels = parseHex(hex);
+  if (!channels) return hex;
+  const top = Math.max(...channels);
+  if (top === 0) return hex;
+  const bright = top / 255;
+  const want = bright * (scheme === 'light' ? 0.8 : 1.25);
+  const lift = Math.max(0, want - 1);
+  const to = Math.min(1, want) * 255;
+  // Each channel keeps its share of the brightest, pulled toward it by what overflowed.
+  return toHex(channels.map((channel) => (channel / top + (1 - channel / top) * lift) * to));
 };
 
 // One UI 9's grey for a tab that isn't selected (a community One UI 9 kit's navigation bar).

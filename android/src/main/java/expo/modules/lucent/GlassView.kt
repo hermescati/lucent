@@ -324,10 +324,18 @@ class GlassView(context: Context, appContext: AppContext) : GlassPlain(context, 
       glowOverSpread = sigma
       glowOverStrength = strength
     }
-    val top = cornerRadius * density
-    val bottom = (if (radiusBottom > 0f) radiusBottom else cornerRadius) * density
-    for (k in 0 until 4) glowOverRadii[k] = top
-    for (k in 4 until 8) glowOverRadii[k] = bottom
+    val own = cornersPx()
+    if (own != null) {
+      for (k in 0 until 4) {
+        glowOverRadii[k * 2] = own[k]
+        glowOverRadii[k * 2 + 1] = own[k]
+      }
+    } else {
+      val top = cornerRadius * density
+      val bottom = (if (radiusBottom > 0f) radiusBottom else cornerRadius) * density
+      for (k in 0 until 4) glowOverRadii[k] = top
+      for (k in 4 until 8) glowOverRadii[k] = bottom
+    }
     glowOverPath.rewind()
     glowOverPath.addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), glowOverRadii, Path.Direction.CW)
     canvas.save()
@@ -349,9 +357,19 @@ class GlassView(context: Context, appContext: AppContext) : GlassPlain(context, 
     val right = source[2] * density
     val bottom = source[3] * density
     if (right <= left || bottom <= top) return
-    val radius = min(cornerRadius * density, min(right - left, bottom - top) * 0.5f)
+    val half = min(right - left, bottom - top) * 0.5f
     contentPath.rewind()
-    contentPath.addRoundRect(left, top, right, bottom, radius, radius, Path.Direction.CW)
+    val own = cornersPx()
+    if (own != null) {
+      for (k in 0 until 4) {
+        contentRadii[k * 2] = min(own[k], half)
+        contentRadii[k * 2 + 1] = min(own[k], half)
+      }
+      contentPath.addRoundRect(left, top, right, bottom, contentRadii, Path.Direction.CW)
+    } else {
+      val radius = min(cornerRadius * density, half)
+      contentPath.addRoundRect(left, top, right, bottom, radius, radius, Path.Direction.CW)
+    }
     canvas.save()
     canvas.clipPath(contentPath)
     super.dispatchDraw(canvas)
@@ -359,6 +377,7 @@ class GlassView(context: Context, appContext: AppContext) : GlassPlain(context, 
   }
 
   private val contentPath = Path()
+  private val contentRadii = FloatArray(8)
 
   private fun drawGlass(canvas: Canvas) {
     if (presence <= 0f) return

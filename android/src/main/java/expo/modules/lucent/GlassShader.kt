@@ -12,6 +12,7 @@ uniform float shapeCount;
 uniform float3 pressPull;
 uniform float radius;
 uniform float blend;
+uniform float blendRound;
 uniform float bezel;
 uniform float refraction;
 uniform float direction;
@@ -64,6 +65,9 @@ uniform float ellipse;
 uniform float3 droplet;
 uniform float continuous;
 uniform float radiusBottom;
+// A GlassView's own corners, top-left, top-right, bottom-right, bottom-left, in px; 0 is square. Unset (negative), the
+// shape's corners are `radius` (`radiusBottom` below), 0 there being a capsule.
+uniform float4 corners;
 uniform float topBend;
 uniform float topDepth;
 uniform float2 edgeY;
@@ -95,14 +99,25 @@ layout(color) uniform half4 tint;
 layout(color) uniform half4 rim;
 layout(color) uniform half4 shadow;
 layout(color) uniform half4 colorTint;
-uniform float2 colorTintModel;
+// The tint over what the glass makes of its backdrop: darkened by x, mixed toward white by y, scaled down by z, the
+// last two with how dark the glass reads.
+uniform float3 colorTintModel;
+
+// The corner nearest p asks for this radius; negative is a capsule's (half the shorter side).
+float cornerOf(float2 p, float2 center) {
+  if (corners.x >= 0.0) {
+    return p.y < center.y ? (p.x < center.x ? corners.x : corners.y) : (p.x < center.x ? corners.w : corners.z);
+  }
+  float corner = radiusBottom > 0.0 && p.y > center.y ? radiusBottom : radius;
+  return corner > 0.0 ? corner : -1.0;
+}
 
 float capsule(float2 p, float4 rect) {
   float2 center = (rect.xy + rect.zw) * 0.5;
   float2 extent = max((rect.zw - rect.xy) * 0.5, float2(0.0));
   float r = min(extent.x, extent.y);
-  float corner = radiusBottom > 0.0 && p.y > center.y ? radiusBottom : radius;
-  if (corner > 0.0) {
+  float corner = cornerOf(p, center);
+  if (corner >= 0.0) {
     r = min(r, corner);
   }
   float2 q = abs(p - center) - extent + float2(r);
@@ -139,8 +154,10 @@ float continuousCapsule(float2 p, float4 rect) {
   float2 center = (rect.xy + rect.zw) * 0.5;
   float2 extent = max((rect.zw - rect.xy) * 0.5, float2(1.0));
   float r = min(extent.x, extent.y);
-  if (radius > 0.0) {
-    r = min(r, radius);
+  float corner = cornerOf(p, center);
+  if (corner >= 0.0) {
+    // A square corner as a very small round one: the curve's maths needs some radius.
+    r = max(min(r, corner), 0.25);
   }
   float2 v = abs(p - center) - (extent - float2(r));
   float spread = 1.2717138;
@@ -166,6 +183,11 @@ float continuousCapsule(float2 p, float4 rect) {
 
 float smoothUnion(float a, float b, float k) {
   float h = max(k - abs(a - b), 0.0) / max(k, 0.0001);
+  if (blendRound > 0.5) {
+    // A round fillet: UIKit's container's bridge (iOS 27.2, two 120 x 48 capsules 8pt apart, its height across the gap
+    // within 0.6pt at spacing 20 and 40), where the quadratic one's is up to 9pt too thick.
+    return min(a, b) - k * 0.5 * (1.0 + h - sqrt(1.0 - h * (h - 2.0)));
+  }
   return min(a, b) - h * h * k * 0.25;
 }
 
@@ -258,6 +280,9 @@ float3 backdropOf(float3 c, float4 glassTint) {
 
 float shadowAlpha(float2 p, float dp) {
   float sd = field(p - float2(0.0, shadowOffset)) - shadowSpread;
+  // iOS 27's GlassView shadow (shadowSoft 2): the shape blurred by a Gaussian of σ shadowRadius, offset down, measured
+  // on the simulator as Φ(−distance / σ) of the shape at its full strength. Φ by the logistic curve, within 1%.
+  if (shadowSoft > 1.5) return float(shadow.a) / (1.0 + exp(1.702 * sd / max(shadowRadius, 0.5)));
   float blurWidth = max(shadowRadius, 1.0) * 1.875;
   float soft = 1.0 - smoothstep(-blurWidth, blurWidth, sd);
   float decay = exp(-max(sd, 0.0) / max(shadowRadius, 1.0));
@@ -517,7 +542,8 @@ half4 main(float2 coord) {
     float base = luma(col);
     float floor = tone.x * tone.w;
     float lift = clamp((base - floor) / max(1.0 - floor, 0.01), 0.0, 1.0);
-    float3 tinted = 1.0 - (1.0 - float3(colorTint.rgb)) * (1.0 - colorTintModel.y * lift) - colorTintModel.x * (1.0 - base);
+    float3 tinted = (1.0 - (1.0 - float3(colorTint.rgb)) * (1.0 - colorTintModel.y * lift)) * (1.0 - colorTintModel.z * (1.0 - base)) -
+      colorTintModel.x * (1.0 - base);
     // Dimmed (the screen a swipe back uncovers): the backdrop comes in dimmed already, so only the tint is.
     col = mix(col, clamp(tinted, float3(0.0), float3(1.0)) * (1.0 - dim), float(colorTint.a));
   }
@@ -605,20 +631,24 @@ half4 main(float2 p) {
 // effects still carry. A plain square or a cube would band dark colours into blocks.
 internal const val HAZE_IN_SHADER = """
 uniform shader content;
+// The curve's lift: 0.2 averages near linear light (iOS 27's bars and buttons); the higher, the nearer plain averaging
+// (its large glass, where black and white stripes average to what plain grey gives).
+uniform float lift;
 half4 main(float2 p) {
   half4 c = content.eval(p);
   float3 v = clamp(float3(c.rgb) / max(float(c.a), 0.0001), float3(0.0), float3(1.0));
-  v = ((v + 0.2) * (v + 0.2) - 0.04) / 1.4;
+  v = ((v + lift) * (v + lift) - lift * lift) / (1.0 + 2.0 * lift);
   return half4(half3(v * float(c.a)), c.a);
 }
 """
 
 internal const val HAZE_OUT_SHADER = """
 uniform shader content;
+uniform float lift;
 half4 main(float2 p) {
   half4 c = content.eval(p);
   float3 v = clamp(float3(c.rgb) / max(float(c.a), 0.0001), float3(0.0), float3(1.0));
-  v = sqrt(v * 1.4 + 0.04) - 0.2;
+  v = sqrt(v * (1.0 + 2.0 * lift) + lift * lift) - lift;
   return half4(half3(v * float(c.a)), c.a);
 }
 """

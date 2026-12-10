@@ -215,6 +215,9 @@ export const list = {
     lead: 60,
     band: 0.55,
     spokes: { pull: [82, 86, 112, 126, 135, 140, 144, 147, 149], drawn: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+    // Without a large title over the list (a sheet's inline title, measured on iOS 27.2 at medium), the spinner fills
+    // and the refresh starts this much sooner: at 91 rather than 149.
+    noTitle: 58,
     size: 30,
     // With a large title, the spinner sits in the title's place as the title comes down: its middle this far above
     // the content's top.

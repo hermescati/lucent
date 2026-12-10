@@ -199,7 +199,7 @@ export default function Search() {
 
 ## Android notes
 
-- **Glass outside the tab bar** needs to see what's behind it: wrap that content in `GlassBackdrop`. Inside `NativeTabs` it's already set up. See [Glass](docs/components/glass.md#glass-outside-the-tab-bar-android).
+- **What glass sees:** `LucentProvider` captures the app for glass to see behind it, so glass works anywhere. `GlassBackdrop` narrows what the glass inside it sees. See [Glass](docs/components/glass.md#what-the-glass-sees-android).
 - **Glass on glass** works one layer deep. Glass sees other glass behind it, but not a third layer.
 - **Opacity:** as with Expo, an opacity below 1 on the glass or a parent can stop it rendering. Animate a wrapper's opacity instead.
 - **Glass opacity:** Android has no Clear/Tinted setting like iOS, so `LucentProvider`'s `glassOpacity` sets it for the whole app.

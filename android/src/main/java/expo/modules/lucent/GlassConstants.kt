@@ -14,7 +14,7 @@ internal const val SHAPE_STEPS = 4f
 internal const val SOFT_SCALE = 0.25f
 internal const val SOFT_REACH = 1.5f
 internal const val SOFT_KEY_SLOP = 0.05f
-internal const val SOFT_KEY_HEAD = 12
+internal const val SOFT_KEY_HEAD = 16
 internal const val SOFT_SHADOW_TEST = false
 // How much a press shades solid glass: black over a light fill, white over a dark one.
 internal const val PRESS_SHADE_LIGHT = 0.06f
@@ -26,7 +26,7 @@ internal const val REFRACTION_RATIO = 1.2f
 internal const val WIDE_SIGMA_RATIO = 0.6f
 internal const val HIGHLIGHT_RATIO = 0.05f
 internal const val MIN_BAND = 2f
-internal const val STATE_SIZE = 3 + MAX_SHAPES * 4 + 62 + 81
+internal const val STATE_SIZE = 3 + MAX_SHAPES * 4 + 62 + 82 + 6
 internal const val SAMPLE_SIZE = 8
 internal const val CONTINUOUS_STEPS = 128
 // Apple's continuous corner, as an angle about the corner's centre: its wedge's middle and half-width, in radians.

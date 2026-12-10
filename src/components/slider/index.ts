@@ -1,2 +1,2 @@
 export { Slider } from './Slider';
-export type { SliderProps } from './types';
+export type { SliderIcon, SliderProps, SliderTick } from './types';

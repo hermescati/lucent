@@ -1,5 +1,5 @@
 import type { GlassStyle, GlassViewProps } from 'expo-glass-effect';
-import type { StyleProp, ViewStyle } from 'react-native';
+import { I18nManager, StyleSheet, type ColorValue, type StyleProp, type ViewStyle } from 'react-native';
 
 import { createLucentContext } from '../../../theme/context';
 
@@ -10,7 +10,11 @@ export interface GlassShape {
   height: number;
   radius: number;
   style: GlassStyle;
+  // How a change to its style moves (glassEffectStyle's animate and animationDuration, in ms).
+  animate: boolean;
+  duration: number;
   interactive: boolean;
+  tint?: ColorValue;
 }
 
 export interface GlassContainerContext {
@@ -37,4 +41,26 @@ export const radiusOf = (style: StyleProp<ViewStyle>): number => {
     return style.borderRadius;
   }
   return 0;
+};
+
+const numberOr = (...values: unknown[]) => values.find((value): value is number => typeof value === 'number');
+
+/**
+ * Each corner's radius as UIKit's glass gets it from expo-glass-effect: top-left, top-right, bottom-right, bottom-left,
+ * a side's own radius over its start/end one (flipped right to left), then `borderRadius`, then 0 (a square corner).
+ */
+export const cornersOf = (style: StyleProp<ViewStyle>): [number, number, number, number] => {
+  const flat = StyleSheet.flatten(style) ?? {};
+  const rtl = I18nManager.isRTL;
+  const all = numberOr(flat.borderRadius) ?? 0;
+  const topStart = numberOr(flat.borderTopStartRadius);
+  const topEnd = numberOr(flat.borderTopEndRadius);
+  const bottomStart = numberOr(flat.borderBottomStartRadius);
+  const bottomEnd = numberOr(flat.borderBottomEndRadius);
+  return [
+    numberOr(flat.borderTopLeftRadius, rtl ? topEnd : topStart) ?? all,
+    numberOr(flat.borderTopRightRadius, rtl ? topStart : topEnd) ?? all,
+    numberOr(flat.borderBottomRightRadius, rtl ? bottomStart : bottomEnd) ?? all,
+    numberOr(flat.borderBottomLeftRadius, rtl ? bottomEnd : bottomStart) ?? all,
+  ];
 };

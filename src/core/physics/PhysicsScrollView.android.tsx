@@ -1,10 +1,11 @@
 import { requireNativeView } from 'expo';
 import { useCallback, useContext, useEffect, type ComponentProps, type Ref } from 'react';
 import { ScrollView as NativeScrollView, StyleSheet, type ScrollViewInstance, type ViewProps } from 'react-native';
-import { useAnimatedRef } from 'react-native-reanimated';
+import { GestureDetector, useNativeGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedRef } from 'react-native-reanimated';
 
 import { useLucentTheme } from '../../theme/LucentProvider';
-import { SheetScrollContext } from '../sheetScroll';
+import { ScrollGestureOwnedContext, SheetScrollContext } from '../sheetScroll';
 import { SidewaysScrollContext } from '../sidewaysScroll';
 
 interface PhysicsProps extends ViewProps {
@@ -32,6 +33,9 @@ interface PhysicsProps extends ViewProps {
   indicatorInsetBottom?: number;
   indicatorInsetLeft?: number;
   indicatorInsetRight?: number;
+  sheetCoupled?: boolean;
+  sheetRoom?: number;
+  onSheetDrag?: unknown;
 }
 
 /** A Lucent list's pull to refresh (ScrollPhysicsView): its 1:1 lead, its rest while running, and whether it runs. */
@@ -52,6 +56,8 @@ const indicatorColors = {
 
 // iOS's scroll physics on React Native's own scroll view, which it holds (ScrollPhysicsView).
 const ScrollPhysics = requireNativeView<PhysicsProps>('Lucent', 'LucentScrollPhysicsView');
+// In a sheet it hands the sheet's share of a drag to a worklet.
+const AnimatedScrollPhysics = Animated.createAnimatedComponent(ScrollPhysics);
 
 // UIScrollView.DecelerationRate's normal and fast.
 const rates = { normal: 0.998, fast: 0.99 } as const;
@@ -105,38 +111,20 @@ export const PhysicsScrollView = ({
     [sideways, ref],
   );
   const rate = typeof decelerationRate === 'number' ? decelerationRate : rates[decelerationRate ?? 'normal'];
-  // In a sheet, React Native's own scrolling, as before: the sheet's drag decides, frame by frame on the UI thread,
-  // whether the sheet or the content takes the finger, and holds the content at its top by scrolling it back, which
-  // this view's drag would undo. Sharing one drag between the two is in docs/later.md (Scrolling).
-  if (useContext(SheetScrollContext)) {
-    return (
-      <NativeScrollView
-        ref={ref}
-        {...props}
-        style={style}
-        horizontal={horizontal}
-        bounces={bounces}
-        alwaysBounceVertical={alwaysBounceVertical}
-        alwaysBounceHorizontal={alwaysBounceHorizontal}
-        decelerationRate={decelerationRate}
-        scrollEnabled={scrollEnabled}
-        pagingEnabled={pagingEnabled}
-        snapToInterval={snapToInterval}
-        snapToOffsets={snapToOffsets}
-        disableIntervalMomentum={disableIntervalMomentum}
-        snapToAlignment={snapToAlignment}
-        snapToStart={snapToStart}
-        snapToEnd={snapToEnd}
-        contentInset={contentInset}
-        keyboardDismissMode={keyboardDismissMode}
-        showsVerticalScrollIndicator={showsVerticalScrollIndicator}
-        showsHorizontalScrollIndicator={showsHorizontalScrollIndicator}
-      />
-    );
-  }
-  return (
-    <ScrollPhysics
+  // In a sheet, one drag shared with the sheet: this view decides each move, as UIKit's sheet does, and tells the sheet
+  // when a finger lands here so the sheet's own drag leaves that touch alone. Its native gesture runs alongside the
+  // sheet's (gesture handler would otherwise cancel this view's touch as the sheet's drag activates), unless the owner
+  // (a `List`) already wraps it in one.
+  const sheetScroll = useContext(SheetScrollContext);
+  const owned = useContext(ScrollGestureOwnedContext);
+  const native = useNativeGesture(sheetScroll ? { simultaneousWith: sheetScroll.pan } : {});
+  const Physics = sheetScroll ? AnimatedScrollPhysics : ScrollPhysics;
+  const view = (
+    <Physics
       style={[styles.base, style]}
+      sheetCoupled={sheetScroll != null && !horizontal}
+      sheetRoom={sheetScroll?.room ?? 0}
+      onSheetDrag={sheetScroll && !horizontal ? sheetScroll.drag : undefined}
       decelerationRate={rate}
       bounces={bounces ?? true}
       // React Native turns it on along the scroll view's axis, so content that fits still bounces.
@@ -177,8 +165,9 @@ export const PhysicsScrollView = ({
         showsHorizontalScrollIndicator={false}
         style={styles.fill}
       />
-    </ScrollPhysics>
+    </Physics>
   );
+  return sheetScroll && !owned ? <GestureDetector gesture={native}>{view}</GestureDetector> : view;
 };
 
 const styles = StyleSheet.create({

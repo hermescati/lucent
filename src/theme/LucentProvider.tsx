@@ -4,7 +4,7 @@ import { type TextStyle, useColorScheme, useWindowDimensions } from 'react-nativ
 import { type LucentColorOverrides, type LucentColors, resolveColors } from './colors';
 import { createLucentContext } from './context';
 import { useInterLoaded } from './fonts';
-import { registeredHosts } from './hosts';
+import { RegisteredRoot, registeredHosts } from './hosts';
 import { useSolidGlass } from './solid';
 import { glassOpacity as glassOpacityRange, type LucentScheme } from './tokens';
 import { type LucentFontStyle, type LucentTextStyle, type LucentTypeface, resolveFont, textStyles } from './typography';
@@ -50,7 +50,7 @@ export const LucentProvider = ({
   );
   return (
     <LucentContext value={settings}>
-      {children}
+      <RegisteredRoot>{children}</RegisteredRoot>
       {/* What components need mounted once at the root, such as where `Alert.alert` shows Lucent's alert on Android. */}
       {registeredHosts().map(({ key, Host }) => (
         <Host key={key} />
@@ -99,6 +99,9 @@ export const useLucentTheme = (tintColor?: string, colorScheme?: 'auto' | Lucent
     solid,
   };
 };
+
+/** The provider's tint, as set (unset when it sets none: the system's). */
+export const useLucentTint = () => useContext(LucentContext).tintColor;
 
 /** The provider's typeface, as set (unset when it sets none). */
 export const useLucentTypeface = () => useContext(LucentContext).typeface;

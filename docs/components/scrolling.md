@@ -133,6 +133,4 @@ All measured on iOS 27.2 and matched frame by frame on a release build:
   never reaches the app. Tapping the current tab again does it, as on iOS.
 - **The keyboard doesn't follow the finger.** `keyboardDismissMode="interactive"` closes it as the drag starts, as
   `on-drag` does.
-- **Sheets keep React Native's scrolling.** A scroll view inside a sheet has no rubber band or iOS deceleration yet,
-  and a `List`'s pull to refresh doesn't run in one.
 - **No zooming.**

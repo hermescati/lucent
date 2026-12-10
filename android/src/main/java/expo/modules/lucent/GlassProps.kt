@@ -6,6 +6,7 @@ import com.facebook.react.uimanager.PointerEvents
 import com.facebook.react.uimanager.ReactPointerEventsView
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.views.ExpoView
+import kotlin.math.max
 
 /** The props JS sets on a glass view, and the sizes derived from them. */
 abstract class GlassProps(context: Context, appContext: AppContext) :
@@ -23,6 +24,8 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
   var inset = 0f
   var cornerRadius = 0f
   var blend = 0f
+  // GlassContainer's merge: a round fillet between its shapes (the circular smooth union), as UIKit's container's.
+  var blendRound = false
   var blurRadius = 0f
   var bezel = 0f
   var refraction = 0f
@@ -80,6 +83,8 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
   // A very wide blur under the near-sharp image, at this weight and radius: iOS 27's glass is mostly haze.
   var haze = 0f
   var hazeRadius = 0f
+  // The haze's averaging curve (HAZE_IN_SHADER's lift).
+  var hazeLift = 0.2f
   var edgeAxis = 0f
   var prismAxis = 0f
   var prismShift = 0f
@@ -95,6 +100,9 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
   var dropletBottom = 0f
   var continuous = 0f
   var radiusBottom = 0f
+  // A GlassView's corners as its style gives them, top-left, top-right, bottom-right, bottom-left, in dp: 0 is square, as
+  // UIKit's cornerConfiguration. Unset, `cornerRadius` (and `radiusBottom`) round the shape, 0 there a capsule.
+  var cornerRadii: FloatArray? = null
   var wallSide = 0f
   var wallRound = 1f
   var wallLead = 1f
@@ -195,6 +203,7 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
   var effectTint: Color = TRANSPARENT
   var tintDarken = 0f
   var tintMix = 0f
+  var tintScale = 0f
   var interactive = false
   var pressScale = 1f
   var pressGrow = 0f
@@ -215,6 +224,15 @@ abstract class GlassProps(context: Context, appContext: AppContext) :
   var pressFollow = LIGHT_FOLLOW
 
   protected val density = resources.displayMetrics.density
+
+  private val cornersBuffer = FloatArray(4)
+
+  /** `cornerRadii` in px, or null when unset. */
+  protected fun cornersPx(): FloatArray? {
+    val radii = cornerRadii ?: return null
+    for (k in 0 until 4) cornersBuffer[k] = max(0f, radii[k]) * density
+    return cornersBuffer
+  }
 
   protected val outPx: Float
     get() = outset * density

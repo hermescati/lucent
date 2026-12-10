@@ -80,6 +80,7 @@ export const sheetSettings = {
     values: [
       { key: 'form', label: 'Form' },
       { key: 'long', label: 'Long list' },
+      { key: 'refresh', label: 'Long list, pull to refresh' },
       { key: 'short', label: 'One line' },
       { key: 'field', label: 'Text field' },
     ],

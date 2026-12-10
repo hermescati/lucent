@@ -1,14 +1,9 @@
 import type { Href } from 'expo-router';
 
-import glass from './glass';
-import glassContainer from './glass-container';
-import progressView from './progress-view';
-import slider from './slider';
-import stepper from './stepper';
 import type { Group, Story } from './types';
 
 /** Every story, in catalogue order. To add a component, write its story file and list it here. */
-export const stories: Story[] = [glass, glassContainer, slider, progressView, stepper];
+export const stories: Story[] = [];
 
 export const findStory = (slug: string) => stories.find((story) => story.slug === slug);
 
@@ -64,6 +59,18 @@ const screens: Entry[] = [
     group: 'controls',
   },
   {
+    name: 'Sliders',
+    summary: 'Slider: drag the thumb, with value icons, ticks, a neutral value, limits and a thumbless style',
+    href: '/components/sliders',
+    group: 'controls',
+  },
+  {
+    name: 'Steppers',
+    summary: 'Stepper: minus and plus, with a label, decimals and steps of your own',
+    href: '/components/steppers',
+    group: 'controls',
+  },
+  {
     name: 'Switches',
     summary: 'Switch: SwiftUI’s toggle, as a switch with a glass thumb or a button that stays on',
     href: '/components/switches',
@@ -88,10 +95,22 @@ const screens: Entry[] = [
     group: 'views',
   },
   {
+    name: 'Progress Views',
+    summary: 'ProgressView: a bar, a ring or a spinner, with labels, a total and progress that runs on a timer',
+    href: '/components/progress-views',
+    group: 'views',
+  },
+  {
     name: 'Content Unavailable',
     summary: 'ContentUnavailableView: an empty state with a symbol, a title, what to do and search’s “No Results”',
     href: '/components/content-unavailable',
     group: 'views',
+  },
+  {
+    name: 'Glass',
+    summary: 'GlassView and GlassContainer: the Liquid Glass material, at every size and over any backdrop',
+    href: '/components/glass',
+    group: 'materials',
   },
   {
     name: 'Tab Bar',
