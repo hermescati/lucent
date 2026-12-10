@@ -27,6 +27,7 @@ import com.facebook.react.views.scroll.ReactScrollViewHelper
 import com.facebook.react.views.scroll.ScrollEvent
 import com.facebook.react.views.scroll.ScrollEventType
 import expo.modules.kotlin.AppContext
+import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
 import kotlin.math.abs
 import kotlin.math.cos
@@ -101,6 +102,24 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   var refreshLead = 0f
   var refreshRest = 0f
   var refreshing = false
+
+  // In a sheet: one drag shared with the sheet, as UIKit's sheet shares its content's pan. Going up, the sheet takes the
+  // finger until its largest detent (`sheetRoom` dp above where it rests, when it expands on scroll), then the content
+  // takes the rest of the same drag. Going down, the sheet takes it only if the content was at its top as the drag
+  // began: a drag that starts on scrolled content scrolls it back and rubber-bands, and the sheet stays (iOS 27.2).
+  // The sheet's share goes out as `onSheetDrag`, to the sheet's worklet.
+  var sheetCoupled = false
+  var sheetRoom = 0f
+  private val onSheetDrag by EventDispatcher()
+  // This drag: where the finger was, how far the content's share has taken it, how far the sheet has moved (px, down
+  // positive), whether the sheet may take a downward drag, and who took the last move (for the release's velocity).
+  private var sheetLast = 0f
+  private var contentTravel = 0f
+  private var sheetMoved = 0f
+  private var sheetRoomPx = 0f
+  private var sheetMayDrop = false
+  private var sheetTookLast = false
+  private var sheetBegan = false
     set(value) {
       if (field == value) return
       field = value
@@ -152,6 +171,21 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
   }
 
   private fun along(event: MotionEvent): Float = centre(event, horizontal)
+
+  // The fingers' centre on the screen, along the scroll: in a sheet this view moves with the sheet under the finger, so
+  // its own coordinates would count the sheet's move as the finger's. Under gesture handler's native gesture the same
+  // move comes twice, in different coordinates; on the screen both agree.
+  private fun screenAlong(event: MotionEvent): Float {
+    val lifting = if (event.actionMasked == MotionEvent.ACTION_POINTER_UP) event.actionIndex else -1
+    var sum = 0f
+    var count = 0
+    for (i in 0 until event.pointerCount) {
+      if (i == lifting) continue
+      sum += if (horizontal) event.getRawX(i) else event.getRawY(i)
+      count++
+    }
+    return if (count == 0) (if (horizontal) event.rawX else event.rawY) else sum / count
+  }
 
   // React Native's helpers take either of its scroll views, by type.
   private fun emit(begin: Boolean = false, end: Boolean = false, momentum: Boolean = false, v: Float = 0f) {
@@ -461,6 +495,8 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
         // The same touch again: gesture handler's native gesture around this view (a list's) asks it too. A touch that
         // caught a fling, a spring or a scroll holds the content until it lifts, as on iOS.
         if (dragging && event.downTime == gestureDown) return true
+        // In a sheet, the sheet's own drag leaves a touch on the content to this view.
+        if (sheetCoupled && event.downTime != gestureDown) onSheetDrag(mapOf("phase" to "touch"))
         gestureDown = event.downTime
         downX = centre(event, true)
         downY = centre(event, false)
@@ -524,6 +560,16 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     dragStart = along(event)
     dragStartPosition = unstretchedFor(position)
     dragFrom = position
+    if (sheetCoupled) {
+      sheetLast = screenAlong(event)
+      contentTravel = 0f
+      sheetMoved = 0f
+      sheetRoomPx = max(sheetRoom, 0f) * density
+      sheetMayDrop = position <= top() + 0.5f
+      sheetTookLast = false
+      sheetBegan = true
+      onSheetDrag(mapOf("phase" to "begin"))
+    }
     parent?.requestDisallowInterceptTouchEvent(true)
     NativeGestureUtil.notifyNativeGestureStarted(view, event)
     if (report) reportDrag()
@@ -556,12 +602,15 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     when (event.actionMasked) {
       MotionEvent.ACTION_MOVE -> {
         if (along(event) != dragStart) reportDrag()
-        apply(positionFor(dragStartPosition - (along(event) - dragStart)))
+        if (sheetCoupled) shareWithSheet(screenAlong(event))
+        else apply(positionFor(dragStartPosition - (along(event) - dragStart)))
       }
       // A finger put down or lifted mid-drag: the drag goes on from where the content is, about the new centre.
       MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {
         dragStart = along(event)
         dragStartPosition = unstretchedFor(position)
+        sheetLast = screenAlong(event)
+        contentTravel = 0f
       }
       MotionEvent.ACTION_CANCEL -> {
         // Gesture handler cancels the touch as its native gesture around this view activates (a list's), then hands
@@ -623,12 +672,54 @@ class ScrollPhysicsView(context: Context, appContext: AppContext) : ExpoView(con
     tracker?.recycle()
     velocity = null
     NativeGestureUtil.notifyNativeGestureEnded(view, event)
-    if (dragReported) emit(end = true, v = v)
+    // In a sheet the release's speed goes to whichever took the last move; the other settles where it is.
+    val toSheet = sheetCoupled && sheetTookLast
+    if (sheetCoupled && sheetBegan) {
+      sheetBegan = false
+      onSheetDrag(
+        mapOf("phase" to "end", "moved" to (sheetMoved != 0f), "velocity" to if (toSheet) -v * 1000f / density else 0f)
+      )
+    }
+    val contentV = if (toSheet) 0f else v
+    if (dragReported) emit(end = true, v = contentV)
     // From the lift (the same monotonic clock as the frames'), at most a frame back: a held cancel ends late.
     val now = System.nanoTime()
     releaseAt = if (up) (event.eventTime * 1_000_000L).coerceIn(now - FRAME_NS, now) else now
-    release(if (dragReported) v else 0f)
+    release(if (dragReported) contentV else 0f)
     releaseAt = 0L
+  }
+
+  // One move of a drag shared with the sheet. `at` is the finger along the scroll; `d` the move, down positive.
+  private fun shareWithSheet(at: Float) {
+    var d = at - sheetLast
+    sheetLast = at
+    if (d == 0f) return
+    var toSheet = 0f
+    if (d < 0f) {
+      // Up: the sheet rises first, back from any drop this drag made and up to its largest detent.
+      val room = sheetMoved + sheetRoomPx
+      if (room > 0f) {
+        toSheet = max(d, -room)
+        d -= toSheet
+      }
+    } else if (sheetMayDrop) {
+      // Down, the drag having started at the content's top: the content scrolls back to its top first (it went up this
+      // drag), then the sheet takes the rest.
+      val toTop = max(unstretchedFor(position) - top(), 0f)
+      val toContent = min(d, toTop)
+      toSheet = d - toContent
+      d = toContent
+    }
+    if (toSheet != 0f) {
+      sheetMoved += toSheet
+      sheetTookLast = true
+      onSheetDrag(mapOf("phase" to "move", "dy" to toSheet / density))
+    }
+    if (d != 0f) {
+      sheetTookLast = false
+      contentTravel += d
+      apply(positionFor(dragStartPosition - contentTravel))
+    }
   }
 
   // How fast the stretched content moves for each pixel of the finger's pull past the edge: the band's slope.

@@ -64,8 +64,10 @@ export const HeaderScrollView = ({
   const sheetHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
       if (!sheetScroll) return;
-      if (sheetScroll.pinned.get() && event.contentOffset.y > 0) {
-        if (!sheetScroll.touched.get()) sheetScroll.wheel();
+      // A mouse wheel turned on the held content expands the sheet and leaves the content at its top; a finger's drag is
+      // shared with the sheet by the scroll view itself, which scrolls the content only once the sheet has risen.
+      if (sheetScroll.pinned.get() && !sheetScroll.touched.get() && event.contentOffset.y > 0) {
+        sheetScroll.wheel();
         scrollTo(scrollRef, 0, 0, false);
         sheetScroll.scrollY.set(0);
         return;

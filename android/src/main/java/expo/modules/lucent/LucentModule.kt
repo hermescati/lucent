@@ -156,6 +156,9 @@ class LucentModule : Module() {
       Prop("refreshLead") { view: ScrollPhysicsView, value: Float? -> view.refreshLead = value ?: 0f }
       Prop("refreshRest") { view: ScrollPhysicsView, value: Float? -> view.refreshRest = value ?: 0f }
       Prop("refreshing") { view: ScrollPhysicsView, value: Boolean? -> view.refreshing = value ?: false }
+      Prop("sheetCoupled") { view: ScrollPhysicsView, value: Boolean? -> view.sheetCoupled = value ?: false }
+      Prop("sheetRoom") { view: ScrollPhysicsView, value: Float? -> view.sheetRoom = value ?: 0f }
+      Events("onSheetDrag")
     }
 
     View(SymbolGlyphView::class) {
